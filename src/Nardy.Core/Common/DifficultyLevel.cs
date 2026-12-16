@@ -21,7 +21,7 @@ public sealed class DifficultyLevel : Enumeration
     public static readonly DifficultyLevel Beginner = new(2, "Beginner", 20, 0, 15, 0);
 
     /// <summary>Продвинутый ученик, 15 кю: MCTS с небольшим бюджетом playout-ов.</summary>
-    public static readonly DifficultyLevel Improver = new(8, "Improver", 15, 200, 0, 0);
+    public static readonly DifficultyLevel Improver = new(8, "Improver", 15, 400, 0, 0);
 
     /// <summary>Средний, 10 кю: MCTS с увеличенным бюджетом playout-ов.</summary>
     public static readonly DifficultyLevel Intermediate = new(3, "Intermediate", 10, 800, 0, 0);

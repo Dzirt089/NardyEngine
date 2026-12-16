@@ -81,6 +81,12 @@ public sealed class DifficultyLevelTests
     }
 
     [Fact]
+    public void Уровень_15_кю_после_калибровки_имеет_бюджет_400()
+    {
+        Assert.Equal(400, DifficultyLevel.Improver.PlayoutBudget);
+    }
+
+    [Fact]
     public void Уровень_20_кю_не_использует_MCTS()
     {
         Assert.Equal(0, DifficultyLevel.Beginner.PlayoutBudget);
