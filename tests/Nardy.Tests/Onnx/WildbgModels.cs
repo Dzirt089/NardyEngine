@@ -10,7 +10,7 @@ public enum WildbgSet
     Pair,
 }
 
-/// <summary>Поиск и загрузка настоящих моделей wildbg для тестов (файлов в git нет, models/README.md).</summary>
+/// <summary>Поиск и загрузка настоящих моделей wildbg для тестов (models/README.md).</summary>
 internal static class WildbgModels
 {
     public static string? SinglePath => ModelFactAttribute.FindModel(ModelProfile.ShortWildbg.FileName);
@@ -48,8 +48,8 @@ public sealed class WildbgModelFactAttribute : FactAttribute
         if (!WildbgModels.IsAvailable(set))
         {
             Skip = set == WildbgSet.Single
-                ? "Файл models/short-wildbg.onnx не найден: модели в git не хранятся (models/README.md)."
-                : "Файлы models/short-wildbg-contact.onnx и models/short-wildbg-race.onnx не найдены: модели в git не хранятся (models/README.md).";
+                ? "Файл models/short-wildbg.onnx не найден (models/README.md)."
+                : "Файлы models/short-wildbg-contact.onnx и models/short-wildbg-race.onnx не найдены (models/README.md).";
         }
     }
 }
