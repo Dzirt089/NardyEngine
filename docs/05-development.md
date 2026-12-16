@@ -13,7 +13,7 @@ Nardy.App.Desktop --render artifacts/board-5b.png [--dark]
 
 - `--smoke` проверяет сборку и партию без окна; код возврата 0 и строка `SMOKE: OK` — успех.
 - `--render <путь> [--dark]` рисует доску в PNG тем же `BoardPainter`, что и окно, и перечитывает файл, проверяя размер.
-- Нейросетевые тесты (`models/short-wildbg*.onnx`) пропускаются, пока файла модели нет.
+- Нейросетевые тесты wildbg (`models/short-wildbg*.onnx`) выполняются при наличии файлов моделей (хранятся в git, `models/README.md`); тесты контракта 03 на `models/short.onnx` пропускаются, пока файла нет; `WildbgStrengthTests` требуют `NARDY_STRENGTH=1`.
 
 ## Где что лежит
 
@@ -40,17 +40,17 @@ Nardy.App.Desktop --render artifacts/board-5b.png [--dark]
 
 По умолчанию: `dotnet build NardyEngine.sln --no-restore -m:1 --no-incremental`, затем `dotnet test --no-restore -m:1`, затем `--smoke` и `--render` Desktop. Флаги пропускают соответствующие шаги. Ориентир по времени: сборка 25–60 с, Nardy.Tests ≈ 85 с, Nardy.App.Tests ≈ 1 с, всего ≈ 3 мин. Прежний «таймаут» скрипта был ограничением инструмента запуска в 120 с, а не ошибкой скрипта.
 
-## Публикация (не проверена локально)
+## Публикация
 
 ```
-dotnet publish src/Nardy.App.Desktop -c Release -r <rid> --self-contained true -o publish/<rid>
+dotnet publish src/Nardy.App.Desktop -c Release -r <rid> --self-contained true -m:1 -o publish/<rid>
 publish/<rid>/Nardy.App.Desktop --smoke
 ```
-На устройстве разработки `dotnet build/publish` для Release и любой `publish` завершаются кодом 1 без текста ошибки (Debug-сборка работает); причина не установлена. Публикацию проверяет только CI (.github/workflows/release.yml).
+Проверено 16.12.2026: `dotnet publish -c Release -m:1` проходит (win-x64, self-contained); прежний «тихий» отказ был из-за отсутствия `-m:1` (см. `05c-finish.md`). Публикацию также проверяет CI (.github/workflows/release.yml).
 
-## Android (не собирался)
+## Android
 
-Проект `src/Nardy.App.Android` не входит в NardyEngine.sln. Общий экран — `Nardy.App/Views/GameScreen.axaml` (его же использует Desktop MainWindow). Сборка: `dotnet workload install android`, затем `dotnet build src/Nardy.App.Android -c Release`. На устройстве разработки: SDK 10.0.404 выдаёт NETSDK1202 (net8.0-android в EOL; добавлено CheckEolTargetFramework=false) и NETSDK1135 (TFM уточнён до net8.0-android34.0); после правки сборку без restore проверить не удалось, а Avalonia.Android нет в офлайн-ленте. Нужна проверка локально с интернетом или в CI.
+Проект `src/Nardy.App.Android` не входит в NardyEngine.sln. Общий экран — `Nardy.App/Views/GameScreen.axaml` (его же использует Desktop MainWindow). Сборка проверена 16.12.2026 (SDK 8.0.428, workload android 34.0.154, API 34): `dotnet build src/Nardy.App.Android -c Release -m:1`; для запуска на устройстве нужна тема AppCompat для `MainActivity` (задана 16.12.2026). Подробности — ниже.
 
 ## Важно: параллельная сборка
 
@@ -62,10 +62,10 @@ publish/<rid>/Nardy.App.Desktop --smoke
 
 ## Сборка Android
 
-Цель — net8.0-android34.0 (D-012; D-015 отменено). Нужны: .NET 8 SDK (на машине с одним SDK 10 нагрузка net8.0-android не поддерживается — NETSDK1202; поставьте SDK 8 и при необходимости закрепите его через global.json), нагрузка android (dotnet workload install android) и доступ к nuget.org. Команда: dotnet build src/Nardy.App.Android -c Release -m:1. В песочнице сборка Android не проверяется. Проект в NardyEngine.sln не входит.
+Цель — net8.0-android34.0 (D-012; D-015 отменено). Нужны: .NET 8 SDK (на машине с одним SDK 10 нагрузка net8.0-android не поддерживается — NETSDK1202; поставьте SDK 8 и при необходимости закрепите его через global.json), нагрузка android (dotnet workload install android) и доступ к nuget.org. Команда: dotnet build src/Nardy.App.Android -c Release -m:1. Сборка проверена локально 16.12.2026 (SDK 8.0.428, workload android 34.0.154, API 34). Проект в NardyEngine.sln не входит.
 
 Порядок на чистой машине: 1) .NET 8 SDK рядом с SDK 10 и global.json в корне (SDK 8.0.428, rollForward latestFeature); 2) dotnet workload install android; 3) файл src/Nardy.App.Android/AndroidManifest.xml (лежит в репозитории; без него ошибка XA1018); 4) платформа Android SDK API 34: dotnet build src/Nardy.App.Android -t:InstallAndroidDependencies -f net8.0-android34.0 -p:AndroidSdkDirectory=<папка SDK> -p:AcceptAndroidSDKLicenses=True (без неё ошибка XA5207; папка Visual Studio по умолчанию C:\Program Files (x86)\Android\android-sdk может требовать запуска от администратора, либо укажите свою папку и передавайте тот же -p:AndroidSdkDirectory в сборку); 5) dotnet build src/Nardy.App.Android -c Release -m:1.
 
 ## Запуск Android-головы
 
-Общая сборка `AppBuilder` — `AppComposition.CreateAppBuilder`; Desktop и Android используют её. Запуск на устройстве или эмуляторе (API 34): `dotnet build src\Nardy.App.Android -c Debug -t:Run -m:1`. В CI Android собирается отдельной джобой `android` в ci.yml (вне NardyEngine.sln). План: docs/superpowers/plans/05c-android-lifetime.md.
+Общая сборка `AppBuilder` — `AppComposition.CreateAppBuilder`; Desktop и Android используют её. Запуск на устройстве или эмуляторе (API 34): `dotnet build src\Nardy.App.Android -c Debug -t:Run -m:1`. В CI Android собирается отдельной джобой `android` в ci.yml (вне NardyEngine.sln). План: docs/superpowers/plans/05c-android-lifetime.md; запуск на реальном устройстве и исправление темы AppCompat — docs/superpowers/plans/05d-device-run.md (16.12.2026).
