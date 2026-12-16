@@ -171,8 +171,7 @@
 **Решение.**
 - src/Nardy.App.Android (net8.0-android, пакет Avalonia.Android 11.3.23 в CPM) — голова над общим Nardy.App. В NardyEngine.sln НЕ входит: без workload android сборка Desktop и тесты не должны ломаться. Сборка вручную: dotnet workload install android, затем dotnet build src/Nardy.App.Android -c Release.
 - check.ps1 / check.sh: restore (по флагу), build --no-incremental, test, --smoke, --render; любой сбой — ненулевой код.
-- CI (.github/workflows/ci.yml): Ubuntu и Windows. Выпуск (
-elease.yml) по тегу *: self-contained publish win-x64, linux-x64, osx-arm64, osx-x64, --smoke на опубликованной сборке (кроме osx-x64), архивы в релиз.
+- CI (.github/workflows/ci.yml): Ubuntu и Windows. Выпуск (release.yml) по тегу v*: self-contained publish win-x64, linux-x64, osx-arm64, osx-x64, --smoke на опубликованной сборке (кроме osx-x64), архивы в релиз.
 
 **Последствия.** Известный пробел: NardyApplication и MainWindow рассчитаны на классический десктопный жизненный цикл; для Android нужно вынести содержимое окна в UserControl и поддержать ISingleViewApplicationLifetime. Это не сделано и не проверено. Workflows не запускались (нет репозитория на GitHub в этой среде).
 **Обновление 16.12.2026.** Android-голова собирается (Release, SDK 8.0.428, нагрузка android 34.0.154, API 34; 0 ошибок, 3 предупреждения JAVAC). Для сборки добавлен src/Nardy.App.Android/AndroidManifest.xml; D-015 отменено. Запуск на устройстве и эмуляторе не проверялся.
