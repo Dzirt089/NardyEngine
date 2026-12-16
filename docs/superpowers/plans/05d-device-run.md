@@ -53,7 +53,7 @@ Expected: путь к `adb.exe`, версия 37.0.4, устройство со 
 Run: `git log --oneline -1; git ls-files models/`
 Expected: коммит существует; три ONNX-файла и `models/README.md` в индексе.
 
-Результат (выполнено ранее): первичный коммит `dde94e6`; модели в git; SHA-256 совпали с `models/README.md`.
+Результат (выполнено ранее; хеш после переоформления первого коммита в аудите 07 — `f759ea2`): первичный коммит существует; модели в git; SHA-256 совпали с `models/README.md`.
 
 ---
 
@@ -119,23 +119,32 @@ theme (or descendant) with this activity` в `AvaloniaActivity.onCreate` (MainAc
 
 ---
 
-### Task 5: Исправить тему AppCompat для MainActivity (ОЖИДАЕТ РЕШЕНИЯ ВЛАДЕЛЬЦА)
+### Task 5: Исправить тему AppCompat для MainActivity (сделано 16.12.2026 в аудите 07)
 
-**Files (предполагаемые, не менялись):**
-- Modify: `src/Nardy.App.Android/AndroidManifest.xml` — `android:theme` у `<application>`
-- Modify/Create: `src/Nardy.App.Android/Resources/values/styles.xml` — тема-наследник `Theme.AppCompat`
-- (альтернатива) Modify: `src/Nardy.App.Android/MainActivity.cs` — `[Activity(Theme = "...")]`
+**Files:**
+- Modify: `src/Nardy.App.Android/MainActivity.cs` — `[Activity(..., Theme = "@style/Theme.AppCompat.NoActionBar", ...)]`
+- Test: `tests/Nardy.App.Tests/LifetimeTests.cs` — `Android_активность_имеет_тему_AppCompat`
 
 **Причина:** `MainActivity : AvaloniaMainActivity` наследует `AppCompatActivity`; в манифесте
 и атрибуте `[Activity]` тема `Theme.AppCompat` не задана → `IllegalStateException` в
-`AvaloniaActivity.onCreate` (`setContentView`).
+`AvaloniaActivity.onCreate` (`setContentView`). `Avalonia.Android 11.3.23` зависит от
+`Xamarin.AndroidX.AppCompat 1.6.1.5`, тема доступна.
 
-- [ ] **Step 1: Согласовать с владельцем выбранный вариант исправления**
+- [x] **Step 1: Согласовать с владельцем выбранный вариант исправления**
 
-- [ ] **Step 2: Написать падающий тест (если применимо) по test-driven-development**
+- [x] **Step 2: Написать падающий тест (если применимо) по test-driven-development**
 
-- [ ] **Step 3: Внести минимальное исправление темы**
+- [x] **Step 3: Внести минимальное исправление темы**
 
-- [ ] **Step 4: Пересобрать и повторить `dotnet build ... -t:Run`, снять скриншот и лог**
+- [x] **Step 4: Пересобрать и повторить `dotnet build ... -t:Run`, снять скриншот и лог**
 
-- [ ] **Step 5: Проверить, что доска отображается и приложение не падает**
+- [x] **Step 5: Проверить, что доска отображается и приложение не падает**
+
+**Результат 16.12.2026:** коммит `58bfe9b`; тест красный до правки, зелёный после;
+`dotnet test` — Nardy.Tests 515/6, Nardy.App.Tests 141 passed; приложение запускается
+(`ru.nardyengine.app`, PID, foreground `MainActivity`), тапы «Бросить кубики» и ход
+13→9 через `adb shell input tap` выполнены, поворот в ландшафт и обратно — без падения;
+скриншоты `artifacts/android-01-launch.png`, `android-02-dice.png`, `android-03-landscape.png`,
+`android-04-select.png`, `android-05-move.png`. Замечен новый дефект: в портрете доска
+сжата фиксированной колонкой 320 dp (`GameScreen.axaml`), в ландшафте корректна — отчёт
+`docs/superpowers/reports/2026-12-16-full-audit.md`.
