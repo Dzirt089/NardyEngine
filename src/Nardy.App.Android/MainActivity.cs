@@ -14,6 +14,7 @@ namespace Nardy.App.Android;
 /// настройки лежат во внутреннем каталоге приложения. Каркас: не собирался, требует workload android.
 /// </summary>
 [Activity(Label = "Нарды", MainLauncher = true,
+    Theme = "@style/Theme.AppCompat.NoActionBar",
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
 public sealed class MainActivity : AvaloniaMainActivity
 {

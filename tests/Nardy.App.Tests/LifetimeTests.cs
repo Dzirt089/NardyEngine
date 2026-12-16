@@ -39,6 +39,13 @@ public sealed class LifetimeTests
     }
 
     [Fact]
+    public void Android_активность_имеет_тему_AppCompat()
+    {
+        var activity = ReadRepoFile("src/Nardy.App.Android/MainActivity.cs");
+        Assert.Contains("Theme = \"@style/Theme.AppCompat.NoActionBar\"", activity);
+    }
+
+    [Fact]
     public void Ci_android_отдельной_задачей_без_включения_в_решение()
     {
         var ci = ReadRepoFile(".github/workflows/ci.yml");
