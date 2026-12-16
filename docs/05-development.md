@@ -69,3 +69,5 @@ publish/<rid>/Nardy.App.Desktop --smoke
 ## Запуск Android-головы
 
 Общая сборка `AppBuilder` — `AppComposition.CreateAppBuilder`; Desktop и Android используют её. Запуск на устройстве или эмуляторе (API 34): `dotnet build src\Nardy.App.Android -c Debug -t:Run -m:1`. В CI Android собирается отдельной джобой `android` в ci.yml (вне NardyEngine.sln). План: docs/superpowers/plans/05c-android-lifetime.md; запуск на реальном устройстве и исправление темы AppCompat — docs/superpowers/plans/05d-device-run.md (16.12.2026).
+
+Экран во время партии не гаснет: `MainActivity` ставит `WindowManagerFlags.KeepScreenOn` (план `docs/superpowers/plans/09-keep-screen-on.md`). Проверка на устройстве: `adb shell dumpsys window | findstr /i "KEEP_SCREEN_ON"` или `adb shell dumpsys power | findstr /i "mWakefulness"` (ожидается `KEEP_SCREEN_ON` в атрибутах окна и `mWakefulness=Awake`; полезно при временном таймауте экрана 30 с).

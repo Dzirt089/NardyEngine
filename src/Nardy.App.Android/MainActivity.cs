@@ -1,5 +1,7 @@
 using Android.App;
 using Android.Content.PM;
+using Android.OS;
+using Android.Views;
 using Avalonia;
 using Avalonia.Android;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +21,17 @@ namespace Nardy.App.Android;
 public sealed class MainActivity : AvaloniaMainActivity
 {
     private const string SettingsFile = "settings.json";
+
+    /// <summary>
+    /// Создаёт активность. После базовой инициализации включает режим «не гасить экран» на время работы приложения.
+    /// </summary>
+    /// <param name="savedInstanceState">Сохранённое состояние активности.</param>
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        base.OnCreate(savedInstanceState);
+        // Экран не должен гаснуть во время партии: флаг окна действует, пока активность на экране.
+        Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
+    }
 
     /// <inheritdoc />
     protected override AppBuilder CreateAppBuilder()
