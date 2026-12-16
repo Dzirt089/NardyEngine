@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Nardy.Bench</AssemblyName>
+    <RootNamespace>Nardy.Bench</RootNamespace>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Nardy.Core\Nardy.Core.csproj" />
+    <ProjectReference Include="..\..\src\Nardy.AI\Nardy.AI.csproj" />
+    <ProjectReference Include="..\..\src\Nardy.AI.Onnx\Nardy.AI.Onnx.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Nardy.Core" />
+    <Using Include="Nardy.AI" />
+    <Using Include="Nardy.AI.Onnx" />
+  </ItemGroup>
+
+</Project>
