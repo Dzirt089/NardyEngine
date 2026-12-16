@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, os: windows-latest, smoke: true }
+          - { rid: linux-x64, os: ubuntu-latest, smoke: true }
+          - { rid: osx-arm64, os: macos-14, smoke: true }
+          # Сборка x64 для macOS идёт на arm64-раннере; запуск на нём не проверяется.
+          - { rid: osx-x64, os: macos-14, smoke: false }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Публикация (self-contained)
+        shell: bash
+        run: dotnet publish src/Nardy.App.Desktop -c Release -r ${{ matrix.rid }} --self-contained true -o publish/${{ matrix.rid }}
+      - name: Проверка --smoke на опубликованной сборке
+        if: matrix.smoke
+        shell: bash
+        run: |
+          exe="publish/${{ matrix.rid }}/Nardy.App.Desktop"
+          if [[ "${{ matrix.rid }}" == win-* ]]; then exe="$exe.exe"; fi
+          chmod +x "$exe" || true
+          "$exe" --smoke
+      - name: Архив
+        shell: bash
+        run: |
+          mkdir -p dist
+          if [[ "${{ matrix.os }}" == windows-* ]]; then
+            7z a "dist/NardyEngine-${{ github.ref_name }}-${{ matrix.rid }}.zip" "./publish/${{ matrix.rid }}/*"
+          else
+            (cd publish/${{ matrix.rid }} && zip -r "../../dist/NardyEngine-${{ github.ref_name }}-${{ matrix.rid }}.zip" .)
+          fi
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip

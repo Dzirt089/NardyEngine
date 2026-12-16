@@ -1,0 +1,8 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:Nardy.App.Views"
+        x:Class="Nardy.App.Views.MainWindow"
+        Title="Нарды"
+        Width="1180" Height="720" MinWidth="860" MinHeight="560">
+  <views:GameScreen />
+</Window>

@@ -1,0 +1,17 @@
+bin/
+obj/
+.vs/
+.dotnet-home/
+*.user
+TestResults/
+
+# Артефакты сборки и публикации
+artifacts/
+
+# Кеши и локальные рабочие файлы
+Microsoft/
+NuGet/
+.gigatool/
+**/AvaloniaUI/BuildServices/
+
+# Модели wildbg (CC0 1.0) хранятся в git для воспроизводимости CI и релизов.

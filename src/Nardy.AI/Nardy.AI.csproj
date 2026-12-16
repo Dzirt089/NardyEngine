@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- AI ссылается только на Core и System.* (backend.md §1): ни ONNX, ни UI, ни логирования. -->
+  <PropertyGroup>
+    <AssemblyName>Nardy.AI</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nardy.Core\Nardy.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Nardy.Core" />
+  </ItemGroup>
+
+</Project>

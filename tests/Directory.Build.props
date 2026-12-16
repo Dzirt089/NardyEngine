@@ -1,0 +1,13 @@
+<Project>
+
+  <!-- Файл в src не действует на папку tests, поэтому подключаем его явно. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\src\Directory.Build.props" />
+
+  <PropertyGroup>
+    <RootNamespace>Nardy.Tests</RootNamespace>
+    <!-- XML-доки обязательны для публичного API Core; в тестах они не нужны. -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,50 @@
+namespace Nardy.App.ViewModels;
+
+/// <summary>
+/// Неизменяемый снимок того, что нужно нарисовать. Строится моделью представления из <see cref="GameState"/>;
+/// представление правил не знает (backend.md §6).
+/// </summary>
+/// <param name="WhiteCheckers">Белые шашки по пунктам: индекс 0 — пункт 1.</param>
+/// <param name="BlackCheckers">Чёрные шашки по пунктам: индекс 0 — пункт 1.</param>
+/// <param name="WhiteBar">Белых шашек на баре.</param>
+/// <param name="BlackBar">Чёрных шашек на баре.</param>
+/// <param name="WhiteHome">Белых шашек в доме (выброшено).</param>
+/// <param name="BlackHome">Чёрных шашек в доме (выброшено).</param>
+/// <param name="Dice">Кубики текущей очереди.</param>
+/// <param name="SelectedPoint">Номер выбранного пункта (1..24) или <see langword="null"/>.</param>
+/// <param name="BarSelected">Выбран бар как источник хода.</param>
+/// <param name="TargetPoints">Номера пунктов, куда выбранной шашкой можно сходить.</param>
+/// <param name="HomeIsTarget">Выбранной шашкой можно выйти в дом.</param>
+/// <param name="LastMovePoints">Номера пунктов последнего сыгранного хода (откуда и куда), для подсветки.</param>
+/// <param name="HumanIsWhite">Человек играет Белыми (нужно, чтобы подсветить выбранную шашку на баре).</param>
+public sealed record BoardSnapshot(
+    IReadOnlyList<int> WhiteCheckers,
+    IReadOnlyList<int> BlackCheckers,
+    int WhiteBar,
+    int BlackBar,
+    int WhiteHome,
+    int BlackHome,
+    IReadOnlyList<DieView> Dice,
+    int? SelectedPoint,
+    bool BarSelected,
+    IReadOnlyList<int> TargetPoints,
+    bool HomeIsTarget,
+    IReadOnlyList<int> LastMovePoints,
+    bool HumanIsWhite)
+{
+    /// <summary>Пустая доска без шашек и кубиков.</summary>
+    public static BoardSnapshot Empty { get; } = new(
+        new int[Point.Count],
+        new int[Point.Count],
+        0,
+        0,
+        0,
+        0,
+        Array.Empty<DieView>(),
+        null,
+        false,
+        Array.Empty<int>(),
+        false,
+        Array.Empty<int>(),
+        true);
+}

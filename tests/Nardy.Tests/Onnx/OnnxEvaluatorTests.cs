@@ -1,0 +1,198 @@
+namespace Nardy.Tests;
+
+public sealed class OnnxEvaluatorTests
+{
+    private static string MissingPath() => Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "absent.onnx");
+
+    [Fact]
+    public void Отсутствующий_файл_даёт_отказ_а_не_исключение()
+    {
+        using var evaluator = new OnnxEvaluator();
+        Assert.True(evaluator.LoadModel(MissingPath()).IsFailure);
+    }
+
+    [Fact]
+    public void Отказ_при_отсутствии_файла_называет_причину()
+    {
+        using var evaluator = new OnnxEvaluator();
+        Assert.Contains("не найден", evaluator.LoadModel(MissingPath()).Error);
+    }
+
+    [Fact]
+    public void Пустой_путь_даёт_отказ()
+    {
+        using var evaluator = new OnnxEvaluator();
+        Assert.True(evaluator.LoadModel(string.Empty).IsFailure);
+    }
+
+    [Fact]
+    public void Файл_не_в_формате_ONNX_даёт_отказ_без_исключения()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".onnx");
+        File.WriteAllText(path, "это не модель");
+        try
+        {
+            using var evaluator = new OnnxEvaluator();
+            Assert.True(evaluator.LoadModel(path).IsFailure);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Модель_с_другой_формой_входа_отвергается()
+    {
+        using var evaluator = new OnnxEvaluator();
+        Assert.True(evaluator.LoadModel(Fixtures.WrongShape).IsFailure);
+    }
+
+    [Fact]
+    public void Отказ_по_форме_входа_называет_ожидаемую_форму()
+    {
+        using var evaluator = new OnnxEvaluator();
+        Assert.Contains("198", evaluator.LoadModel(Fixtures.WrongShape).Error);
+    }
+
+    [Fact]
+    public void До_загрузки_оценщик_не_готов()
+    {
+        using var evaluator = new OnnxEvaluator();
+        Assert.False(evaluator.IsReady);
+    }
+
+    [Fact]
+    public void После_отказа_загрузки_оценщик_не_готов()
+    {
+        using var evaluator = new OnnxEvaluator();
+        evaluator.LoadModel(MissingPath());
+        Assert.False(evaluator.IsReady);
+    }
+
+    [Fact]
+    public void После_успешной_загрузки_оценщик_готов()
+    {
+        using var evaluator = Fixtures.LoadedEvaluator();
+        Assert.True(evaluator.IsReady);
+    }
+
+    [Fact]
+    public void Неудачная_перезагрузка_сохраняет_прежнюю_модель()
+    {
+        using var evaluator = Fixtures.LoadedEvaluator();
+        evaluator.LoadModel(MissingPath());
+        Assert.True(evaluator.IsReady);
+    }
+
+    [Fact]
+    public void Оценка_до_загрузки_модели_нарушает_инвариант()
+    {
+        using var evaluator = new OnnxEvaluator();
+        Assert.Throws<DomainException>(() => evaluator.Evaluate(Fixtures.Start(), Pos.White));
+    }
+
+    [Fact]
+    public void Оценка_начальной_позиции_лежит_в_диапазоне_от_нуля_до_единицы()
+    {
+        using var evaluator = Fixtures.LoadedEvaluator();
+        var value = evaluator.Evaluate(Fixtures.Start(), Pos.White);
+        Assert.InRange(value, 0f, 1f);
+    }
+
+    [Fact]
+    public void Оценка_симметричной_позиции_равна_половине()
+    {
+        using var evaluator = Fixtures.LoadedEvaluator();
+        Assert.Equal(0.5f, evaluator.Evaluate(Fixtures.Start(), Pos.White), 4);
+    }
+
+    [Fact]
+    public void Оценка_в_диапазоне_для_крайней_позиции()
+    {
+        using var evaluator = Fixtures.LoadedEvaluator();
+        var board = Board.CreateEmpty().WithHome(Pos.White, 14).WithPoint(Pos.P(1), Pos.White, 1)
+            .WithPoint(Pos.P(24), Pos.Black, 15);
+        Assert.InRange(evaluator.Evaluate(board, Pos.White), 0f, 1f);
+    }
+
+    [Fact]
+    public void Шашка_игрока_на_баре_снижает_его_оценку()
+    {
+        using var evaluator = Fixtures.LoadedEvaluator();
+        var start = Fixtures.Start();
+        var worse = start.WithPoint(Pos.P(24), Pos.White, 1).WithBar(Pos.White, 1);
+        Assert.True(evaluator.Evaluate(worse, Pos.White) < evaluator.Evaluate(start, Pos.White));
+    }
+
+    [Fact]
+    public void Оценка_одной_позиции_для_двух_игроков_в_сумме_даёт_единицу()
+    {
+        using var evaluator = Fixtures.LoadedEvaluator();
+        var board = Fixtures.Start().WithPoint(Pos.P(24), Pos.White, 1).WithBar(Pos.White, 1);
+        var sum = evaluator.Evaluate(board, Pos.White) + evaluator.Evaluate(board, Pos.Black);
+        Assert.Equal(1f, sum, 4);
+    }
+
+    [Fact]
+    public void Победа_игрока_оценивается_единицей()
+    {
+        using var evaluator = Fixtures.LoadedEvaluator();
+        var board = Board.CreateEmpty().WithHome(Pos.White, 15).WithPoint(Pos.P(1), Pos.Black, 1);
+        Assert.Equal(1f, evaluator.Evaluate(board, Pos.White));
+    }
+
+    [Fact]
+    public void Победа_соперника_оценивается_нулём()
+    {
+        using var evaluator = Fixtures.LoadedEvaluator();
+        var board = Board.CreateEmpty().WithHome(Pos.White, 15).WithPoint(Pos.P(1), Pos.Black, 1);
+        Assert.Equal(0f, evaluator.Evaluate(board, Pos.Black));
+    }
+
+    [Fact]
+    public void Оценка_без_позиции_запрещена()
+    {
+        using var evaluator = Fixtures.LoadedEvaluator();
+        Assert.Throws<ArgumentNullException>(() => evaluator.Evaluate(null!, Pos.White));
+    }
+
+    [Fact]
+    public void Оценка_без_игрока_запрещена()
+    {
+        using var evaluator = Fixtures.LoadedEvaluator();
+        Assert.Throws<ArgumentNullException>(() => evaluator.Evaluate(Fixtures.Start(), null!));
+    }
+
+    [Fact]
+    public void Повторная_оценка_той_же_позиции_даёт_то_же_число()
+    {
+        using var evaluator = Fixtures.LoadedEvaluator();
+        var board = Fixtures.Start().WithPoint(Pos.P(24), Pos.White, 1).WithBar(Pos.White, 1);
+        Assert.Equal(evaluator.Evaluate(board, Pos.White), evaluator.Evaluate(board, Pos.White));
+    }
+
+    [Fact]
+    public void После_освобождения_оценщик_не_готов()
+    {
+        var evaluator = Fixtures.LoadedEvaluator();
+        evaluator.Dispose();
+        Assert.False(evaluator.IsReady);
+    }
+
+    [ModelFact]
+    public void Настоящая_модель_short_onnx_загружается()
+    {
+        using var evaluator = new OnnxEvaluator();
+        var result = evaluator.LoadModel(ModelFactAttribute.FindModel(ModelFactAttribute.ShortModelFile)!);
+        Assert.True(result.IsSuccess, result.Error);
+    }
+
+    [ModelFact]
+    public void Настоящая_модель_short_onnx_даёт_оценку_в_диапазоне()
+    {
+        using var evaluator = new OnnxEvaluator();
+        evaluator.LoadModel(ModelFactAttribute.FindModel(ModelFactAttribute.ShortModelFile)!);
+        Assert.InRange(evaluator.Evaluate(Fixtures.Start(), Pos.White), 0f, 1f);
+    }
+}

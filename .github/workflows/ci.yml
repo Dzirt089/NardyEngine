@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Проверка (Linux)
+        if: runner.os == 'Linux'
+        run: bash ./check.sh --restore
+      - name: Проверка (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./check.ps1 -Restore
+      - name: Снимок доски
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: board-${{ matrix.os }}
+          path: artifacts/check.png
+          if-no-files-found: ignore
+
+  android:
+    # Отдельная задача: Android-проект в NardyEngine.sln не входит (D-012). Не проверялась в песочнице;
+    # continue-on-error убрать после первого успешного запуска.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Нагрузка android
+        run: dotnet workload install android
+      - name: Платформа Android SDK API 34
+        run: dotnet build src/Nardy.App.Android -t:InstallAndroidDependencies -f net8.0-android34.0 -p:AcceptAndroidSDKLicenses=True -p:AndroidSdkDirectory=$HOME/android-sdk
+      - name: Сборка Android
+        run: dotnet build src/Nardy.App.Android -c Release -m:1 -p:AndroidSdkDirectory=$HOME/android-sdk

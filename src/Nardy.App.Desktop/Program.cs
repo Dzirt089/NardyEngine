@@ -1,0 +1,81 @@
+using Avalonia;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Nardy.App.Desktop;
+using Nardy.App.Desktop.Diagnostics;
+using Nardy.App.Desktop.Logging;
+using Nardy.App.Services;
+using Nardy.App.ViewModels;
+
+namespace Nardy.App.Desktop;
+
+/// <summary>
+/// Точка входа Desktop. Проверочные режимы без окна: <c>--smoke</c> и <c>--render &lt;путь.png&gt; [--dark]</c>.
+/// Журнал и настройки лежат в каталоге данных платформы (D-011).
+/// </summary>
+internal static class Program
+{
+    private const string SmokeFlag = "--smoke";
+    private const string RenderFlag = "--render";
+    private const string DarkFlag = "--dark";
+    private const string DataFolder = "NardyEngine";
+    private const string LogsFolder = "logs";
+    private const string SettingsFile = "settings.json";
+    private const int UsageError = 2;
+    private const int StartupError = 1;
+
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        var baseDirectory = AppContext.BaseDirectory;
+        using var output = new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false)) { AutoFlush = true };
+
+        if (args.Contains(SmokeFlag))
+        {
+            return SmokeCheck.Run(baseDirectory, output);
+        }
+
+        var renderIndex = Array.IndexOf(args, RenderFlag);
+        if (renderIndex >= 0)
+        {
+            if (renderIndex + 1 >= args.Length)
+            {
+                Console.Error.WriteLine("Использование: --render <путь.png> [--dark]");
+                return UsageError;
+            }
+
+            return RenderCheck.Run(args[renderIndex + 1], args.Contains(DarkFlag), baseDirectory, output);
+        }
+
+        return RunWindow(args, baseDirectory);
+    }
+
+    private static int RunWindow(string[] args, string baseDirectory)
+    {
+        var dataDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), DataFolder);
+        var fileLogger = new FileLoggerProvider(Path.Combine(dataDirectory, LogsFolder), TimeProvider.System, LogLevel.Information);
+        using var provider = AppComposition.Build(services =>
+        {
+            services.AddLogging(builder => builder.AddProvider(fileLogger));
+            services.AddSingleton<ISettingsStore>(sp =>
+                new SettingsStore(Path.Combine(dataDirectory, SettingsFile), sp.GetRequiredService<ILogger<SettingsStore>>()));
+            services.AddSingleton<IEvaluatorProvider>(sp =>
+                EvaluatorSetup.Create(baseDirectory, TextWriter.Null, sp.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(EvaluatorSetup))));
+        });
+
+        var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(Program));
+        DesktopLog.Started(logger, baseDirectory);
+        try
+        {
+            return AppComposition.CreateAppBuilder(provider)
+                .UsePlatformDetect()
+                .StartWithClassicDesktopLifetime(args);
+        }
+        catch (Exception ex)
+        {
+            // Окна нет, показать ошибку некому: она уходит в журнал, код возврата сообщает о сбое запуска.
+            DesktopLog.StartupFailed(logger, ex);
+            return StartupError;
+        }
+    }
+}

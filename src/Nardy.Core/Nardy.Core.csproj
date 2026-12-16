@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Core ссылается только на System.* (AGENTS.md §1): ни пакетов, ни проектов. -->
+  <PropertyGroup>
+    <AssemblyName>Nardy.Core</AssemblyName>
+  </PropertyGroup>
+
+</Project>

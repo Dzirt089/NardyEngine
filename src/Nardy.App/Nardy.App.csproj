@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Интерфейс: Views, ViewModels, Services, Controls, AppComposition (D-009). На AI.Onnx ссылки нет (backend.md §1). -->
+  <PropertyGroup>
+    <AssemblyName>Nardy.App</AssemblyName>
+    <RootNamespace>Nardy.App</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nardy.Core\Nardy.Core.csproj" />
+    <ProjectReference Include="..\Nardy.AI\Nardy.AI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nardy.App.Tests" />
+    <Using Include="Nardy.Core" />
+    <Using Include="Nardy.AI" />
+  </ItemGroup>
+
+</Project>

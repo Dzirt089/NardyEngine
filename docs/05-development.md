@@ -1,0 +1,71 @@
+# Разработка и проверка
+
+## Команды
+
+Из корня репозитория:
+
+```
+dotnet build NardyEngine.sln --no-restore -m:1 --no-incremental
+dotnet test NardyEngine.sln --no-restore -m:1
+Nardy.App.Desktop --smoke
+Nardy.App.Desktop --render artifacts/board-5b.png [--dark]
+```
+
+- `--smoke` проверяет сборку и партию без окна; код возврата 0 и строка `SMOKE: OK` — успех.
+- `--render <путь> [--dark]` рисует доску в PNG тем же `BoardPainter`, что и окно, и перечитывает файл, проверяя размер.
+- Нейросетевые тесты (`models/short-wildbg*.onnx`) пропускаются, пока файла модели нет.
+
+## Где что лежит
+
+- Настройки: `%APPDATA%\NardyEngine\settings.json` (вариант, уровень, цвет человека, тема). Нет файла или он повреждён — берутся значения по умолчанию, в журнал пишется запись (D-011).
+- Журнал: `%APPDATA%\NardyEngine\logs\nardy-ГГГГММДД.log`. Логи пишут только App и голова Desktop; в Core и AI логов нет.
+- Модель: `models/short-wildbg-contact.onnx` + `short-wildbg-race.onnx` (или одна `short-wildbg.onnx`) рядом с приложением; поиск папки `models` — вверх от сборки. Запасной вариант — `short.onnx` по контракту 03. Без неё нейросетевые уровни (9 кю и выше) скрыты, в окне показана подсказка «Уровни 9 кю и выше требуют файл models/short-wildbg.onnx в папке models.». Для длинных нард модели нет вообще (D-007), подсказка об этом.
+
+## Цвет человека
+
+Цвет выбирается до новой партии и применяется при «Новая партия». Белые всегда ходят первыми, поэтому при игре Чёрными первый ход делает ИИ.
+
+## Ограничение отмены хода
+
+«Отменить» возвращает только к началу собственного хода человека (все его шаги в этом ходу). Нельзя отменить ходы ИИ и прошлые ходы: `GameState` не хранит историю для отката, и по правилу backend.md §6 вид не хранит состояние игры сам.
+
+## Полная проверка (5C-finish)
+
+```powershell
+.\check.ps1 [-Restore] [-Incremental] [-SkipTests] [-SkipRender]
+```
+```bash
+./check.sh [--restore] [--incremental] [--skip-tests] [--skip-render]
+```
+
+По умолчанию: `dotnet build NardyEngine.sln --no-restore -m:1 --no-incremental`, затем `dotnet test --no-restore -m:1`, затем `--smoke` и `--render` Desktop. Флаги пропускают соответствующие шаги. Ориентир по времени: сборка 25–60 с, Nardy.Tests ≈ 85 с, Nardy.App.Tests ≈ 1 с, всего ≈ 3 мин. Прежний «таймаут» скрипта был ограничением инструмента запуска в 120 с, а не ошибкой скрипта.
+
+## Публикация (не проверена локально)
+
+```
+dotnet publish src/Nardy.App.Desktop -c Release -r <rid> --self-contained true -o publish/<rid>
+publish/<rid>/Nardy.App.Desktop --smoke
+```
+На устройстве разработки `dotnet build/publish` для Release и любой `publish` завершаются кодом 1 без текста ошибки (Debug-сборка работает); причина не установлена. Публикацию проверяет только CI (.github/workflows/release.yml).
+
+## Android (не собирался)
+
+Проект `src/Nardy.App.Android` не входит в NardyEngine.sln. Общий экран — `Nardy.App/Views/GameScreen.axaml` (его же использует Desktop MainWindow). Сборка: `dotnet workload install android`, затем `dotnet build src/Nardy.App.Android -c Release`. На устройстве разработки: SDK 10.0.404 выдаёт NETSDK1202 (net8.0-android в EOL; добавлено CheckEolTargetFramework=false) и NETSDK1135 (TFM уточнён до net8.0-android34.0); после правки сборку без restore проверить не удалось, а Avalonia.Android нет в офлайн-ленте. Нужна проверка локально с интернетом или в CI.
+
+## Важно: параллельная сборка
+
+Все команды dotnet build/test/restore/publish запускать с -m:1: при параллельной сборке MSBuild в этой среде падает молча (код 1, «Ошибок: 0»). Для restore без сети: -p:NuGetAudit=false --source .dotnet-home\feed.
+
+## Диагностика силы сети
+
+Тесты WildbgStrengthTests (сеть против эвристической оценки на одинаковом поиске) идут около трёх минут и по умолчанию пропускаются. Запуск: задать NARDY_STRENGTH=1 и выполнить dotnet test tests/Nardy.Tests --no-restore -m:1 --filter WildbgStrength (по одному тесту за вызов, если у инструмента лимит 120 с). Результаты — docs/superpowers/plans/06c-wildbg-strength.md.
+
+## Сборка Android
+
+Цель — net8.0-android34.0 (D-012; D-015 отменено). Нужны: .NET 8 SDK (на машине с одним SDK 10 нагрузка net8.0-android не поддерживается — NETSDK1202; поставьте SDK 8 и при необходимости закрепите его через global.json), нагрузка android (dotnet workload install android) и доступ к nuget.org. Команда: dotnet build src/Nardy.App.Android -c Release -m:1. В песочнице сборка Android не проверяется. Проект в NardyEngine.sln не входит.
+
+Порядок на чистой машине: 1) .NET 8 SDK рядом с SDK 10 и global.json в корне (SDK 8.0.428, rollForward latestFeature); 2) dotnet workload install android; 3) файл src/Nardy.App.Android/AndroidManifest.xml (лежит в репозитории; без него ошибка XA1018); 4) платформа Android SDK API 34: dotnet build src/Nardy.App.Android -t:InstallAndroidDependencies -f net8.0-android34.0 -p:AndroidSdkDirectory=<папка SDK> -p:AcceptAndroidSDKLicenses=True (без неё ошибка XA5207; папка Visual Studio по умолчанию C:\Program Files (x86)\Android\android-sdk может требовать запуска от администратора, либо укажите свою папку и передавайте тот же -p:AndroidSdkDirectory в сборку); 5) dotnet build src/Nardy.App.Android -c Release -m:1.
+
+## Запуск Android-головы
+
+Общая сборка `AppBuilder` — `AppComposition.CreateAppBuilder`; Desktop и Android используют её. Запуск на устройстве или эмуляторе (API 34): `dotnet build src\Nardy.App.Android -c Debug -t:Run -m:1`. В CI Android собирается отдельной джобой `android` в ci.yml (вне NardyEngine.sln). План: docs/superpowers/plans/05c-android-lifetime.md.

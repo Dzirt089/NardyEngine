@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Голова Desktop: единственное место, где App соединяется с AI.Onnx (backend.md §1). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Nardy.App.Desktop</AssemblyName>
+    <RootNamespace>Nardy.App.Desktop</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nardy.Core\Nardy.Core.csproj" />
+    <ProjectReference Include="..\Nardy.AI\Nardy.AI.csproj" />
+    <ProjectReference Include="..\Nardy.AI.Onnx\Nardy.AI.Onnx.csproj" />
+    <ProjectReference Include="..\Nardy.App\Nardy.App.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Nardy.Core" />
+    <Using Include="Nardy.AI" />
+  </ItemGroup>
+
+</Project>

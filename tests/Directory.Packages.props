@@ -1,0 +1,6 @@
+<Project>
+
+  <!-- Версии пакетов едины для всего решения и лежат в src. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\src\Directory.Packages.props" />
+
+</Project>

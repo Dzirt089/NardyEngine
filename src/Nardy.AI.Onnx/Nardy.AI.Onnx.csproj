@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Единственное место с ONNX Runtime (D-006, AGENTS_NARDY.md §5): Core и AI о нём не знают. -->
+  <PropertyGroup>
+    <AssemblyName>Nardy.AI.Onnx</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nardy.Core\Nardy.Core.csproj" />
+    <ProjectReference Include="..\Nardy.AI\Nardy.AI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Nardy.Core" />
+    <Using Include="Nardy.AI" />
+  </ItemGroup>
+
+</Project>

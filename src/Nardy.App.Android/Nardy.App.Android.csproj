@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Голова Android (D-012). НЕ входит в NardyEngine.sln: без workload android сборка Desktop не должна ломаться.
+       Сборка: dotnet workload install android; dotnet build src/Nardy.App.Android -c Release.
+       Статус: каркас (D-012); D-015 (net10.0-android) отменено. Нужны .NET 8 SDK, нагрузка android и доступ к nuget.org. В песочнице Android не собирается. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-android34.0</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <SupportedOSPlatformVersion>23</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <ApplicationId>ru.nardyengine.app</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nardy.App\Nardy.App.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Android" />
+  </ItemGroup>
+
+</Project>
