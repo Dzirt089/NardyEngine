@@ -391,4 +391,72 @@ public sealed class MainViewModelTests
 
         Assert.True(fixture.ViewModel.CanRoll && fixture.ViewModel.CurrentPlayerText == "Ходят: Белые");
     }
+
+    [Fact]
+    public void На_старте_статистика_показывает_пипсы_и_шашки_в_доме()
+    {
+        var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble);
+
+        Assert.Contains("167", fixture.ViewModel.StatsPipText);
+        Assert.Contains("5", fixture.ViewModel.StatsHouseText);
+    }
+
+    [Fact]
+    public void После_хода_человека_счётчик_ходов_растёт()
+    {
+        var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble);
+        fixture.ViewModel.Roll();
+        var move = fixture.ViewModel.Game.GetLegalMoves()[0];
+
+        fixture.ViewModel.PlayMove(move);
+
+        Assert.Contains("1", fixture.ViewModel.StatsMovesText);
+    }
+
+    [Fact]
+    public void Отмена_хода_возвращает_счётчик_ходов()
+    {
+        var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble);
+        fixture.ViewModel.Roll();
+        fixture.ViewModel.PlayMove(fixture.ViewModel.Game.GetLegalMoves()[0]);
+
+        fixture.ViewModel.Undo();
+
+        Assert.Contains("0", fixture.ViewModel.StatsMovesText);
+    }
+
+    [Fact]
+    public void Сбитая_шашка_увеличивает_счётчики_сбитых_и_бара()
+    {
+        var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble);
+        var board = Board.CreateEmpty()
+            .WithPoint(Point.FromNumber(24), PlayerColor.White, 1)
+            .WithPoint(Point.FromNumber(22), PlayerColor.Black, 1);
+        fixture.ViewModel.LoadPosition(board, PlayerColor.White, Dice.Of(2, 5));
+        var hit = fixture.ViewModel.Game.GetLegalMoves()
+            .First(move => !move.IsBarEntry && move.From == Point.FromNumber(24) && move.To == Point.FromNumber(22));
+
+        fixture.ViewModel.PlayMove(hit);
+
+        Assert.Contains("Белые 1", fixture.ViewModel.StatsHitsText);
+        Assert.Contains("Чёрные 1", fixture.ViewModel.StatsBarText);
+    }
+
+    [Fact]
+    public void Сведения_о_сопернике_содержат_уровень_вариант_и_цвет()
+    {
+        var fixture = NoviceFixture();
+
+        Assert.Contains("30 кю", fixture.ViewModel.OpponentInfoText);
+        Assert.Contains("Короткие нарды", fixture.ViewModel.OpponentInfoText);
+        Assert.Contains("вы: Белые", fixture.ViewModel.OpponentInfoText);
+    }
+
+    [Fact]
+    public void Пока_партия_идёт_показываются_игровые_действия()
+    {
+        var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble);
+
+        Assert.True(fixture.ViewModel.IsPlaying);
+    }
 }

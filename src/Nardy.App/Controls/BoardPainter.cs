@@ -34,7 +34,8 @@ public static class BoardPainter
     /// <param name="height">Высота области.</param>
     /// <param name="snapshot">Что рисовать.</param>
     /// <param name="palette">Цвета; по умолчанию светлая палитра.</param>
-    public static void Paint(SKCanvas canvas, float width, float height, BoardSnapshot snapshot, BoardPalette? palette = null)
+    /// <param name="flight">Летящая шашка кадра анимации; <see langword="null"/> — без анимации.</param>
+    public static void Paint(SKCanvas canvas, float width, float height, BoardSnapshot snapshot, BoardPalette? palette = null, CheckerFlight? flight = null)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -57,6 +58,42 @@ public static class BoardPainter
         DrawBar(canvas, layout, snapshot, colors);
         DrawHome(canvas, layout, snapshot, colors);
         DrawDice(canvas, layout, snapshot, colors);
+        if (flight is not null)
+        {
+            DrawFlight(canvas, layout, colors, flight);
+        }
+    }
+
+    private static void DrawFlight(SKCanvas canvas, BoardLayout layout, BoardPalette colors, CheckerFlight flight)
+    {
+        var start = EndpointCenter(layout, flight.From);
+        var end = EndpointCenter(layout, flight.To);
+        var progress = Math.Clamp(flight.Progress, 0f, 1f);
+        var x = start.X + ((end.X - start.X) * progress);
+        var y = start.Y + ((end.Y - start.Y) * progress);
+        DrawChecker(canvas, colors, x, y, layout.CheckerRadius, flight.IsWhite ? colors.WhiteChecker : colors.BlackChecker);
+    }
+
+    private static SKPoint EndpointCenter(BoardLayout layout, FlightEndpoint endpoint)
+    {
+        if (endpoint.Place == FlightPlace.Point)
+        {
+            var column = layout.PointColumn(endpoint.PointNumber);
+            var top = BoardLayout.IsTopRow(endpoint.PointNumber);
+            var y = top
+                ? column.Top + layout.CheckerRadius + (2 * layout.CheckerRadius * endpoint.StackIndex)
+                : column.Bottom - layout.CheckerRadius - (2 * layout.CheckerRadius * endpoint.StackIndex);
+            return new SKPoint(column.MidX, y);
+        }
+
+        if (endpoint.Place == FlightPlace.Bar)
+        {
+            var bar = layout.BarRect;
+            return new SKPoint(bar.MidX, bar.MidY);
+        }
+
+        var home = layout.HomeRect;
+        return new SKPoint(home.MidX, home.MidY);
     }
 
     private static void DrawField(SKCanvas canvas, BoardLayout layout, BoardPalette colors)

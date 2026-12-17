@@ -31,6 +31,7 @@ public sealed class MainViewModel : ViewModelBase
     };
 
     private const string AiThinkingText = "Соперник думает…";
+    private const string MoveWithoutDataText = "нет данных";
 
     private readonly LevelChooser _levelChooser;
     private readonly GameRulesFactory _rulesFactory;
@@ -55,6 +56,11 @@ public sealed class MainViewModel : ViewModelBase
     private Random _aiRandom;
     private TurnStart? _turnStart;
     private int _gameVersion;
+    private int _movesPlayed;
+    private int _hitsWhite;
+    private int _hitsBlack;
+    private Board? _previousBoard;
+    private int _previousBarOpponent;
     private Point? _selectedFrom;
     private bool _barSelected;
     private bool _isAiThinking;
@@ -69,6 +75,14 @@ public sealed class MainViewModel : ViewModelBase
     private string _currentPlayerText = string.Empty;
     private string _diceText = string.Empty;
     private string _scoreText = string.Empty;
+    private string _statsHomeText = string.Empty;
+    private string _statsBarText = string.Empty;
+    private string _statsHouseText = string.Empty;
+    private string _statsPipText = string.Empty;
+    private string _statsHitsText = string.Empty;
+    private string _statsMovesText = string.Empty;
+    private string _opponentInfoText = string.Empty;
+    private string _opponentLevelText = string.Empty;
 
     /// <summary>Создаёт модель; зависимости приходят конструктором (IServiceProvider не передаётся).</summary>
     /// <param name="levelChooser">Список доступных уровней.</param>
@@ -265,6 +279,65 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Выброшенные шашки по цветам (подсказка «из 15»).</summary>
+    public string StatsHomeText
+    {
+        get => _statsHomeText;
+        private set => SetProperty(ref _statsHomeText, value);
+    }
+
+    /// <summary>Шашки на баре по цветам.</summary>
+    public string StatsBarText
+    {
+        get => _statsBarText;
+        private set => SetProperty(ref _statsBarText, value);
+    }
+
+    /// <summary>Шашки в домашней зоне по цветам.</summary>
+    public string StatsHouseText
+    {
+        get => _statsHouseText;
+        private set => SetProperty(ref _statsHouseText, value);
+    }
+
+    /// <summary>Сколько очков осталось пройти (пипсы) по цветам; меньше — ближе к победе.</summary>
+    public string StatsPipText
+    {
+        get => _statsPipText;
+        private set => SetProperty(ref _statsPipText, value);
+    }
+
+    /// <summary>Сколько шашек сбито соперниками у каждого цвета.</summary>
+    public string StatsHitsText
+    {
+        get => _statsHitsText;
+        private set => SetProperty(ref _statsHitsText, value);
+    }
+
+    /// <summary>Сколько шагов сыграно в партии (включая шаги ИИ).</summary>
+    public string StatsMovesText
+    {
+        get => _statsMovesText;
+        private set => SetProperty(ref _statsMovesText, value);
+    }
+
+    /// <summary>Соперник одной строкой: уровень, вариант, цвет человека.</summary>
+    public string OpponentInfoText
+    {
+        get => _opponentInfoText;
+        private set => SetProperty(ref _opponentInfoText, value);
+    }
+
+    /// <summary>Уровень соперника коротко для шапки (например, «10 кю»).</summary>
+    public string OpponentLevelText
+    {
+        get => _opponentLevelText;
+        private set => SetProperty(ref _opponentLevelText, value);
+    }
+
+    /// <summary>Партия идёт (не окончена): показываются игровые действия.</summary>
+    public bool IsPlaying => !IsGameOver;
+
     /// <summary>Партия окончена.</summary>
     public bool IsGameOver => _game.Status.IsFinished;
 
@@ -342,7 +415,7 @@ public sealed class MainViewModel : ViewModelBase
             return;
         }
 
-        _turnStart = new TurnStart(_game.Board, result.Value, _lastMovePoints.ToArray(), _lastMover);
+        _turnStart = new TurnStart(_game.Board, result.Value, _lastMovePoints.ToArray(), _lastMover, _movesPlayed, _hitsWhite, _hitsBlack);
         ClearSelection();
         StatusText = _game.GetLegalMoves().Count == 0
             ? "Ходов нет: нажмите «Пропустить ход»."
@@ -374,6 +447,11 @@ public sealed class MainViewModel : ViewModelBase
         _lastMovePoints.Clear();
         _lastMovePoints.AddRange(start.LastMovePoints);
         _lastMover = start.LastMover;
+        _movesPlayed = start.MovesPlayed;
+        _hitsWhite = start.HitsWhite;
+        _hitsBlack = start.HitsBlack;
+        _previousBoard = start.Board;
+        _previousBarOpponent = start.Board.BarCount(_human.Opponent());
         ClearSelection();
         StatusText = "Ход отменён: выберите шашку.";
         Refresh();
@@ -400,6 +478,7 @@ public sealed class MainViewModel : ViewModelBase
         }
 
         MarkLastMove(move, _human);
+        CountStep(_human);
         if (_game.Status.IsFinished)
         {
             StatusText = FinishedText();
@@ -459,8 +538,26 @@ public sealed class MainViewModel : ViewModelBase
         _turnStart = null;
         _lastMovePoints.Clear();
         _lastMover = null;
+        _movesPlayed = 0;
+        _hitsWhite = 0;
+        _hitsBlack = 0;
         _game = new GameState(_game.Rules, board, mover);
+        _previousBoard = _game.Board;
+        _previousBarOpponent = _game.Board.BarCount(mover.Opponent());
         StatusText = "Позиция загружена.";
+        Refresh();
+    }
+
+    /// <summary>Ставит позицию, очередь хода и кубики. Только для тестов редких случаев (взятие, нет ходов).</summary>
+    /// <param name="board">Позиция.</param>
+    /// <param name="mover">Чей ход.</param>
+    /// <param name="dice">Кубики этой очереди.</param>
+    internal void LoadPosition(Board board, PlayerColor mover, Dice dice)
+    {
+        LoadPosition(board, mover);
+        _game.Roll(dice);
+        _turnStart = new TurnStart(_game.Board, dice, Array.Empty<int>(), null, 0, 0, 0);
+        StatusText = "Выберите шашку.";
         Refresh();
     }
 
@@ -476,12 +573,17 @@ public sealed class MainViewModel : ViewModelBase
         _turnStart = null;
         _lastMovePoints.Clear();
         _lastMover = null;
+        _movesPlayed = 0;
+        _hitsWhite = 0;
+        _hitsBlack = 0;
 
         _human = _humanColor.Color;
         _ai = _human.Opponent();
         var variant = SelectedVariant.Variant;
         var rules = _rulesFactory.Create(variant);
         _game = new GameState(rules, PlayerColor.White);
+        _previousBoard = _game.Board;
+        _previousBarOpponent = 0;
         _diceRandom = _randomFactory.Create();
         _aiRandom = _randomFactory.Create();
 
@@ -722,6 +824,7 @@ public sealed class MainViewModel : ViewModelBase
             }
 
             MarkLastMove(move, _ai);
+            CountStep(_ai);
             played.Add(move.ToString());
         }
 
@@ -748,6 +851,33 @@ public sealed class MainViewModel : ViewModelBase
     private string FinishedText() =>
         _game.Winner is { } winner ? $"Партия окончена: победили {ColorTitles[winner].ToLowerInvariant()}." : "Партия окончена.";
 
+    private void CountStep(PlayerColor mover)
+    {
+        var board = _game.Board;
+        _previousBoard ??= board;
+        var opponent = mover.Opponent();
+        var barDelta = board.BarCount(opponent) - _previousBarOpponent;
+        if (barDelta > 0)
+        {
+            if (ReferenceEquals(mover, PlayerColor.White))
+            {
+                _hitsWhite += barDelta;
+            }
+            else
+            {
+                _hitsBlack += barDelta;
+            }
+        }
+
+        if (!board.Equals(_previousBoard))
+        {
+            _movesPlayed++;
+        }
+
+        _previousBoard = board;
+        _previousBarOpponent = board.BarCount(opponent);
+    }
+
     private void Refresh()
     {
         Board = BuildSnapshot();
@@ -757,9 +887,24 @@ public sealed class MainViewModel : ViewModelBase
         ScoreText = string.Create(
             CultureInfo.CurrentCulture,
             $"Выброшено — Белые: {board.HomeCount(PlayerColor.White)}, Чёрные: {board.HomeCount(PlayerColor.Black)}. На баре — Белые: {board.BarCount(PlayerColor.White)}, Чёрные: {board.BarCount(PlayerColor.Black)}.");
+        RefreshStatistics(board);
         OnPropertyChanged(nameof(IsGameOver));
+        OnPropertyChanged(nameof(IsPlaying));
         OnPropertyChanged(nameof(HumanPlayer));
         RaiseCommandStates();
+    }
+
+    private void RefreshStatistics(Board board)
+    {
+        var variant = SelectedVariant.Variant;
+        StatsHomeText = $"Выброшено: Белые {board.HomeCount(PlayerColor.White)} · Чёрные {board.HomeCount(PlayerColor.Black)} из {Nardy.Core.Board.CheckersPerPlayer}";
+        StatsBarText = $"На баре: Белые {board.BarCount(PlayerColor.White)} · Чёрные {board.BarCount(PlayerColor.Black)}";
+        StatsHouseText = $"В домашней зоне: Белые {GameStatistics.HouseCount(board, PlayerColor.White, variant)} · Чёрные {GameStatistics.HouseCount(board, PlayerColor.Black, variant)}";
+        StatsPipText = $"Осталось пройти (пипсы): Белые {GameStatistics.PipCount(board, PlayerColor.White, variant)} · Чёрные {GameStatistics.PipCount(board, PlayerColor.Black, variant)}";
+        StatsHitsText = $"Сбито шашек: Белые {_hitsWhite} · Чёрные {_hitsBlack}";
+        StatsMovesText = $"Ходов сделано: {_movesPlayed}";
+        OpponentInfoText = $"Соперник: {SelectedLevel.Label} · {SelectedVariant.Title} · вы: {ColorTitles[_human]}";
+        OpponentLevelText = SelectedLevel.Label;
     }
 
     private void RaiseCommandStates()
@@ -841,7 +986,7 @@ public sealed class MainViewModel : ViewModelBase
         return faces.AsReadOnly();
     }
 
-    private sealed record TurnStart(Board Board, Dice Dice, IReadOnlyList<int> LastMovePoints, PlayerColor? LastMover);
+    private sealed record TurnStart(Board Board, Dice Dice, IReadOnlyList<int> LastMovePoints, PlayerColor? LastMover, int MovesPlayed, int HitsWhite, int HitsBlack);
 
     private sealed record AiTurnPlan(IReadOnlyList<Move> Moves, string? Error)
     {

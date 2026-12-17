@@ -17,6 +17,7 @@ namespace Nardy.App.Android;
 /// </summary>
 [Activity(Label = "Нарды", MainLauncher = true,
     Theme = "@style/Theme.AppCompat.NoActionBar",
+    ScreenOrientation = ScreenOrientation.Landscape,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
 public sealed class MainActivity : AvaloniaMainActivity
 {
@@ -29,6 +30,8 @@ public sealed class MainActivity : AvaloniaMainActivity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        // Нарды — горизонтальная игра: экран всегда в ландшафте, независимо от поворота устройства.
+        RequestedOrientation = ScreenOrientation.Landscape;
         // Экран не должен гаснуть во время партии: флаг окна действует, пока активность на экране.
         Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
     }
