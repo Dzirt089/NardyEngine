@@ -4,57 +4,101 @@
              xmlns:svc="using:Nardy.App.Services"
              xmlns:ctl="using:Nardy.App.Controls"
              x:Class="Nardy.App.Views.GameScreen"
-             x:DataType="vm:MainViewModel">
-  <Grid ColumnDefinitions="*,320">
-    <ctl:BoardView Grid.Column="0" Margin="8"
+             x:DataType="vm:MainViewModel"
+             Background="{DynamicResource AppWindowBackgroundBrush}">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{DynamicResource AppAccentBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppAccentBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppAccentBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <Grid x:Name="Root" ColumnDefinitions="*" RowDefinitions="Auto,*">
+    <ctl:BoardView x:Name="Board" Grid.Row="0" Grid.Column="0" Margin="8"
                    Snapshot="{Binding Board}"
                    IsDark="{Binding IsDarkTheme}"
                    LocationCommand="{Binding BoardClickCommand}" />
-    <ScrollViewer Grid.Column="1">
-      <StackPanel Margin="12" Spacing="8">
-        <TextBlock Text="Вариант" FontWeight="SemiBold" />
-        <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}" HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="svc:VariantOption">
-              <TextBlock Text="{Binding Title}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
-        <TextBlock Text="Уровень соперника" FontWeight="SemiBold" />
-        <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}" HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="svc:LevelOption">
-              <TextBlock Text="{Binding Label}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
-        <TextBlock Text="{Binding ModelHint}" IsVisible="{Binding HasModelHint}"
-                   TextWrapping="Wrap" FontSize="12" Opacity="0.8" />
-        <TextBlock Text="Ваш цвет (со следующей партии)" FontWeight="SemiBold" />
-        <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding HumanColor}" HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="svc:ColorOption">
-              <TextBlock Text="{Binding Title}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
-        <TextBlock Text="Тема" FontWeight="SemiBold" />
-        <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="svc:ThemeOption">
-              <TextBlock Text="{Binding Title}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
-        <Button Content="Новая партия" Command="{Binding NewGameCommand}" HorizontalAlignment="Stretch" />
-        <Button Content="Бросить кубики" Command="{Binding RollCommand}" HorizontalAlignment="Stretch" />
-        <Button Content="Пропустить ход" Command="{Binding PassCommand}" HorizontalAlignment="Stretch" />
-        <Button Content="Отмена хода" Command="{Binding UndoCommand}" HorizontalAlignment="Stretch" />
-        <TextBlock Text="{Binding CurrentPlayerText}" FontWeight="SemiBold" />
-        <TextBlock Text="{Binding DiceText}" />
-        <TextBlock Text="{Binding ScoreText}" TextWrapping="Wrap" />
-        <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" />
-      </StackPanel>
-    </ScrollViewer>
+    <Border x:Name="Panel" Grid.Row="1" Grid.Column="0" Margin="8,0,8,8" Padding="12"
+            Background="{DynamicResource AppPanelBackgroundBrush}"
+            BorderBrush="{DynamicResource AppPanelBorderBrush}"
+            BorderThickness="1" CornerRadius="12">
+      <ScrollViewer>
+        <StackPanel Spacing="10">
+          <TextBlock Text="{Binding CurrentPlayerText}" FontSize="20" FontWeight="Bold"
+                     Foreground="{DynamicResource AppPrimaryTextBrush}" />
+          <TextBlock Text="{Binding StatusText}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
+                     Foreground="{DynamicResource AppPrimaryTextBrush}" />
+          <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsAiThinking}" Height="4"
+                       Foreground="{DynamicResource AppAccentBrush}" />
+          <TextBlock Text="{Binding DiceText}" FontSize="16"
+                     Foreground="{DynamicResource AppPrimaryTextBrush}" />
+          <Button Content="Бросить кубики" Command="{Binding RollCommand}" Classes="primary"
+                  Height="52" FontSize="18" HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Content="Новая партия" Command="{Binding NewGameCommand}" Height="44"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+            <Button Grid.Column="1" Content="Отмена хода" Command="{Binding UndoCommand}" Height="44"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+          </Grid>
+          <Button Content="Пропустить ход" Command="{Binding PassCommand}" Height="44"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+          <TextBlock Text="{Binding ScoreText}" FontSize="13" TextWrapping="Wrap"
+                     Foreground="{DynamicResource AppMutedTextBrush}" />
+          <Expander Header="Настройки партии" HorizontalAlignment="Stretch">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="section" Text="Вариант" />
+              <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="svc:VariantOption">
+                    <TextBlock Text="{Binding Title}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Classes="section" Text="Уровень соперника" />
+              <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="svc:LevelOption">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Text="{Binding ModelHint}" IsVisible="{Binding HasModelHint}"
+                         TextWrapping="Wrap" FontSize="12"
+                         Foreground="{DynamicResource AppMutedTextBrush}" />
+              <TextBlock Classes="section" Text="Ваш цвет (со следующей партии)" />
+              <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding HumanColor}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="svc:ColorOption">
+                    <TextBlock Text="{Binding Title}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Classes="section" Text="Тема" />
+              <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="svc:ThemeOption">
+                    <TextBlock Text="{Binding Title}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+          </Expander>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
   </Grid>
 </UserControl>

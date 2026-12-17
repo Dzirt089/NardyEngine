@@ -41,7 +41,12 @@ public static class BoardPainter
 
         var colors = palette ?? BoardPalette.Light;
         var layout = new BoardLayout(width, height);
-        canvas.Clear(colors.Background);
+        // Не canvas.Clear: Clear в Skia игнорирует клип и заливает фоном всё окно, а не только область доски.
+        using (var background = new SKPaint { Color = colors.Background, IsAntialias = false })
+        {
+            canvas.DrawRect(new SKRect(0, 0, width, height), background);
+        }
+
         DrawField(canvas, layout, colors);
 
         for (var number = 1; number <= Point.Count; number++)

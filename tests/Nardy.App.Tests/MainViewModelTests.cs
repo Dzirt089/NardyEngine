@@ -357,4 +357,38 @@ public sealed class MainViewModelTests
 
         Assert.Equal(before, fixture.ViewModel.SelectedLevel);
     }
+
+    [Fact]
+    public void Пока_ИИ_думает_статус_сообщает_об_этом()
+    {
+        var fixture = NoviceFixture();
+
+        fixture.PlayHumanTurn();
+
+        Assert.Equal("Соперник думает…", fixture.ViewModel.StatusText);
+    }
+
+    [Fact]
+    public async Task После_хода_ИИ_статус_приглашает_человека_бросить_кубики()
+    {
+        var fixture = NoviceFixture();
+        fixture.PlayHumanTurn();
+        await fixture.Dispatcher.WaitForPostAsync(AiWait);
+
+        fixture.Dispatcher.RunAll();
+
+        Assert.Contains("Ваш ход — бросьте кубики.", fixture.ViewModel.StatusText);
+    }
+
+    [Fact]
+    public async Task После_хода_ИИ_очередь_человека_и_бросок_доступен()
+    {
+        var fixture = NoviceFixture();
+        fixture.PlayHumanTurn();
+        await fixture.Dispatcher.WaitForPostAsync(AiWait);
+
+        fixture.Dispatcher.RunAll();
+
+        Assert.True(fixture.ViewModel.CanRoll && fixture.ViewModel.CurrentPlayerText == "Ходят: Белые");
+    }
 }

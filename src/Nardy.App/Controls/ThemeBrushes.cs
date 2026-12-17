@@ -1,0 +1,52 @@
+﻿using Avalonia.Media;
+using SkiaSharp;
+
+namespace Nardy.App.Controls;
+
+/// <summary>Кисти интерфейса из <see cref="BoardPalette"/>: контролы и доска берут цвета из одного источника.</summary>
+public static class ThemeBrushes
+{
+    /// <summary>Ключ кисти фона окна.</summary>
+    public const string WindowBackgroundKey = "AppWindowBackgroundBrush";
+
+    /// <summary>Ключ кисти фона панели.</summary>
+    public const string PanelBackgroundKey = "AppPanelBackgroundBrush";
+
+    /// <summary>Ключ кисти рамки панели.</summary>
+    public const string PanelBorderKey = "AppPanelBorderBrush";
+
+    /// <summary>Ключ кисти основного текста.</summary>
+    public const string PrimaryTextKey = "AppPrimaryTextBrush";
+
+    /// <summary>Ключ кисти второстепенного текста.</summary>
+    public const string MutedTextKey = "AppMutedTextBrush";
+
+    /// <summary>Ключ кисти акцента.</summary>
+    public const string AccentKey = "AppAccentBrush";
+
+    /// <summary>Ключ кисти текста на акценте.</summary>
+    public const string AccentTextKey = "AppAccentTextBrush";
+
+    /// <summary>Переводит цвет палитры в цвет Avalonia.</summary>
+    /// <param name="color">Цвет палитры.</param>
+    /// <returns>Цвет Avalonia.</returns>
+    public static Color ToColor(SKColor color) => Color.FromArgb(color.Alpha, color.Red, color.Green, color.Blue);
+
+    /// <summary>Строит цвета кистей интерфейса по палитре.</summary>
+    /// <param name="palette">Палитра темы.</param>
+    /// <returns>Цвета по ключам ресурсов приложения.</returns>
+    public static IReadOnlyDictionary<string, Color> BrushColors(BoardPalette palette)
+    {
+        ArgumentNullException.ThrowIfNull(palette);
+        return new Dictionary<string, Color>
+        {
+            [WindowBackgroundKey] = ToColor(palette.WindowBackground),
+            [PanelBackgroundKey] = ToColor(palette.PanelBackground),
+            [PanelBorderKey] = ToColor(palette.PanelBorder),
+            [PrimaryTextKey] = ToColor(palette.PrimaryText),
+            [MutedTextKey] = ToColor(palette.MutedText),
+            [AccentKey] = ToColor(palette.Accent),
+            [AccentTextKey] = ToColor(palette.AccentText),
+        };
+    }
+}

@@ -1,7 +1,9 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.Styling;
+using Nardy.App.Controls;
 using Nardy.App.ViewModels;
 using Nardy.App.Views;
 
@@ -47,6 +49,13 @@ public sealed partial class NardyApplication : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private void ApplyTheme(MainViewModel viewModel) =>
+    private void ApplyTheme(MainViewModel viewModel)
+    {
         RequestedThemeVariant = viewModel.IsDarkTheme ? ThemeVariant.Dark : ThemeVariant.Light;
+        var colors = ThemeBrushes.BrushColors(BoardPalette.For(viewModel.IsDarkTheme));
+        foreach (var (key, color) in colors)
+        {
+            Resources[key] = new SolidColorBrush(color);
+        }
+    }
 }

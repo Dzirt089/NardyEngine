@@ -30,6 +30,8 @@ public sealed class MainViewModel : ViewModelBase
         [AppTheme.Dark] = "Тёмная",
     };
 
+    private const string AiThinkingText = "Соперник думает…";
+
     private readonly LevelChooser _levelChooser;
     private readonly GameRulesFactory _rulesFactory;
     private readonly IEvaluatorProvider _evaluators;
@@ -321,7 +323,6 @@ public sealed class MainViewModel : ViewModelBase
             return;
         }
 
-        StatusText = "Ход соперника…";
         StartAiTurn();
     }
 
@@ -405,7 +406,6 @@ public sealed class MainViewModel : ViewModelBase
         }
         else if (_game.CurrentPlayer == _ai)
         {
-            StatusText = "Ход соперника…";
             StartAiTurn();
             return result;
         }
@@ -645,6 +645,7 @@ public sealed class MainViewModel : ViewModelBase
         }
 
         _isAiThinking = true;
+        StatusText = AiThinkingText;
         OnPropertyChanged(nameof(IsAiThinking));
         Refresh();
 
