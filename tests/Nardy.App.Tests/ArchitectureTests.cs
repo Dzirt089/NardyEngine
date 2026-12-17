@@ -43,6 +43,12 @@ public sealed class ArchitectureTests
     }
 
     [Fact]
+    public void AI_Onnx_не_ссылается_на_App()
+    {
+        Assert.DoesNotContain("Nardy.App", ReadRepoFile("src/Nardy.AI.Onnx/Nardy.AI.Onnx.csproj"));
+    }
+
+    [Fact]
     public void Тесты_Core_не_ссылаются_на_App()
     {
         Assert.DoesNotContain("Nardy.App", ReadRepoFile(CoreTestsProject));

@@ -6,6 +6,8 @@ using Avalonia;
 using Avalonia.Android;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Nardy.App.Android.Logging;
+using Nardy.App.Android.Services;
 using Nardy.App.Services;
 using Nardy.App.ViewModels;
 
@@ -13,15 +15,17 @@ namespace Nardy.App.Android;
 
 /// <summary>
 /// Единственная активность Android-головы (D-012). Контейнер собирается так же, как в Desktop;
-/// настройки лежат во внутреннем каталоге приложения. Каркас: не собирался, требует workload android.
+/// настройки лежат во внутреннем каталоге приложения, модели коротких нард — ассетами APK (D-017),
+/// журнал пишется в файл (D-011). Ориентация по датчику (D-018): портрет — доска на всю ширину
+/// и панель под ней, ландшафт — доска слева и узкая панель справа.
 /// </summary>
 [Activity(Label = "Нарды", MainLauncher = true,
     Theme = "@style/Theme.AppCompat.NoActionBar",
-    ScreenOrientation = ScreenOrientation.Landscape,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
 public sealed class MainActivity : AvaloniaMainActivity
 {
     private const string SettingsFile = "settings.json";
+    private const string LogsFolder = "logs";
 
     /// <summary>
     /// Создаёт активность. После базовой инициализации включает режим «не гасить экран» на время работы приложения.
@@ -30,8 +34,7 @@ public sealed class MainActivity : AvaloniaMainActivity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
-        // Нарды — горизонтальная игра: экран всегда в ландшафте, независимо от поворота устройства.
-        RequestedOrientation = ScreenOrientation.Landscape;
+        // Ориентация не задаётся: обе раскладки (портрет и ландшафт) полноценны, экран следует датчику.
         // Экран не должен гаснуть во время партии: флаг окна действует, пока активность на экране.
         Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
     }
@@ -39,10 +42,33 @@ public sealed class MainActivity : AvaloniaMainActivity
     /// <inheritdoc />
     protected override AppBuilder CreateAppBuilder()
     {
-        var settingsPath = Path.Combine(FilesDir!.AbsolutePath, SettingsFile);
+        var dataDirectory = FilesDir!.AbsolutePath;
+        var settingsPath = Path.Combine(dataDirectory, SettingsFile);
+        var fileLogger = new FileLoggerProvider(Path.Combine(dataDirectory, LogsFolder), TimeProvider.System, LogLevel.Information);
         var provider = AppComposition.Build(services =>
+        {
+            services.AddLogging(builder => builder.AddProvider(fileLogger));
             services.AddSingleton<ISettingsStore>(sp =>
-                new SettingsStore(settingsPath, sp.GetRequiredService<ILogger<SettingsStore>>())));
+                new SettingsStore(settingsPath, sp.GetRequiredService<ILogger<SettingsStore>>()));
+            services.AddSingleton<IEvaluatorProvider>(sp =>
+                AndroidEvaluatorSetup.Create(OpenAsset, sp.GetRequiredService<ILoggerFactory>().CreateLogger("EvaluatorSetup")));
+        });
         return AppComposition.CreateAppBuilder(provider).UseAndroid();
+    }
+
+    private Stream? OpenAsset(string name)
+    {
+        try
+        {
+            return Assets?.Open(name);
+        }
+        catch (Java.IO.FileNotFoundException)
+        {
+            return null;
+        }
+        catch (Java.IO.IOException)
+        {
+            return null;
+        }
     }
 }

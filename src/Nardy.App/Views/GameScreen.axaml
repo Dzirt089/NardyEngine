@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Nardy.App.ViewModels"
              xmlns:svc="using:Nardy.App.Services"
+             xmlns:local="using:Nardy.App.Views"
              xmlns:ctl="using:Nardy.App.Controls"
              x:Class="Nardy.App.Views.GameScreen"
              x:DataType="vm:MainViewModel"
@@ -42,46 +43,19 @@
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
-    <Style Selector="Border.actionCard">
-      <Setter Property="Background" Value="{DynamicResource AppPanelBackgroundBrush}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="14" />
-      <Setter Property="Padding" Value="8" />
-      <Setter Property="Margin" Value="8,4,8,8" />
-    </Style>
     <Style Selector="Button.primary">
       <Setter Property="Background" Value="{DynamicResource AppAccentBrush}" />
       <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="BorderThickness" Value="0" />
     </Style>
-    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource AppAccentBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
-    </Style>
-    <Style Selector="Button.primary:pressed /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource AppAccentBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
-    </Style>
-    <Style Selector="Button.primary:disabled /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource AppPanelBorderBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}" />
-    </Style>
-    <Style Selector="Border.statCard">
-      <Setter Property="Background" Value="{DynamicResource AppPanelBackgroundBrush}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="12" />
-      <Setter Property="Padding" Value="12" />
-    </Style>
   </UserControl.Styles>
 
   <Panel x:Name="Host">
 
-    <!-- Широкая раскладка: доска слева, панель справа (desktop и телефон в ландшафте). -->
-    <Grid x:Name="DesktopLayout" ColumnDefinitions="*,360">
-      <Border x:Name="DesktopBoardHost" Grid.Column="0" Padding="8">
+    <!-- Широкая раскладка: доска слева (вписана 3:2 по центру), узкая панель справа. -->
+    <Grid x:Name="DesktopLayout" ColumnDefinitions="*,300">
+      <Border x:Name="DesktopBoardHost" Grid.Column="0" Padding="4">
         <ctl:BoardView x:Name="Board"
                        Snapshot="{Binding Board}"
                        IsDark="{Binding IsDarkTheme}"
@@ -91,87 +65,13 @@
       <Border Grid.Column="1" Background="{DynamicResource AppPanelBackgroundBrush}"
               BorderBrush="{DynamicResource AppPanelBorderBrush}" BorderThickness="1,0,0,0">
         <ScrollViewer>
-          <StackPanel Margin="12,10" Spacing="10">
-            <TextBlock Text="{Binding CurrentPlayerText}" FontSize="18" FontWeight="Bold"
-                       Foreground="{DynamicResource AppPrimaryTextBrush}" />
-            <TextBlock Text="{Binding StatusText}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
-                       Foreground="{DynamicResource AppPrimaryTextBrush}" />
-            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsAiThinking}" Height="4"
-                         Foreground="{DynamicResource AppAccentBrush}" />
-            <TextBlock Text="{Binding DiceText}" FontSize="15"
-                       Foreground="{DynamicResource AppPrimaryTextBrush}" />
-
-            <StackPanel IsVisible="{Binding IsPlaying}" Spacing="8">
-              <Button Content="Бросить кубики" Command="{Binding RollCommand}" Classes="action primary"
-                      FontSize="17" HorizontalAlignment="Stretch" />
-              <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button Content="Пропустить ход" Command="{Binding PassCommand}" Classes="action" />
-                <Button Grid.Column="1" Content="Отмена хода" Command="{Binding UndoCommand}" Classes="action" />
-              </Grid>
-            </StackPanel>
-            <Button Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action"
-                    IsVisible="{Binding !IsPlaying}" FontWeight="SemiBold" />
-
-            <Expander Header="Подробности" HorizontalAlignment="Stretch">
-              <StackPanel Spacing="4">
-                <TextBlock Classes="stat" Text="{Binding OpponentInfoText}" />
-                <TextBlock Classes="stat" Text="{Binding StatsPipText}" />
-                <TextBlock Classes="stat" Text="{Binding StatsHouseText}" />
-                <TextBlock Classes="stat" Text="{Binding StatsHomeText}" />
-                <TextBlock Classes="stat" Text="{Binding StatsBarText}" />
-                <TextBlock Classes="stat" Text="{Binding StatsHitsText}" />
-                <TextBlock Classes="stat" Text="{Binding StatsMovesText}" />
-                <TextBlock Classes="stat" FontSize="12"
-                           Text="Пипсы — сколько очков осталось пройти до выброса; меньше — ближе к победе." />
-              </StackPanel>
-            </Expander>
-
-            <Expander Header="Настройки партии" HorizontalAlignment="Stretch">
-              <StackPanel Spacing="8">
-                <TextBlock Text="Вариант" Classes="section" />
-                <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}" HorizontalAlignment="Stretch">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="svc:VariantOption">
-                      <TextBlock Text="{Binding Title}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-                <TextBlock Text="Уровень соперника" Classes="section" />
-                <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}" HorizontalAlignment="Stretch">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="svc:LevelOption">
-                      <TextBlock Text="{Binding Label}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-                <TextBlock Text="{Binding ModelHint}" IsVisible="{Binding HasModelHint}"
-                           TextWrapping="Wrap" FontSize="12"
-                           Foreground="{DynamicResource AppMutedTextBrush}" />
-                <TextBlock Text="Ваш цвет (со следующей партии)" Classes="section" />
-                <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding HumanColor}" HorizontalAlignment="Stretch">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="svc:ColorOption">
-                      <TextBlock Text="{Binding Title}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-                <TextBlock Text="Тема" Classes="section" />
-                <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" HorizontalAlignment="Stretch">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="svc:ThemeOption">
-                      <TextBlock Text="{Binding Title}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-              </StackPanel>
-            </Expander>
-          </StackPanel>
+          <local:GamePanel Margin="12,10" />
         </ScrollViewer>
       </Border>
     </Grid>
 
-    <!-- Телефон (портрет): шапка 48 dp, доска по центру, ряд действий 48 dp, шторка с подробностями. -->
-    <Grid x:Name="MobileLayout" IsVisible="False" RowDefinitions="Auto,*,Auto,Auto">
+    <!-- Портрет: шапка 48 dp, доска на всю ширину (2:3), панель под ней. Высоты строк задаёт GameLayout.PortraitRows. -->
+    <Grid x:Name="MobileLayout" IsVisible="False" RowDefinitions="48,*,*" ClipToBounds="True">
       <Border Grid.Row="0" Background="{DynamicResource AppPanelBackgroundBrush}"
               BorderBrush="{DynamicResource AppPanelBorderBrush}" BorderThickness="0,0,0,1" Padding="2,2,8,2">
         <Grid ColumnDefinitions="Auto,*,Auto" Height="44">
@@ -192,72 +92,36 @@
                        FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppPrimaryTextBrush}" />
           </Grid>
-          <Border Grid.Column="2" VerticalAlignment="Center" Padding="8,4" CornerRadius="8"
-                  Background="{DynamicResource AppWindowBackgroundBrush}">
-            <TextBlock Text="{Binding OpponentLevelText}" FontSize="13" FontWeight="SemiBold"
-                       Foreground="{DynamicResource AppMutedTextBrush}" />
-          </Border>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <Border IsVisible="{Binding IsNeuralOpponent}" Padding="6,3" CornerRadius="8"
+                    Background="{DynamicResource AppAccentBrush}" VerticalAlignment="Center">
+              <TextBlock Text="нейро" FontSize="11" FontWeight="SemiBold"
+                         Foreground="{DynamicResource AppAccentTextBrush}" />
+            </Border>
+            <Border Padding="8,4" CornerRadius="8" Background="{DynamicResource AppWindowBackgroundBrush}">
+              <TextBlock Text="{Binding OpponentLevelText}" FontSize="13" FontWeight="SemiBold"
+                         Foreground="{DynamicResource AppMutedTextBrush}" />
+            </Border>
+          </StackPanel>
         </Grid>
       </Border>
 
-      <Panel x:Name="MobileBoardRow" Grid.Row="1">
-        <Border x:Name="MobileBoardHost" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      <Panel Grid.Row="1" ClipToBounds="True">
+        <Border x:Name="MobileBoardHost" HorizontalAlignment="Stretch" VerticalAlignment="Center" Padding="0" />
         <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsAiThinking}" Height="4" VerticalAlignment="Top"
                      Foreground="{DynamicResource AppAccentBrush}" />
       </Panel>
 
-      <Border Grid.Row="2" Classes="actionCard">
-        <Grid>
-          <Grid x:Name="MobileActionRow" ColumnDefinitions="1.6*,*,*" ColumnSpacing="8" IsVisible="{Binding IsPlaying}">
-            <Button Content="Бросить кубики" Command="{Binding RollCommand}" Classes="action primary" FontSize="16" />
-            <Button Grid.Column="1" Content="Пропустить" Command="{Binding PassCommand}" Classes="action" />
-            <Button Grid.Column="2" Content="Отмена" Command="{Binding UndoCommand}" Classes="action" />
-          </Grid>
-          <Button Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action primary"
-                  FontWeight="SemiBold" IsVisible="{Binding !IsPlaying}" />
-        </Grid>
-      </Border>
-
-      <Border Grid.Row="3" Background="{DynamicResource AppPanelBackgroundBrush}"
+      <Border x:Name="MobilePanelCard" Grid.Row="2" Background="{DynamicResource AppPanelBackgroundBrush}"
               BorderBrush="{DynamicResource AppPanelBorderBrush}" BorderThickness="0,1,0,0"
-              CornerRadius="16,16,0,0">
-        <StackPanel>
-          <Button x:Name="SheetToggleButton" Background="Transparent" BorderThickness="0" Padding="12,6"
-                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="48"
-                  AutomationProperties.Name="Подробности партии" Click="OnSheetToggleClick">
-            <StackPanel Spacing="6">
-              <Border Width="40" Height="4" CornerRadius="2" HorizontalAlignment="Center"
-                      Background="{DynamicResource AppPanelBorderBrush}" />
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding StatusText}" FontSize="15" FontWeight="SemiBold"
-                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                           Foreground="{DynamicResource AppPrimaryTextBrush}" />
-                <TextBlock x:Name="SheetChevron" Grid.Column="1" Margin="8,0,0,0" Text="▾"
-                           VerticalAlignment="Center" Foreground="{DynamicResource AppMutedTextBrush}" />
-              </Grid>
-            </StackPanel>
-          </Button>
-          <ScrollViewer x:Name="SheetDetails" IsVisible="False" MaxHeight="340" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="14,0,14,14" Spacing="6">
-              <TextBlock Text="Подробности" FontSize="14" FontWeight="SemiBold"
-                         Foreground="{DynamicResource AppPrimaryTextBrush}" />
-              <TextBlock Classes="stat" Text="{Binding OpponentInfoText}" />
-              <TextBlock Classes="stat" Text="{Binding DiceText}" />
-              <TextBlock Classes="stat" Text="{Binding StatsPipText}" />
-              <TextBlock Classes="stat" Text="{Binding StatsHouseText}" />
-              <TextBlock Classes="stat" Text="{Binding StatsHomeText}" />
-              <TextBlock Classes="stat" Text="{Binding StatsBarText}" />
-              <TextBlock Classes="stat" Text="{Binding StatsHitsText}" />
-              <TextBlock Classes="stat" Text="{Binding StatsMovesText}" />
-              <TextBlock Classes="stat" FontSize="12"
-                         Text="Пипсы — сумма очков, которые осталось пройти шашкам до выброса: меньше — ближе к победе. Шашка на баре считается за 25 очков." />
-            </StackPanel>
-          </ScrollViewer>
-        </StackPanel>
+              CornerRadius="16,16,0,0" ClipToBounds="True">
+        <ScrollViewer Name="MobilePanelScroll" VerticalScrollBarVisibility="Auto">
+          <local:GamePanel x:Name="MobilePanel" Margin="12,10,12,14" />
+        </ScrollViewer>
       </Border>
     </Grid>
 
-    <!-- Меню партии: затемнение и шторка снизу (новая партия и настройки). -->
+    <!-- Меню партии: затемнение и шторка снизу (новая партия, настройки). -->
     <Border x:Name="MenuOverlay" IsVisible="False" Background="#99000000">
       <Panel>
         <Button x:Name="MenuBackdrop" Background="Transparent" BorderThickness="0" Padding="0"
@@ -296,6 +160,9 @@
                 <TextBlock Text="{Binding ModelHint}" IsVisible="{Binding HasModelHint}"
                            TextWrapping="Wrap" FontSize="12"
                            Foreground="{DynamicResource AppMutedTextBrush}" />
+                <TextBlock Text="{Binding ModelStatusText}" IsVisible="{Binding HasModelStatus}"
+                           TextWrapping="Wrap" FontSize="12"
+                           Foreground="{DynamicResource AppAccentBrush}" />
                 <TextBlock Text="Ваш цвет (со следующей партии)" Classes="section" />
                 <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding HumanColor}" HorizontalAlignment="Stretch">
                   <ComboBox.ItemTemplate>

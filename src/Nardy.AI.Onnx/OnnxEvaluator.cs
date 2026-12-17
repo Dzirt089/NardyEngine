@@ -33,14 +33,10 @@ public sealed class OnnxEvaluator : IPositionEvaluator, IDisposable
             return Result<Unit>.Fail($"Файл модели не найден: {path}");
         }
 
-        InferenceSession session;
+        byte[] model;
         try
         {
-            session = new InferenceSession(path);
-        }
-        catch (OnnxRuntimeException exception)
-        {
-            return Result<Unit>.Fail($"Файл не является корректной моделью ONNX: {exception.Message}");
+            model = File.ReadAllBytes(path);
         }
         catch (IOException exception)
         {
@@ -49,6 +45,30 @@ public sealed class OnnxEvaluator : IPositionEvaluator, IDisposable
         catch (UnauthorizedAccessException exception)
         {
             return Result<Unit>.Fail($"Нет доступа к файлу модели: {exception.Message}");
+        }
+
+        return LoadModel(model);
+    }
+
+    /// <summary>Загружает модель из байтов; прежняя модель (если была) заменяется только при успехе.</summary>
+    /// <param name="model">Байты файла .onnx.</param>
+    /// <returns>Успех или причина отказа.</returns>
+    public Result<Unit> LoadModel(byte[] model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        if (model.Length == 0)
+        {
+            return Result<Unit>.Fail("Файл модели пуст.");
+        }
+
+        InferenceSession session;
+        try
+        {
+            session = new InferenceSession(model);
+        }
+        catch (OnnxRuntimeException exception)
+        {
+            return Result<Unit>.Fail($"Файл не является корректной моделью ONNX: {exception.Message}");
         }
 
         var check = ValidateContract(session);

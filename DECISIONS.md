@@ -226,3 +226,35 @@
 **Решение.** `DifficultyLevel.Improver.PlayoutBudget` = **400** (было 200). Остальные параметры уровней не менялись.
 
 **Последствия.** Проверка: 15 кю против 20 кю (40 партий, seed 20261219) — 29:11 (72.5%, +168 Elo); 10 кю (800) против 15 кю — 6:4 из 10 (60%, +70 Elo). Тест `Уровень_15_кю_после_калибровки_имеет_бюджет_400` в `DifficultyLevelTests`. Нейроуровни 5 кю / 1 дан / 5 дан не образуют возрастающей градации (дефекты К-2..К-4 отчёта) — требуется отдельное решение.
+
+---
+
+## D-017. Нейросетевые модели на Android: ONNX Runtime в APK и порт загрузчика в Nardy.AI
+
+**Статус:** принято (17.12.2026; D-3 аудита 07)
+
+**Контекст.** Android-голова не подключала `Nardy.AI.Onnx`; на телефоне были доступны только уровни 30–10 кю. `Nardy.App` не может ссылаться на `Nardy.AI.Onnx` (границы слоёв, D-006), а модели wildbg лежат в `models/` (D-013).
+
+**Решение.**
+- Порт `IShortModelLoader` (`LoadShort(byte[]? contact, byte[]? race, byte[]? unified, byte[]? legacy)`) живёт в `Nardy.AI`; реализация `OnnxShortModelLoader` — в `Nardy.AI.Onnx` (пара contact+race → wildbg, иначе единая v0008 → wildbg, иначе legacy контракта 03). `Nardy.App` знает только порт и `EvaluatorCatalog.Build(...)`.
+- `WildbgOnnxEvaluator` и `OnnxEvaluator` умеют загружаться из `byte[]` (без временных файлов); файловые перегрузки делегируют байтовым.
+- Android-голова: `ProjectReference` на `Nardy.AI.Onnx` (ONNX Runtime `Microsoft.ML.OnnxRuntime` 1.23.2 приходит транзитивно), `AndroidAsset` для `models/short-wildbg-contact.onnx`, `short-wildbg-race.onnx`, `short-wildbg.onnx` → `assets/Models/`; `AndroidEvaluatorSetup` читает ассеты через `Assets.Open`, `MainActivity` регистрирует `IEvaluatorProvider` и `FileLoggerProvider` (`FilesDir/logs`). `minSdkVersion` и `SupportedOSPlatformVersion` — 24 (требование `onnxruntime.aar`); `Nardy.App.Android` вне sln.
+- Ошибка загрузки модели или рантайма не роняет игру: пустой `EvaluatorProvider`, записи `AndroidLog.ModelLoadFailed/RuntimeFailed`, нейроуровни скрыты.
+
+**Последствия.** Release APK ~73,8 МБ (в т.ч. `libonnxruntime.so` arm64-v8a ~19 МБ и модели ~2 МБ). Desktop использует тот же порт (`EvaluatorSetup`). Проверено на устройстве 17.12.2026: в списке уровней 9 кю, 5 кю, 1 дан, 5 дан; строка «Модель wildbg загружена: доступны уровни 9 кю – 5 дан.»; нейро-ИИ 9 кю делает ход (24/20, 24/23) за ~5 с. Тесты: `EvaluatorCatalogTests`, `WildbgOnnxEvaluatorTests`, `OnnxEvaluatorTests` (загрузка из байтов), `LayoutTests`, `ArchitectureTests`.
+
+---
+
+## D-018. Раскладка: портрет — доска на всю ширину и панель под ней; широкая панель 300 dp; поворот Android по датчику
+
+**Статус:** принято (17.12.2026; отменяет закрепление ландшафта из раунда 11)
+
+**Контекст.** В широкой раскладке панель 360 dp забирала до 45% ширины (на телефоне 796 dp — 358 dp), доска растягивалась на хост и теряла пропорции 3:2; портрет на Android был недоступен из-за `ScreenOrientation.Landscape`.
+
+**Решение.**
+- Портрет (`MobileLayout`): компактная шапка 48 dp (☰, «Ходят: …», «нейро», уровень), доска на всю ширину с высотой = ширина / 1.5 (2:3 по высоте:ширине), ниже — прокручиваемая панель `GamePanel` (статус, прогресс ИИ, кубики, бейдж «нейро», действия 48 dp, `Expander «Подробности»`, `Expander «Настройки партии»`). Высоты строк — `GameLayout.PortraitRows`: панель не ниже 140 dp (при нехватке высоты ужимается доска). Нижняя шторка убрана.
+- Широкая раскладка (`DesktopLayout`): `GameLayout.PanelWidth = 300`, `SidePanelWidth = min(300, 0.4·width)`; доска центрируется с сохранением 3:2 по `GameLayout.FitBoard` (`BoardAspect = 1.5`), отступ хоста 4 dp. Панель `GamePanel` общая для портрета и широкой раскладки.
+- Кнопка «Новая партия» видна в панели всегда (в том числе в ландшафте/Desktop); `MenuOverlay` остаётся в портрете через ☰.
+- Android: `MainActivity` не задаёт `ScreenOrientation`/`RequestedOrientation` — обе ориентации работают по датчику (`ConfigChanges.Orientation | ScreenSize | UiMode`). Тест `Android_приложение_следует_ориентации_датчика` закрепляет отсутствие блокировки.
+
+**Последствия.** В `GameLayout` добавлены `FitBoard`, `PortraitRows`, `MobileHeaderHeight = 48`, `MinPanelHeight = 140`. Телефон в ландшафте (`app ≈ 2280×1080 px`): панель справа 264–300 dp, доска 444×296 dp (3:2, `BoardView` 1332×888 px); в портрете (360×796 dp): доска 360×240 dp (1080×720 px), панель под ней. Тесты `LayoutTests` обновлены (панель вынесена в `GamePanel.axaml`, тест закрепления ландшафта заменён по решению владельца).

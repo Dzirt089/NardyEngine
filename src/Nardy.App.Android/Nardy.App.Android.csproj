@@ -1,12 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Голова Android (D-012). НЕ входит в NardyEngine.sln: без workload android сборка Desktop не должна ломаться.
+  <!-- Голова Android (D-012, D-017). НЕ входит в NardyEngine.sln: без workload android сборка Desktop не должна ломаться.
        Сборка: dotnet workload install android; dotnet build src/Nardy.App.Android -c Release.
-       Статус: каркас (D-012); D-015 (net10.0-android) отменено. Нужны .NET 8 SDK, нагрузка android и доступ к nuget.org. В песочнице Android не собирается. -->
+       Модели wildbg вкладываются ассетами Models/*.onnx; ONNX Runtime приходит транзитивно через Nardy.AI.Onnx (D-006). -->
   <PropertyGroup>
     <TargetFramework>net8.0-android34.0</TargetFramework>
     <CheckEolTargetFramework>false</CheckEolTargetFramework>
-    <SupportedOSPlatformVersion>23</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
     <OutputType>Exe</OutputType>
     <ApplicationId>ru.nardyengine.app</ApplicationId>
     <ApplicationVersion>1</ApplicationVersion>
@@ -17,10 +17,17 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nardy.App\Nardy.App.csproj" />
+    <ProjectReference Include="..\Nardy.AI.Onnx\Nardy.AI.Onnx.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Android" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AndroidAsset Include="..\..\models\short-wildbg-contact.onnx" Link="Models\short-wildbg-contact.onnx" />
+    <AndroidAsset Include="..\..\models\short-wildbg-race.onnx" Link="Models\short-wildbg-race.onnx" />
+    <AndroidAsset Include="..\..\models\short-wildbg.onnx" Link="Models\short-wildbg.onnx" />
   </ItemGroup>
 
 </Project>

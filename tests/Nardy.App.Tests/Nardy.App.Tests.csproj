@@ -15,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Nardy.Core\Nardy.Core.csproj" />
     <ProjectReference Include="..\..\src\Nardy.App\Nardy.App.csproj" />
+    <ProjectReference Include="..\..\src\Nardy.AI.Onnx\Nardy.AI.Onnx.csproj" />
   </ItemGroup>
 
   <ItemGroup>

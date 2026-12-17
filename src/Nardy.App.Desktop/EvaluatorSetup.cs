@@ -7,7 +7,7 @@ using Nardy.App.Services;
 namespace Nardy.App.Desktop;
 
 /// <summary>
-/// Регистрация оценщика коротких нард (D-003, D-009): если в models/ найдены сети wildbg (пара contact + race или единая
+/// Регистрация оценщика коротких нард (D-003, D-009, D-017): если в models/ найдены сети wildbg (пара contact + race или единая
 /// short-wildbg.onnx), нейроуровни становятся доступны. Резервный путь — прежняя модель short.onnx по контракту 03.
 /// </summary>
 internal static class EvaluatorSetup
@@ -41,31 +41,30 @@ internal static class EvaluatorSetup
     public static IEvaluatorProvider Create(string startDirectory, TextWriter output, ILogger? logger = null)
     {
         var log = logger ?? NullLogger.Instance;
-        var evaluators = new Dictionary<NardyVariant, IPositionEvaluator>();
         var modelsDirectory = FindModelsDirectory(startDirectory);
         if (modelsDirectory is null)
         {
             output.WriteLine("Модель коротких нард не найдена (models/short-wildbg.onnx): нейросетевые уровни скрыты.");
             DesktopLog.ModelNotFound(log);
-            return new EvaluatorProvider(evaluators);
+            return EmptyProvider();
         }
 
         try
         {
-            var loaded = WildbgOnnxEvaluator.HasModelFiles(modelsDirectory)
-                ? LoadWildbg(modelsDirectory)
-                : LoadLegacy(modelsDirectory);
+            var contact = ReadIfExists(Path.Combine(modelsDirectory, ModelProfile.ShortWildbgContact.FileName));
+            var race = ReadIfExists(Path.Combine(modelsDirectory, ModelProfile.ShortWildbgRace.FileName));
+            var unified = ReadIfExists(Path.Combine(modelsDirectory, ModelProfile.ShortWildbg.FileName));
+            var legacy = ReadIfExists(Path.Combine(modelsDirectory, ModelProfile.ForVariant(NardyVariant.Short).FileName));
+            var loaded = EvaluatorCatalog.Build(new OnnxShortModelLoader(), contact, race, unified, legacy);
             if (loaded.IsSuccess)
             {
-                evaluators[NardyVariant.Short] = loaded.Value;
                 output.WriteLine($"Модель коротких нард загружена: {modelsDirectory}");
                 DesktopLog.ModelLoaded(log, modelsDirectory);
+                return loaded.Value;
             }
-            else
-            {
-                output.WriteLine($"Модель коротких нард не загружена ({loaded.Error}): нейросетевые уровни скрыты.");
-                DesktopLog.ModelLoadFailed(log, loaded.Error);
-            }
+
+            output.WriteLine($"Модель коротких нард не загружена ({loaded.Error}): нейросетевые уровни скрыты.");
+            DesktopLog.ModelLoadFailed(log, loaded.Error);
         }
         catch (Exception ex)
         {
@@ -74,32 +73,10 @@ internal static class EvaluatorSetup
             DesktopLog.ModelRuntimeFailed(log, ex);
         }
 
-        return new EvaluatorProvider(evaluators);
+        return EmptyProvider();
     }
 
-    private static Result<IPositionEvaluator> LoadWildbg(string modelsDirectory)
-    {
-        var evaluator = new WildbgOnnxEvaluator();
-        var loaded = evaluator.LoadFromDirectory(modelsDirectory);
-        if (loaded.IsFailure)
-        {
-            evaluator.Dispose();
-            return Result<IPositionEvaluator>.Fail(loaded.Error);
-        }
+    private static byte[]? ReadIfExists(string path) => File.Exists(path) ? File.ReadAllBytes(path) : null;
 
-        return Result<IPositionEvaluator>.Ok(evaluator);
-    }
-
-    private static Result<IPositionEvaluator> LoadLegacy(string modelsDirectory)
-    {
-        var evaluator = new OnnxEvaluator();
-        var loaded = evaluator.LoadModelForVariant(NardyVariant.Short, modelsDirectory);
-        if (loaded.IsFailure)
-        {
-            evaluator.Dispose();
-            return Result<IPositionEvaluator>.Fail(loaded.Error);
-        }
-
-        return Result<IPositionEvaluator>.Ok(evaluator);
-    }
+    private static EvaluatorProvider EmptyProvider() => new(new Dictionary<NardyVariant, IPositionEvaluator>());
 }

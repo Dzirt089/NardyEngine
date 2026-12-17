@@ -167,6 +167,19 @@ public sealed class MainViewModel : ViewModelBase
     /// <summary>Есть ли подсказка про модель.</summary>
     public bool HasModelHint => ModelHint is not null;
 
+    /// <summary>Сообщение о загруженной нейросети для меню; пусто, если модель недоступна.</summary>
+    public string ModelStatusText =>
+        _evaluators.GetEvaluator(SelectedVariant.Variant) is { IsReady: true }
+            ? "Модель wildbg загружена: доступны уровни 9 кю – 5 дан."
+            : string.Empty;
+
+    /// <summary>Есть ли сообщение о загруженной модели для показа в меню.</summary>
+    public bool HasModelStatus => ModelStatusText.Length > 0;
+
+    /// <summary>Выбран нейроуровень при готовой модели — в шапке показывается бейдж «нейро».</summary>
+    public bool IsNeuralOpponent =>
+        _evaluators.GetEvaluator(SelectedVariant.Variant) is { IsReady: true } && SelectedLevel.Level.NeuralNetworkRequired;
+
     /// <summary>Выбранный вариант; смена пересчитывает список уровней, новая партия начинается командой «Новая партия».</summary>
     public VariantOption SelectedVariant
     {
@@ -182,6 +195,9 @@ public sealed class MainViewModel : ViewModelBase
             OnPropertyChanged(nameof(Levels));
             OnPropertyChanged(nameof(ModelHint));
             OnPropertyChanged(nameof(HasModelHint));
+            OnPropertyChanged(nameof(ModelStatusText));
+            OnPropertyChanged(nameof(HasModelStatus));
+            OnPropertyChanged(nameof(IsNeuralOpponent));
             var resolved = _levelChooser.ResolveSelection(value.Variant, _selectedLevel.Level);
             SelectedLevel = FindOption(_levels, resolved);
             SaveSettings();
@@ -196,6 +212,7 @@ public sealed class MainViewModel : ViewModelBase
         {
             if (value is not null && SetProperty(ref _selectedLevel, value))
             {
+                OnPropertyChanged(nameof(IsNeuralOpponent));
                 SaveSettings();
             }
         }
@@ -903,8 +920,12 @@ public sealed class MainViewModel : ViewModelBase
         StatsPipText = $"Осталось пройти (пипсы): Белые {GameStatistics.PipCount(board, PlayerColor.White, variant)} · Чёрные {GameStatistics.PipCount(board, PlayerColor.Black, variant)}";
         StatsHitsText = $"Сбито шашек: Белые {_hitsWhite} · Чёрные {_hitsBlack}";
         StatsMovesText = $"Ходов сделано: {_movesPlayed}";
-        OpponentInfoText = $"Соперник: {SelectedLevel.Label} · {SelectedVariant.Title} · вы: {ColorTitles[_human]}";
+        var neural = SelectedLevel.Level.NeuralNetworkRequired ? " · нейро" : string.Empty;
+        OpponentInfoText = $"Соперник: {SelectedLevel.Label}{neural} · {SelectedVariant.Title} · вы: {ColorTitles[_human]}";
         OpponentLevelText = SelectedLevel.Label;
+        OnPropertyChanged(nameof(IsNeuralOpponent));
+        OnPropertyChanged(nameof(ModelStatusText));
+        OnPropertyChanged(nameof(HasModelStatus));
     }
 
     private void RaiseCommandStates()

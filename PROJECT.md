@@ -14,7 +14,7 @@ Android (голова src/Nardy.App.Android вне sln, D-012), Desktop (Windows
 - Microsoft.Extensions.DependencyInjection 8.0.1
 - Microsoft.Extensions.Logging 8.0.1 (файл журнала — собственный провайдер в голове Desktop, решение D-011)
 - xUnit 2.9.2, Microsoft.NET.Test.Sdk 17.11.1, xunit.runner.visualstudio 2.8.2 (тесты)
-- ONNX Runtime — пакет Microsoft.ML.OnnxRuntime 1.23.2 (только в `Nardy.AI.Onnx`; решение D-006)
+- ONNX Runtime — пакет Microsoft.ML.OnnxRuntime 1.23.2 (только в `Nardy.AI.Onnx`; в Android-голове приходит транзитивно через `ProjectReference`; решения D-006, D-017)
 - Модели коротких нард: wildbg (CC0 1.0), файлы models/short-wildbg*.onnx, контракт — docs/superpowers/specs/06-wildbg-contract.md; хранятся в git (models/README.md, D-013 — обновление 16.12.2026)
 
 ## Команды
@@ -28,5 +28,5 @@ Android (голова src/Nardy.App.Android вне sln, D-012), Desktop (Windows
 
 ## Команды и платформы (5C-finish)
 - Проверка: `.\check.ps1` / `./check.sh` (см. docs/05-development.md).
-- Платформы: Desktop (Windows/Linux/macOS) — собирается и проверен; Android — вне sln, собирается (Debug/Release) и запускается на устройстве (D-012, обновление 16.12.2026); публикация — CI.
-- Общий экран: `Nardy.App/Views/GameScreen` (Desktop и Android).
+- Платформы: Desktop (Windows/Linux/macOS) — собирается и проверен; Android — вне sln, собирается (Debug/Release) и запускается на устройстве (D-012, обновление 16.12.2026); публикация — CI. Android: minSdk 24 (Android 7.0, требование ONNX Runtime, D-017), модели wildbg — ассетами `assets/Models/*.onnx`, ориентация по датчику (портрет и ландшафт, D-018).
+- Общий экран: `Nardy.App/Views/GameScreen` (Desktop и Android); панель партии — `Nardy.App/Views/GamePanel` (общая для портрета и широкой раскладки).

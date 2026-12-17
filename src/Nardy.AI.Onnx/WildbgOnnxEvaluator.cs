@@ -60,16 +60,49 @@ public sealed class WildbgOnnxEvaluator : IPositionEvaluator, IDisposable
     /// <returns>Успех или причина отказа.</returns>
     public Result<Unit> LoadModels(string contactPath, string? racePath = null)
     {
-        var contact = Open(contactPath, WildbgPositionEncoder.ContactInputSize);
+        if (string.IsNullOrWhiteSpace(contactPath))
+        {
+            return Result<Unit>.Fail("Путь к файлу модели не задан.");
+        }
+
+        var contact = ReadFile(contactPath);
+        if (contact.IsFailure)
+        {
+            return Result<Unit>.Fail(contact.Error);
+        }
+
+        byte[]? raceBytes = null;
+        if (racePath is not null)
+        {
+            var race = ReadFile(racePath);
+            if (race.IsFailure)
+            {
+                return Result<Unit>.Fail(race.Error);
+            }
+
+            raceBytes = race.Value;
+        }
+
+        return LoadModels(contact.Value, raceBytes);
+    }
+
+    /// <summary>Загружает модели из байтов: сеть contact и, если задана, сеть гонки.</summary>
+    /// <param name="contactModel">Байты сети на 202 входа (или единой сети v0008).</param>
+    /// <param name="raceModel">Байты сети гонки на 186 входов; без неё все позиции считает первая сеть.</param>
+    /// <returns>Успех или причина отказа.</returns>
+    public Result<Unit> LoadModels(byte[] contactModel, byte[]? raceModel = null)
+    {
+        ArgumentNullException.ThrowIfNull(contactModel);
+        var contact = Open(contactModel, WildbgPositionEncoder.ContactInputSize);
         if (contact.IsFailure)
         {
             return Result<Unit>.Fail(contact.Error);
         }
 
         Loaded? race = null;
-        if (racePath is not null)
+        if (raceModel is not null)
         {
-            var opened = Open(racePath, WildbgPositionEncoder.RaceInputSize);
+            var opened = Open(raceModel, WildbgPositionEncoder.RaceInputSize);
             if (opened.IsFailure)
             {
                 contact.Value.Session.Dispose();
@@ -86,6 +119,27 @@ public sealed class WildbgOnnxEvaluator : IPositionEvaluator, IDisposable
         previousContact?.Session.Dispose();
         previousRace?.Session.Dispose();
         return Result<Unit>.Ok(Unit.Value);
+    }
+
+    private static Result<byte[]> ReadFile(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return Result<byte[]>.Fail($"Файл модели не найден: {path}");
+        }
+
+        try
+        {
+            return Result<byte[]>.Ok(File.ReadAllBytes(path));
+        }
+        catch (IOException exception)
+        {
+            return Result<byte[]>.Fail($"Не удалось прочитать файл модели: {exception.Message}");
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            return Result<byte[]>.Fail($"Нет доступа к файлу модели: {exception.Message}");
+        }
     }
 
     /// <summary>
@@ -145,22 +199,17 @@ public sealed class WildbgOnnxEvaluator : IPositionEvaluator, IDisposable
         _race = null;
     }
 
-    private static Result<Loaded> Open(string path, int inputSize)
+    private static Result<Loaded> Open(byte[] model, int inputSize)
     {
-        if (string.IsNullOrWhiteSpace(path))
+        if (model.Length == 0)
         {
-            return Result<Loaded>.Fail("Путь к файлу модели не задан.");
-        }
-
-        if (!File.Exists(path))
-        {
-            return Result<Loaded>.Fail($"Файл модели не найден: {path}");
+            return Result<Loaded>.Fail("Файл модели пуст.");
         }
 
         InferenceSession session;
         try
         {
-            session = new InferenceSession(path);
+            session = new InferenceSession(model);
         }
         catch (OnnxRuntimeException exception)
         {

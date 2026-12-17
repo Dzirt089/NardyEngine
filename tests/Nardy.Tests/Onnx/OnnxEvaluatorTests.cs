@@ -188,6 +188,25 @@ public sealed class OnnxEvaluatorTests
         Assert.True(result.IsSuccess, result.Error);
     }
 
+    [Fact]
+    public void Пустые_байты_модели_дают_отказ()
+    {
+        using var evaluator = new OnnxEvaluator();
+
+        Assert.True(evaluator.LoadModel(Array.Empty<byte>()).IsFailure);
+    }
+
+    [WildbgModelFact(WildbgSet.Single)]
+    public void Модель_wildbg_не_подходит_под_контракт_198_к_1()
+    {
+        using var evaluator = new OnnxEvaluator();
+
+        var result = evaluator.LoadModel(File.ReadAllBytes(WildbgModels.SinglePath!));
+
+        Assert.True(result.IsFailure);
+        Assert.Contains("198", result.Error);
+    }
+
     [ModelFact]
     public void Настоящая_модель_short_onnx_даёт_оценку_в_диапазоне()
     {

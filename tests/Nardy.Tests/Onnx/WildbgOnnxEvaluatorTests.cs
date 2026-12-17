@@ -56,6 +56,52 @@ public sealed class WildbgOnnxEvaluatorTests
         return directory;
     }
 
+    // --- Загрузка из байтов (Android: модель лежит ассетом в APK) ---
+
+    [WildbgModelFact(WildbgSet.Pair)]
+    public void Пара_из_байтов_даёт_ту_же_оценку_что_файлы()
+    {
+        var contact = File.ReadAllBytes(WildbgModels.ContactPath!);
+        var race = File.ReadAllBytes(WildbgModels.RacePath!);
+        using var fromBytes = new WildbgOnnxEvaluator();
+        using var fromFiles = WildbgModels.Load(WildbgSet.Pair);
+
+        var loaded = fromBytes.LoadModels(contact, race);
+
+        Assert.True(loaded.IsSuccess, loaded.Error);
+        Assert.Equal(fromFiles.Evaluate(Start(), Pos.White), fromBytes.Evaluate(Start(), Pos.White), Tolerance);
+    }
+
+    [WildbgModelFact(WildbgSet.Single)]
+    public void Единая_сеть_из_байтов_даёт_оценку_старта()
+    {
+        using var evaluator = new WildbgOnnxEvaluator();
+
+        var loaded = evaluator.LoadModels(File.ReadAllBytes(WildbgModels.SinglePath!));
+
+        Assert.True(loaded.IsSuccess, loaded.Error);
+        Assert.Equal(0.473254f, evaluator.Evaluate(Start(), Pos.White), Tolerance);
+    }
+
+    [Fact]
+    public void Пустые_байты_модели_дают_отказ()
+    {
+        using var evaluator = new WildbgOnnxEvaluator();
+
+        Assert.True(evaluator.LoadModels(Array.Empty<byte>(), null).IsFailure);
+    }
+
+    [Fact]
+    public void Битые_байты_модели_дают_отказ_без_исключения()
+    {
+        using var evaluator = new WildbgOnnxEvaluator();
+
+        var result = evaluator.LoadModels(new byte[] { 1, 2, 3 }, null);
+
+        Assert.True(result.IsFailure);
+        Assert.False(evaluator.IsReady);
+    }
+
     // --- Без настоящих моделей ---
 
     [Fact]
