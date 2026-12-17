@@ -37,7 +37,7 @@ internal static class SmokeCheck
 
         Check(failures, viewModel.Game.Status.IsFinished == false, "стартовая партия идёт");
         Check(failures, viewModel.Game.Board.TotalCheckers(PlayerColor.White) == Board.CheckersPerPlayer, "у Белых 15 шашек");
-        Check(failures, viewModel.Levels.Any(option => option.Level == LevelChooser.DefaultLevel), "10 кю доступен");
+        Check(failures, viewModel.Levels.Any(option => option.Level == LevelChooser.DefaultLevel), "уровень по умолчанию доступен");
 
         viewModel.SelectedLevel = viewModel.Levels[0];
         viewModel.NewGame();

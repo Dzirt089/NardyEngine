@@ -2,6 +2,9 @@ namespace Nardy.Core;
 
 /// <summary>
 /// Уровень сложности ИИ от Novice (30 кю) до Master (5 дан). Реализация ИИ — отдельный слой; здесь только описание уровней.
+/// Кю/дан — внутренняя нотация (RankLabel); в интерфейсе показывается разряд ЕВСК как ориентир сложности и описательное
+/// название (DisplayLabel «разряд / описание»), а также механика уровня (MechanismText). Разряд — ориентир по шкале ЕВСК,
+/// не официальное спортивное звание: программа разряда не присваивает (D-019).
 /// </summary>
 public sealed class DifficultyLevel : Enumeration
 {
@@ -11,46 +14,62 @@ public sealed class DifficultyLevel : Enumeration
     /// <summary>Наибольшая доля случайных ходов: 100 % — ход выбирается наугад.</summary>
     public const int MaxRandomnessPercent = 100;
 
+    /// <summary>Разряд-ориентир для уровней без подтверждённой силы: разряда слабее III в ЕВСК нет.</summary>
+    public const string NoRank = "Без разряда";
+
+    /// <summary>Разряд-ориентир для нейросетевых уровней: их сила различается недостоверно (К-2..К-4 отчёта калибровки).</summary>
+    public const string CandidateMasterRank = "КМС";
+
     /// <summary>Новичок, 30 кю: всегда случайный легальный ход.</summary>
-    public static readonly DifficultyLevel Novice = new(1, "Novice", 30, 0, MaxRandomnessPercent, 0);
+    public static readonly DifficultyLevel Novice = new(1, "Novice", 30, 0, MaxRandomnessPercent, 0, NoRank, "Новичок");
 
     /// <summary>Ученик, 25 кю: 60 % случайных ходов, остальные — эвристика.</summary>
-    public static readonly DifficultyLevel Learner = new(7, "Learner", 25, 0, 60, 0);
+    public static readonly DifficultyLevel Learner = new(7, "Learner", 25, 0, 60, 0, NoRank, "Ученик");
 
     /// <summary>Начинающий, 20 кю: 15 % случайных ходов, остальные — эвристика.</summary>
-    public static readonly DifficultyLevel Beginner = new(2, "Beginner", 20, 0, 15, 0);
+    public static readonly DifficultyLevel Beginner = new(2, "Beginner", 20, 0, 15, 0, "III разряд", "Начинающий");
 
     /// <summary>Продвинутый ученик, 15 кю: MCTS с небольшим бюджетом playout-ов.</summary>
-    public static readonly DifficultyLevel Improver = new(8, "Improver", 15, 400, 0, 0);
+    public static readonly DifficultyLevel Improver = new(8, "Improver", 15, 400, 0, 0, "II разряд", "Продвинутый");
 
     /// <summary>Средний, 10 кю: MCTS с увеличенным бюджетом playout-ов.</summary>
-    public static readonly DifficultyLevel Intermediate = new(3, "Intermediate", 10, 800, 0, 0);
+    public static readonly DifficultyLevel Intermediate = new(3, "Intermediate", 10, 800, 0, 0, "I разряд", "Любитель");
 
     /// <summary>Подмастерье, 9 кю: нужна нейросеть; оценка позиции после своего хода (1 ply).</summary>
-    public static readonly DifficultyLevel Apprentice = new(9, "Apprentice", 9, 75, 0, 1);
+    public static readonly DifficultyLevel Apprentice = new(9, "Apprentice", 9, 75, 0, 1, CandidateMasterRank, "Сильный любитель");
 
     /// <summary>Сильный любитель, 5 кю: нужна нейросеть; 1 ply.</summary>
-    public static readonly DifficultyLevel Advanced = new(4, "Advanced", 5, 100, 0, 1);
+    public static readonly DifficultyLevel Advanced = new(4, "Advanced", 5, 100, 0, 1, CandidateMasterRank, "Эксперт");
 
     /// <summary>Эксперт, 1 дан: нужна нейросеть; 2 ply.</summary>
-    public static readonly DifficultyLevel Expert = new(5, "Expert", 0, 150, 0, 2);
+    public static readonly DifficultyLevel Expert = new(5, "Expert", 0, 150, 0, 2, CandidateMasterRank, "Мастер");
 
     /// <summary>Мастер, 5 дан: нужна нейросеть; 3 ply.</summary>
-    public static readonly DifficultyLevel Master = new(6, "Master", -4, 200, 0, 3);
+    public static readonly DifficultyLevel Master = new(6, "Master", -4, 200, 0, 3, CandidateMasterRank, "Гроссмейстер");
 
-    private DifficultyLevel(int id, string name, int rankKyu, int playoutBudget, int randomnessPercent, int searchDepth)
+    private DifficultyLevel(
+        int id,
+        string name,
+        int rankKyu,
+        int playoutBudget,
+        int randomnessPercent,
+        int searchDepth,
+        string sportsRank,
+        string title)
         : base(id, name)
     {
         RankKyu = rankKyu;
         PlayoutBudget = playoutBudget;
         RandomnessPercent = randomnessPercent;
         SearchDepth = searchDepth;
+        SportsRank = sportsRank;
+        Title = title;
         NeuralNetworkRequired = rankKyu <= WeakestNeuralKyu;
     }
 
     /// <summary>
     /// Ранг в шкале кю: положительное число — кю, ноль и отрицательные — дан (1 дан = 0, 5 дан = −4).
-    /// Единая числовая шкала позволяет сравнивать уровни обычным сравнением чисел.
+    /// Единая числовая шкала позволяет сравнивать уровни обычным сравнением чисел. Внутренняя нотация, в списке не выводится.
     /// </summary>
     public int RankKyu { get; }
 
@@ -69,6 +88,42 @@ public sealed class DifficultyLevel : Enumeration
     /// </summary>
     public int SearchDepth { get; }
 
-    /// <summary>Читаемое название ранга, например «30 кю» или «5 дан».</summary>
+    /// <summary>Разряд ЕВСК как ориентир сложности: «Без разряда», «III разряд», «II разряд», «I разряд» или «КМС».</summary>
+    public string SportsRank { get; }
+
+    /// <summary>Описательное название уровня для интерфейса: «Новичок», «Любитель», «Сильный любитель», «Гроссмейстер» и т. п.</summary>
+    public string Title { get; }
+
+    /// <summary>Подпись для списка уровней: «разряд / описание», например «III разряд / Начинающий».</summary>
+    public string DisplayLabel => $"{SportsRank} / {Title}";
+
+    /// <summary>
+    /// Описание механики уровня для интерфейса: чем именно играет соперник (случайные ходы, эвристика, MCTS,
+    /// нейро-MCTS с глубиной и числом оценок сети).
+    /// </summary>
+    public string MechanismText
+    {
+        get
+        {
+            if (NeuralNetworkRequired)
+            {
+                return $"нейро-MCTS: глубина {SearchDepth}, {PlayoutBudget} оценок сети на ход.";
+            }
+
+            if (RandomnessPercent >= MaxRandomnessPercent)
+            {
+                return "Случайные ходы: ход выбирается наугад.";
+            }
+
+            if (PlayoutBudget > 0)
+            {
+                return $"MCTS: {PlayoutBudget} симуляций на ход.";
+            }
+
+            return $"Эвристика + {RandomnessPercent} % случайных ходов.";
+        }
+    }
+
+    /// <summary>Внутренняя нотация ранга, например «30 кю» или «5 дан»; в списке уровней показывается <see cref="DisplayLabel"/>.</summary>
     public string RankLabel => RankKyu > 0 ? $"{RankKyu} кю" : $"{1 - RankKyu} дан";
 }

@@ -1,5 +1,6 @@
 using Nardy.App.Controls;
 using Nardy.App.Tests.Support;
+using Nardy.App.ViewModels;
 
 namespace Nardy.App.Tests;
 
@@ -447,9 +448,31 @@ public sealed class MainViewModelTests
     {
         var fixture = NoviceFixture();
 
-        Assert.Contains("30 кю", fixture.ViewModel.OpponentInfoText);
+        Assert.Contains("Без разряда / Новичок", fixture.ViewModel.OpponentInfoText);
+        Assert.Contains("Случайные ходы", fixture.ViewModel.OpponentInfoText);
         Assert.Contains("Короткие нарды", fixture.ViewModel.OpponentInfoText);
         Assert.Contains("вы: Белые", fixture.ViewModel.OpponentInfoText);
+    }
+
+    [Fact]
+    public void Смена_уровня_уведомляет_о_механике()
+    {
+        var fixture = NoviceFixture();
+        var changed = new List<string?>();
+        fixture.ViewModel.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        fixture.ViewModel.SelectedLevel = fixture.ViewModel.Levels.First(option => option.Level == DifficultyLevel.Intermediate);
+
+        Assert.Contains(nameof(MainViewModel.LevelMechanismText), changed);
+    }
+
+    [Fact]
+    public void Уровень_показывает_разряд_и_механику()
+    {
+        var fixture = NoviceFixture();
+
+        Assert.Equal("Без разряда", fixture.ViewModel.OpponentLevelText);
+        Assert.Equal("Случайные ходы: ход выбирается наугад.", fixture.ViewModel.LevelMechanismText);
     }
 
     [Fact]

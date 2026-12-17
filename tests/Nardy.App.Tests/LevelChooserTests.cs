@@ -98,23 +98,23 @@ public sealed class LevelChooserTests
     }
 
     [Fact]
-    public void Подпись_кю_содержит_число_и_слово_кю()
+    public void Подпись_уровня_содержит_разряд_и_описание_через_слэш()
     {
         var chooser = new LevelChooser(Evaluators.None());
 
         var label = chooser.GetAvailableLevels(NardyVariant.Short).First(option => option.Level == DifficultyLevel.Novice).Label;
 
-        Assert.Equal("30 кю", label);
+        Assert.Equal("Без разряда / Новичок", label);
     }
 
     [Fact]
-    public void Подпись_дана_содержит_число_и_слово_дан()
+    public void Подпись_нейроуровня_содержит_КМС_и_описание()
     {
         var chooser = new LevelChooser(Evaluators.For(NardyVariant.Short, isReady: true));
 
         var label = chooser.GetAvailableLevels(NardyVariant.Short).First(option => option.Level == DifficultyLevel.Master).Label;
 
-        Assert.Equal("5 дан", label);
+        Assert.Equal("КМС / Гроссмейстер", label);
     }
 
     [Fact]

@@ -5,7 +5,7 @@ namespace Nardy.App.Tests;
 
 public sealed class LevelChooserHintTests
 {
-    private const string ExpectedShortHint = "Уровни 9 кю и выше требуют файл models/short-wildbg.onnx в папке models.";
+    private const string ExpectedShortHint = "Уровни от «КМС / Сильный любитель» и выше требуют файл models/short-wildbg.onnx в папке models.";
 
     [Fact]
     public void Без_модели_подсказка_коротких_нард_называет_файл_и_папку()
@@ -40,7 +40,7 @@ public sealed class LevelChooserHintTests
             .OrderByDescending(level => level.RankKyu)
             .First();
 
-        Assert.Contains(weakestHidden.RankLabel, chooser.GetModelHint(NardyVariant.Short));
+        Assert.Contains(weakestHidden.DisplayLabel, chooser.GetModelHint(NardyVariant.Short));
     }
 
     [Fact]

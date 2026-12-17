@@ -157,6 +157,10 @@
                     </DataTemplate>
                   </ComboBox.ItemTemplate>
                 </ComboBox>
+                <TextBlock Text="{Binding LevelMechanismText}" TextWrapping="Wrap" FontSize="12"
+                           Foreground="{DynamicResource AppMutedTextBrush}" />
+                <TextBlock Text="Разряд — ориентир сложности по шкале ЕВСК, а не официальный спортивный разряд." TextWrapping="Wrap" FontSize="11"
+                           Foreground="{DynamicResource AppMutedTextBrush}" />
                 <TextBlock Text="{Binding ModelHint}" IsVisible="{Binding HasModelHint}"
                            TextWrapping="Wrap" FontSize="12"
                            Foreground="{DynamicResource AppMutedTextBrush}" />

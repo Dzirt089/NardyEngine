@@ -33,7 +33,7 @@ public sealed class LevelChooser
         return Enumeration.GetAll<DifficultyLevel>()
             .Where(level => neuralAvailable || !level.NeuralNetworkRequired)
             .OrderByDescending(level => level.RankKyu)
-            .Select(level => new LevelOption(level, level.RankLabel))
+            .Select(level => new LevelOption(level, level.DisplayLabel))
             .ToList()
             .AsReadOnly();
     }
@@ -75,8 +75,8 @@ public sealed class LevelChooser
         }
 
         return variant == NardyVariant.Short
-            ? $"Уровни {weakestHidden.RankLabel} и выше требуют файл {ShortModelPath} в папке models."
-            : $"Уровни {weakestHidden.RankLabel} и выше для длинных нард пока недоступны: готовой модели нет.";
+            ? $"Уровни от «{weakestHidden.DisplayLabel}» и выше требуют файл {ShortModelPath} в папке models."
+            : $"Уровни от «{weakestHidden.DisplayLabel}» и выше для длинных нард пока недоступны: готовой модели нет.";
     }
 
     private bool IsNeuralAvailable(NardyVariant variant) => _evaluators.GetEvaluator(variant) is { IsReady: true };

@@ -204,6 +204,17 @@ public sealed class LayoutTests
     }
 
     [Fact]
+    public void Панель_показывает_механику_уровня_и_ориентир_разряда()
+    {
+        var panel = ReadRepoFile("src/Nardy.App/Views/GamePanel.axaml");
+        var view = ReadRepoFile("src/Nardy.App/Views/GameScreen.axaml");
+
+        Assert.Contains("LevelMechanismText", panel);
+        Assert.Contains("ориентир сложности по шкале ЕВСК", panel);
+        Assert.Contains("LevelMechanismText", view);
+    }
+
+    [Fact]
     public void Широкий_режим_включается_для_десктопа_и_ландшафта()
     {
         Assert.True(GameLayout.IsWide(1180, 720) && GameLayout.IsWide(796, 360));

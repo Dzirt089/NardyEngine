@@ -166,4 +166,67 @@ public sealed class DifficultyLevelTests
             .Count(level => level.NeuralNetworkRequired && (level.SearchDepth < 1 || level.PlayoutBudget < 1));
         Assert.Equal(0, invalid);
     }
+
+    [Fact]
+    public void Подпись_уровня_содержит_разряд_и_описание_через_слэш()
+    {
+        Assert.Equal("III разряд / Начинающий", DifficultyLevel.Beginner.DisplayLabel);
+    }
+
+    [Fact]
+    public void Новичок_без_разряда()
+    {
+        Assert.Equal("Без разряда / Новичок", DifficultyLevel.Novice.DisplayLabel);
+    }
+
+    [Fact]
+    public void Все_уровни_имеют_разряд_и_описание()
+    {
+        var invalid = Enumeration.GetAll<DifficultyLevel>()
+            .Count(level => string.IsNullOrWhiteSpace(level.SportsRank)
+                || string.IsNullOrWhiteSpace(level.Title)
+                || !level.DisplayLabel.Contains(" / "));
+
+        Assert.Equal(0, invalid);
+    }
+
+    [Fact]
+    public void Нейроуровни_относятся_к_разряду_КМС()
+    {
+        var wrong = Enumeration.GetAll<DifficultyLevel>()
+            .Count(level => level.NeuralNetworkRequired && level.SportsRank != "КМС");
+
+        Assert.Equal(0, wrong);
+    }
+
+    [Fact]
+    public void Разряды_по_силе_идут_от_без_разряда_до_КМС()
+    {
+        var ranks = Enumeration.GetAll<DifficultyLevel>()
+            .OrderByDescending(level => level.RankKyu)
+            .Select(level => level.SportsRank)
+            .ToArray();
+
+        Assert.Equal(
+            new[] { "Без разряда", "Без разряда", "III разряд", "II разряд", "I разряд", "КМС", "КМС", "КМС", "КМС" },
+            ranks);
+    }
+
+    [Fact]
+    public void Механика_нейро_уровня_называет_глубину_и_оценки()
+    {
+        Assert.Equal("нейро-MCTS: глубина 2, 150 оценок сети на ход.", DifficultyLevel.Expert.MechanismText);
+    }
+
+    [Fact]
+    public void Механика_MCTS_называет_бюджет()
+    {
+        Assert.Equal("MCTS: 800 симуляций на ход.", DifficultyLevel.Intermediate.MechanismText);
+    }
+
+    [Fact]
+    public void Механика_новичка_говорит_о_случайных_ходах()
+    {
+        Assert.Equal("Случайные ходы: ход выбирается наугад.", DifficultyLevel.Novice.MechanismText);
+    }
 }

@@ -170,8 +170,11 @@ public sealed class MainViewModel : ViewModelBase
     /// <summary>Сообщение о загруженной нейросети для меню; пусто, если модель недоступна.</summary>
     public string ModelStatusText =>
         _evaluators.GetEvaluator(SelectedVariant.Variant) is { IsReady: true }
-            ? "Модель wildbg загружена: доступны уровни 9 кю – 5 дан."
+            ? "Модель wildbg загружена: доступны нейро-уровни (ориентир КМС)."
             : string.Empty;
+
+    /// <summary>Механика выбранного уровня: чем играет соперник (случайные ходы, эвристика, MCTS, нейро-MCTS).</summary>
+    public string LevelMechanismText => SelectedLevel.Level.MechanismText;
 
     /// <summary>Есть ли сообщение о загруженной модели для показа в меню.</summary>
     public bool HasModelStatus => ModelStatusText.Length > 0;
@@ -213,6 +216,8 @@ public sealed class MainViewModel : ViewModelBase
             if (value is not null && SetProperty(ref _selectedLevel, value))
             {
                 OnPropertyChanged(nameof(IsNeuralOpponent));
+                OnPropertyChanged(nameof(LevelMechanismText));
+                OnPropertyChanged(nameof(OpponentLevelText));
                 SaveSettings();
             }
         }
@@ -345,7 +350,7 @@ public sealed class MainViewModel : ViewModelBase
         private set => SetProperty(ref _opponentInfoText, value);
     }
 
-    /// <summary>Уровень соперника коротко для шапки (например, «10 кю»).</summary>
+    /// <summary>Разряд-ориентир соперника коротко для шапки (например, «КМС», «I разряд», «Без разряда»).</summary>
     public string OpponentLevelText
     {
         get => _opponentLevelText;
@@ -920,9 +925,8 @@ public sealed class MainViewModel : ViewModelBase
         StatsPipText = $"Осталось пройти (пипсы): Белые {GameStatistics.PipCount(board, PlayerColor.White, variant)} · Чёрные {GameStatistics.PipCount(board, PlayerColor.Black, variant)}";
         StatsHitsText = $"Сбито шашек: Белые {_hitsWhite} · Чёрные {_hitsBlack}";
         StatsMovesText = $"Ходов сделано: {_movesPlayed}";
-        var neural = SelectedLevel.Level.NeuralNetworkRequired ? " · нейро" : string.Empty;
-        OpponentInfoText = $"Соперник: {SelectedLevel.Label}{neural} · {SelectedVariant.Title} · вы: {ColorTitles[_human]}";
-        OpponentLevelText = SelectedLevel.Label;
+        OpponentInfoText = $"Соперник: {SelectedLevel.Label} · {SelectedLevel.Level.MechanismText} · {SelectedVariant.Title} · вы: {ColorTitles[_human]}";
+        OpponentLevelText = SelectedLevel.Level.SportsRank;
         OnPropertyChanged(nameof(IsNeuralOpponent));
         OnPropertyChanged(nameof(ModelStatusText));
         OnPropertyChanged(nameof(HasModelStatus));
