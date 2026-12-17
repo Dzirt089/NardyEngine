@@ -10,6 +10,12 @@ namespace Nardy.App.Services;
 /// <param name="Theme">Имя темы оформления.</param>
 public sealed record AppSettings(string? Variant, string? Level, string? HumanColor, string? Theme)
 {
+    /// <summary>
+    /// Уменьшить анимации: бросок и полёты показываются сразу. Свойство, а не параметр конструктора, — так старые
+    /// файлы без этого поля читаются со значением <see langword="false"/> (спека 15, §7).
+    /// </summary>
+    public bool ReduceMotion { get; init; }
+
     /// <summary>Настройки по умолчанию: короткие нарды, 10 кю, человек играет Белыми, светлая тема.</summary>
     public static AppSettings Default { get; } = new(
         NardyVariant.Short.Name,

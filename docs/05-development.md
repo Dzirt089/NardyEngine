@@ -71,3 +71,30 @@ publish/<rid>/Nardy.App.Desktop --smoke
 Общая сборка `AppBuilder` — `AppComposition.CreateAppBuilder`; Desktop и Android используют её. Запуск на устройстве или эмуляторе (API 34): `dotnet build src\Nardy.App.Android -c Debug -t:Run -m:1`. В CI Android собирается отдельной джобой `android` в ci.yml (вне NardyEngine.sln). План: docs/superpowers/plans/05c-android-lifetime.md; запуск на реальном устройстве и исправление темы AppCompat — docs/superpowers/plans/05d-device-run.md (16.12.2026).
 
 Экран во время партии не гаснет: `MainActivity` ставит `WindowManagerFlags.KeepScreenOn` (план `docs/superpowers/plans/09-keep-screen-on.md`). Проверка на устройстве: `adb shell dumpsys window | findstr /i "KEEP_SCREEN_ON"` или `adb shell dumpsys power | findstr /i "mWakefulness"` (ожидается `KEEP_SCREEN_ON` в атрибутах окна и `mWakefulness=Awake`; полезно при временном таймауте экрана 30 с).
+
+## Проверка анимаций и 3D (этап 15)
+
+Desktop:
+
+```powershell
+dotnet build NardyEngine.sln --no-restore -m:1
+dotnet test NardyEngine.sln --no-restore -m:1
+src\Nardy.App.Desktop\bin\Debug\net8.0\Nardy.App.Desktop.exe --smoke
+src\Nardy.App.Desktop\bin\Debug\net8.0\Nardy.App.Desktop.exe --render artifacts\ui3-desktop-light.png
+src\Nardy.App.Desktop\bin\Debug\net8.0\Nardy.App.Desktop.exe --render artifacts\ui3-desktop-dark.png --dark
+```
+
+Android (телефон, портрет и ландшафт): бросок человека ≈ 1.0 с, бросок соперника ≈ 0.9 с после «Соперник думает…», затем полёт шашек.
+
+```powershell
+$env:ANDROID_HOME = "C:\Program Files (x86)\Android\android-sdk"; $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+dotnet build src\Nardy.App.Android -c Release -m:1
+$adb = "C:\Program Files (x86)\Android\android-sdk\platform-tools\adb.exe"
+& $adb -s WKUYD22914002755 install -r src\Nardy.App.Android\bin\Release\net8.0-android34.0\ru.nardyengine.app-Signed.apk
+& $adb -s WKUYD22914002755 shell screenrecord --time-limit 10 /sdcard/ui3-roll.mp4   # нажать «Бросить кубики» во время записи
+& $adb -s WKUYD22914002755 pull /sdcard/ui3-roll.mp4 artifacts\ui3-roll.mp4
+& $adb -s WKUYD22914002755 shell dumpsys gfxinfo ru.nardyengine.app framestats   # доля janky frames во время броска
+& $adb -s WKUYD22914002755 logcat -d -s AndroidRuntime:E | Select-String FATAL       # пусто — нет падений
+```
+
+«Уменьшить анимации» (меню ☰ или «Настройки партии») отключает бросок, полёты, появление карточек и плавную смену фона кнопок; значение хранится в settings.json (`ReduceMotion`).

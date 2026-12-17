@@ -64,6 +64,9 @@ public sealed class MainViewModel : ViewModelBase
     private Point? _selectedFrom;
     private bool _barSelected;
     private bool _isAiThinking;
+    private long _rollId;
+    private bool _rollByHuman = true;
+    private bool _reduceMotion;
     private bool _isLoadingSettings;
     private IReadOnlyList<LevelOption> _levels;
     private VariantOption _selectedVariant;
@@ -253,6 +256,19 @@ public sealed class MainViewModel : ViewModelBase
     /// <summary>Тема тёмная.</summary>
     public bool IsDarkTheme => _selectedTheme.Theme.IsDark;
 
+    /// <summary>Уменьшить анимации: бросок кубиков и полёты шашек показываются сразу. Сохраняется в настройках.</summary>
+    public bool ReduceMotion
+    {
+        get => _reduceMotion;
+        set
+        {
+            if (SetProperty(ref _reduceMotion, value))
+            {
+                SaveSettings();
+            }
+        }
+    }
+
     /// <summary>Снимок доски для отрисовки.</summary>
     public BoardSnapshot Board
     {
@@ -437,6 +453,9 @@ public sealed class MainViewModel : ViewModelBase
             return;
         }
 
+        _rollId++;
+        _rollByHuman = true;
+
         _turnStart = new TurnStart(_game.Board, result.Value, _lastMovePoints.ToArray(), _lastMover, _movesPlayed, _hitsWhite, _hitsBlack);
         ClearSelection();
         StatusText = _game.GetLegalMoves().Count == 0
@@ -578,6 +597,8 @@ public sealed class MainViewModel : ViewModelBase
     {
         LoadPosition(board, mover);
         _game.Roll(dice);
+        _rollId++;
+        _rollByHuman = mover == _human;
         _turnStart = new TurnStart(_game.Board, dice, Array.Empty<int>(), null, 0, 0, 0);
         StatusText = "Выберите шашку.";
         Refresh();
@@ -646,6 +667,7 @@ public sealed class MainViewModel : ViewModelBase
             _humanColor = Colors.First(option => option.Color == color);
             var theme = ResolveName(stored.Theme, "тема", AppTheme.Light);
             _selectedTheme = Themes.First(option => option.Theme == theme);
+            _reduceMotion = stored.ReduceMotion;
         }
         finally
         {
@@ -682,7 +704,10 @@ public sealed class MainViewModel : ViewModelBase
             _selectedVariant.Variant.Name,
             _selectedLevel.Level.Name,
             _humanColor.Color.Name,
-            _selectedTheme.Theme.Name));
+            _selectedTheme.Theme.Name)
+        {
+            ReduceMotion = _reduceMotion,
+        });
         if (saved.IsFailure)
         {
             MainViewModelLog.SettingsSaveFailed(_logger, saved.Error);
@@ -761,6 +786,12 @@ public sealed class MainViewModel : ViewModelBase
     private void StartAiTurn()
     {
         var roll = _game.Roll(_diceRandom);
+        if (roll.IsSuccess)
+        {
+            _rollId++;
+            _rollByHuman = false;
+        }
+
         if (roll.IsFailure || _selector is null)
         {
             StatusText = roll.IsFailure ? roll.Error : "ИИ недоступен.";
@@ -990,7 +1021,11 @@ public sealed class MainViewModel : ViewModelBase
             targets.AsReadOnly(),
             homeIsTarget,
             _lastMovePoints.Distinct().ToList().AsReadOnly(),
-            _human == PlayerColor.White);
+            _human == PlayerColor.White)
+        {
+            RollId = _rollId,
+            RollByHuman = _rollByHuman,
+        };
     }
 
     private IReadOnlyList<DieView> BuildDice()

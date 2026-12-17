@@ -27,6 +27,18 @@ public static class ThemeBrushes
     /// <summary>Ключ кисти текста на акценте.</summary>
     public const string AccentTextKey = "AppAccentTextBrush";
 
+    /// <summary>Ключ кисти фона карточки.</summary>
+    public const string CardBackgroundKey = "AppCardBackgroundBrush";
+
+    /// <summary>Ключ кисти кнопки под указателем.</summary>
+    public const string ControlHoverKey = "AppControlHoverBrush";
+
+    /// <summary>Ключ кисти нажатой кнопки.</summary>
+    public const string ControlPressedKey = "AppControlPressedBrush";
+
+    /// <summary>Ключ кисти акцентной кнопки под указателем.</summary>
+    public const string AccentHoverKey = "AppAccentHoverBrush";
+
     /// <summary>Переводит цвет палитры в цвет Avalonia.</summary>
     /// <param name="color">Цвет палитры.</param>
     /// <returns>Цвет Avalonia.</returns>
@@ -47,6 +59,10 @@ public static class ThemeBrushes
             [MutedTextKey] = ToColor(palette.MutedText),
             [AccentKey] = ToColor(palette.Accent),
             [AccentTextKey] = ToColor(palette.AccentText),
+            [CardBackgroundKey] = ToColor(palette.CardBackground),
+            [ControlHoverKey] = ToColor(palette.ControlHover),
+            [ControlPressedKey] = ToColor(palette.ControlPressed),
+            [AccentHoverKey] = ToColor(palette.AccentHover),
         };
     }
 }

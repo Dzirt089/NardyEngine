@@ -1,0 +1,211 @@
+using Nardy.App.Controls;
+using Nardy.App.ViewModels;
+
+namespace Nardy.App.Tests;
+
+/// <summary>Часы анимаций доски без Avalonia: бросок, полёты, их порядок и сбросы (спека 15, §4.3).</summary>
+public sealed class BoardAnimatorTests
+{
+    private const int HalfThrowMs = 200;
+
+    private static BoardSnapshot Board(int whitePoint, int[] dice, long rollId, bool byHuman = true)
+    {
+        var white = new int[Point.Count];
+        white[whitePoint - 1] = 1;
+        var views = dice.Select(value => new DieView(value, false)).ToList().AsReadOnly();
+        return new BoardSnapshot(
+            white,
+            new int[Point.Count],
+            0,
+            0,
+            0,
+            0,
+            views,
+            null,
+            false,
+            Array.Empty<int>(),
+            false,
+            Array.Empty<int>(),
+            true)
+        { RollId = rollId, RollByHuman = byHuman };
+    }
+
+    private static BoardAnimator Started(BoardSnapshot first, bool reduceMotion = false)
+    {
+        var animator = new BoardAnimator { ReduceMotion = reduceMotion };
+        animator.SetTarget(first);
+        return animator;
+    }
+
+    [Fact]
+    public void Первый_снимок_показывается_без_анимации()
+    {
+        var animator = Started(Board(24, [3, 5], rollId: 1));
+
+        Assert.False(animator.IsActive);
+    }
+
+    [Fact]
+    public void Новый_бросок_запускает_анимацию_кубиков()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+
+        animator.SetTarget(Board(24, [3, 5], rollId: 1));
+
+        Assert.NotNull(animator.DiceThrow);
+    }
+
+    [Fact]
+    public void Бросок_с_теми_же_значениями_и_новым_номером_анимируется()
+    {
+        var animator = Started(Board(24, [3, 5], rollId: 1));
+
+        animator.SetTarget(Board(24, [3, 5], rollId: 2, byHuman: false));
+
+        Assert.NotNull(animator.DiceThrow);
+    }
+
+    [Fact]
+    public void Бросок_соперника_летит_со_стороны_соперника()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+
+        animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
+
+        Assert.Equal(DieThrow.Opponent, animator.DiceThrow!.Value.Side);
+    }
+
+    [Fact]
+    public void После_длительности_броска_анимация_останавливается()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1));
+
+        animator.Advance(DiceRollAnimation.ThrowDurationMs(DieThrow.Human));
+
+        Assert.False(animator.IsActive);
+    }
+
+    [Fact]
+    public void Время_броска_накапливается()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1));
+
+        animator.Advance(HalfThrowMs);
+
+        Assert.Equal(HalfThrowMs, animator.DiceThrow!.Value.ElapsedMs);
+    }
+
+    [Fact]
+    public void Полёт_шашки_ждёт_посадки_кубиков()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
+
+        animator.SetTarget(Board(21, [3, 5], rollId: 1, byHuman: false));
+        animator.Advance(HalfThrowMs);
+
+        Assert.Null(animator.Flight);
+    }
+
+    [Fact]
+    public void Пока_кубики_катятся_шашка_стоит_на_прежнем_месте()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
+
+        animator.SetTarget(Board(21, [3, 5], rollId: 1, byHuman: false));
+
+        Assert.Equal(1, animator.Display.WhiteCheckers[23]);
+    }
+
+    [Fact]
+    public void После_посадки_кубиков_начинается_полёт_шашки()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
+        animator.SetTarget(Board(21, [3, 5], rollId: 1, byHuman: false));
+
+        animator.Advance(DiceRollAnimation.ThrowDurationMs(DieThrow.Opponent));
+
+        Assert.NotNull(animator.Flight);
+    }
+
+    [Fact]
+    public void Полёт_без_нового_броска_начинается_сразу()
+    {
+        var animator = Started(Board(24, [3, 5], rollId: 1));
+
+        animator.SetTarget(Board(21, [5], rollId: 1));
+
+        Assert.NotNull(animator.Flight);
+    }
+
+    [Fact]
+    public void После_полёта_показывается_целевой_снимок()
+    {
+        var animator = Started(Board(24, [3, 5], rollId: 1));
+        var target = Board(21, [5], rollId: 1);
+        animator.SetTarget(target);
+
+        animator.Advance(BoardMotion.FlightDurationMs);
+
+        Assert.Same(target, animator.Display);
+    }
+
+    [Fact]
+    public void При_уменьшенных_анимациях_итог_показывается_сразу()
+    {
+        var animator = Started(Board(24, [], rollId: 0), reduceMotion: true);
+        var target = Board(21, [3, 5], rollId: 1);
+
+        animator.SetTarget(target);
+
+        Assert.Same(target, animator.Display);
+    }
+
+    [Fact]
+    public void При_уменьшенных_анимациях_часы_не_запускаются()
+    {
+        var animator = Started(Board(24, [], rollId: 0), reduceMotion: true);
+
+        animator.SetTarget(Board(21, [3, 5], rollId: 1));
+
+        Assert.False(animator.IsActive);
+    }
+
+    [Fact]
+    public void Сброс_во_время_броска_показывает_покой()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(21, [3, 5], rollId: 1));
+
+        animator.Settle();
+
+        Assert.False(animator.IsActive);
+    }
+
+    [Fact]
+    public void Сброс_показывает_целевой_снимок()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        var target = Board(21, [3, 5], rollId: 1);
+        animator.SetTarget(target);
+
+        animator.Settle();
+
+        Assert.Same(target, animator.Display);
+    }
+
+    [Fact]
+    public void Снимок_без_кубиков_обрывает_бросок()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1));
+
+        animator.SetTarget(Board(24, [], rollId: 1));
+
+        Assert.Null(animator.DiceThrow);
+    }
+}

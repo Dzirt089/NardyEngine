@@ -32,6 +32,15 @@ public sealed record BoardSnapshot(
     IReadOnlyList<int> LastMovePoints,
     bool HumanIsWhite)
 {
+    /// <summary>
+    /// Номер броска в партии. Вид запускает анимацию броска при смене номера, а не значений: повтор тех же чисел
+    /// тоже должен быть виден. По умолчанию 0 — броска ещё не было.
+    /// </summary>
+    public long RollId { get; init; }
+
+    /// <summary>Кубики на доске бросил человек (иначе — соперник): от этого зависит сторона, с которой они влетают.</summary>
+    public bool RollByHuman { get; init; } = true;
+
     /// <summary>Пустая доска без шашек и кубиков.</summary>
     public static BoardSnapshot Empty { get; } = new(
         new int[Point.Count],

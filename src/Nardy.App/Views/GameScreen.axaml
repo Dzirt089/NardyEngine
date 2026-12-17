@@ -18,6 +18,31 @@
       <Setter Property="TextWrapping" Value="Wrap" />
       <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}" />
     </Style>
+
+    <!-- Карточка панели: единый фон, рамка, скругление и лёгкая тень (спека 15, §6). -->
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource AppCardBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="12,10" />
+      <Setter Property="BoxShadow" Value="0 1 3 0 #1F000000" />
+    </Style>
+
+    <!-- Появление карточек и шторки меню: 180 мс; при «Уменьшить анимации» (класс reduced у Host) не запускается. -->
+    <Style Selector="Panel#Host:not(.reduced) Border.card, Panel#Host:not(.reduced) Border#MenuCard">
+      <Style.Animations>
+        <Animation Duration="0:0:0.18" Easing="CubicEaseOut" FillMode="Forward">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="1" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+
     <Style Selector="Button.action">
       <Setter Property="Height" Value="48" />
       <Setter Property="MinWidth" Value="0" />
@@ -32,6 +57,28 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="10" />
     </Style>
+    <!-- Пара кнопок в строку («Пропустить ход», «Отмена хода»): в панели 300 dp текст не должен обрезаться. -->
+    <Style Selector="Button.compact">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Padding" Value="4,0" />
+    </Style>
+    <Style Selector="Button.action:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppControlHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="Button.action:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppControlPressedBrush}" />
+    </Style>
+    <Style Selector="Button.action:disabled">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="Button.action:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppPanelBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+
     <Style Selector="Button.icon">
       <Setter Property="Width" Value="48" />
       <Setter Property="Height" Value="48" />
@@ -43,15 +90,71 @@
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+    <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppControlHoverBrush}" />
+    </Style>
+    <Style Selector="Button.icon:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppControlPressedBrush}" />
+    </Style>
+
     <Style Selector="Button.primary">
       <Setter Property="Background" Value="{DynamicResource AppAccentBrush}" />
       <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="BorderThickness" Value="0" />
     </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppAccentHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppAccentBrush}" />
+    </Style>
+    <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppAccentBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
+    </Style>
+
+    <!-- Плавная смена фона кнопок при наведении и нажатии: 150 мс; при «Уменьшить анимации» — мгновенно. -->
+    <Style Selector="Panel#Host:not(.reduced) Button /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.15" />
+        </Transitions>
+      </Setter>
+    </Style>
+
+    <Style Selector="Expander">
+      <Setter Property="Background" Value="{DynamicResource AppCardBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="Expander /template/ ToggleButton#ExpanderHeader">
+      <Setter Property="MinHeight" Value="48" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+
+    <Style Selector="ComboBox">
+      <Setter Property="MinHeight" Value="48" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Background" Value="{DynamicResource AppPanelBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ComboBox:pointerover /template/ Border#Background">
+      <Setter Property="Background" Value="{DynamicResource AppControlHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+    </Style>
+
+    <Style Selector="CheckBox">
+      <Setter Property="MinHeight" Value="48" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
   </UserControl.Styles>
 
-  <Panel x:Name="Host">
+  <Panel x:Name="Host" Classes.reduced="{Binding ReduceMotion}">
 
     <!-- Широкая раскладка: доска слева (вписана 3:2 по центру), узкая панель справа. -->
     <Grid x:Name="DesktopLayout" ColumnDefinitions="*,300">
@@ -59,6 +162,7 @@
         <ctl:BoardView x:Name="Board"
                        Snapshot="{Binding Board}"
                        IsDark="{Binding IsDarkTheme}"
+                       ReduceMotion="{Binding ReduceMotion}"
                        LocationCommand="{Binding BoardClickCommand}" />
       </Border>
 
@@ -183,6 +287,7 @@
                     </DataTemplate>
                   </ComboBox.ItemTemplate>
                 </ComboBox>
+                <CheckBox Content="Уменьшить анимации" IsChecked="{Binding ReduceMotion}" MinHeight="48" />
                 <Button Content="Закрыть" Click="OnMenuCloseClick" Classes="action" />
               </StackPanel>
             </ScrollViewer>

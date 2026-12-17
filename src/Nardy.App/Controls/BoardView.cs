@@ -13,92 +13,88 @@ using AvaloniaPoint = Avalonia.Point;
 namespace Nardy.App.Controls;
 
 /// <summary>
-/// Элемент доски на SkiaSharp. Не хранит состояние партии: рисует <see cref="Snapshot"/> в палитре темы
-/// и передаёт клики наружу командой <see cref="LocationCommand"/> (backend.md §6). Анимация броска кубиков
-/// и полёта шашек идёт в этом же элементе по разнице снимков; логика шагов — в <see cref="BoardMotion"/>.
+/// Доска на SkiaSharp. Состояние партии не хранит: рисует снимок модели, а переходы между снимками (бросок, полёты)
+/// ведёт <see cref="BoardAnimator"/>. Клик переводится в <see cref="BoardHit"/> и уходит командой.
 /// </summary>
 public sealed class BoardView : Control
 {
+    // Интервал таймера — желаемая частота (~60 кадров/с); само время берётся из TimeProvider,
+    // поэтому пропуск кадров на телефоне не замедляет анимацию.
     private const int FrameMs = 16;
 
-    /// <summary>Свойство <see cref="Snapshot"/>.</summary>
+    /// <summary>Снимок доски для отрисовки.</summary>
     public static readonly StyledProperty<BoardSnapshot?> SnapshotProperty =
         AvaloniaProperty.Register<BoardView, BoardSnapshot?>(nameof(Snapshot));
 
-    /// <summary>Свойство <see cref="LocationCommand"/>.</summary>
+    /// <summary>Команда клика по месту доски; параметр — <see cref="BoardHit"/>.</summary>
     public static readonly StyledProperty<ICommand?> LocationCommandProperty =
         AvaloniaProperty.Register<BoardView, ICommand?>(nameof(LocationCommand));
 
-    /// <summary>Свойство <see cref="IsDark"/>.</summary>
+    /// <summary>Тёмная тема.</summary>
     public static readonly StyledProperty<bool> IsDarkProperty =
         AvaloniaProperty.Register<BoardView, bool>(nameof(IsDark));
 
+    /// <summary>Уменьшить анимации: снимки показываются сразу в покое.</summary>
+    public static readonly StyledProperty<bool> ReduceMotionProperty =
+        AvaloniaProperty.Register<BoardView, bool>(nameof(ReduceMotion));
+
     private readonly DispatcherTimer _timer;
-    private readonly Queue<FlightStep> _steps = new();
-    private BoardSnapshot _resting = BoardSnapshot.Empty;
-    private BoardSnapshot _target = BoardSnapshot.Empty;
-    private BoardSnapshot _display = BoardSnapshot.Empty;
-    private FlightStep? _activeStep;
-    private int _flightElapsedMs;
-    private int _diceElapsedMs;
-    private bool _diceRolling;
-    private bool _initialized;
+    private readonly BoardAnimator _animator = new();
+    private long _lastTick;
 
     static BoardView()
     {
         AffectsRender<BoardView>(SnapshotProperty, IsDarkProperty);
     }
 
-    /// <summary>Создаёт элемент доски.</summary>
+    /// <summary>Создаёт доску.</summary>
     public BoardView()
     {
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(FrameMs) };
         _timer.Tick += OnTimerTick;
     }
 
-    /// <summary>Что рисовать.</summary>
+    /// <summary>Снимок доски для отрисовки.</summary>
     public BoardSnapshot? Snapshot
     {
         get => GetValue(SnapshotProperty);
         set => SetValue(SnapshotProperty, value);
     }
 
-    /// <summary>Команда, вызываемая кликом по пункту, бару или дому; параметр — <see cref="BoardHit"/>.</summary>
+    /// <summary>Команда клика по месту доски.</summary>
     public ICommand? LocationCommand
     {
         get => GetValue(LocationCommandProperty);
         set => SetValue(LocationCommandProperty, value);
     }
 
-    /// <summary>Тёмная палитра доски.</summary>
+    /// <summary>Тёмная тема.</summary>
     public bool IsDark
     {
         get => GetValue(IsDarkProperty);
         set => SetValue(IsDarkProperty, value);
     }
 
+    /// <summary>Уменьшить анимации.</summary>
+    public bool ReduceMotion
+    {
+        get => GetValue(ReduceMotionProperty);
+        set => SetValue(ReduceMotionProperty, value);
+    }
+
+    /// <summary>Источник времени анимаций (backend.md §7). В тестах подменяется.</summary>
+    public TimeProvider Time { get; set; } = TimeProvider.System;
+
     /// <inheritdoc />
     public override void Render(DrawingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var snapshot = _initialized ? _display : Snapshot ?? BoardSnapshot.Empty;
-        if (_diceRolling)
-        {
-            var rolling = DiceRollAnimation.FrameDice(snapshot, _diceElapsedMs);
-            if (rolling is not null)
-            {
-                snapshot = snapshot with { Dice = rolling };
-            }
-        }
-
-        CheckerFlight? flight = null;
-        if (_activeStep is not null)
-        {
-            var progress = Math.Clamp((float)_flightElapsedMs / BoardMotion.FlightDurationMs, 0f, 1f);
-            flight = _activeStep.Flight with { Progress = progress };
-        }
-
-        context.Custom(new BoardDrawOperation(new Rect(0, 0, Bounds.Width, Bounds.Height), snapshot, BoardPalette.For(IsDark), flight));
+        context.Custom(new BoardDrawOperation(
+            new Rect(0, 0, Bounds.Width, Bounds.Height),
+            _animator.Display,
+            BoardPalette.For(IsDark),
+            _animator.Flight,
+            _animator.DiceThrow));
     }
 
     /// <inheritdoc />
@@ -119,127 +115,52 @@ public sealed class BoardView : Control
         base.OnPropertyChanged(change);
         if (change.Property == SnapshotProperty)
         {
-            StartTransition(change.GetNewValue<BoardSnapshot?>() ?? BoardSnapshot.Empty);
-        }
-    }
-
-    private void StartTransition(BoardSnapshot snapshot)
-    {
-        if (!_initialized)
-        {
-            _initialized = true;
-            _resting = snapshot;
-            _target = snapshot;
-            _display = snapshot;
+            _animator.SetTarget(change.GetNewValue<BoardSnapshot?>() ?? BoardSnapshot.Empty);
+            UpdateTimer();
             InvalidateVisual();
-            return;
         }
-
-        _target = snapshot;
-        var diceChanged = !DiceValuesEqual(_resting.Dice, snapshot.Dice);
-        _steps.Clear();
-        _activeStep = null;
-        _flightElapsedMs = 0;
-        foreach (var step in BoardMotion.BuildSteps(_resting, snapshot))
+        else if (change.Property == ReduceMotionProperty)
         {
-            _steps.Enqueue(step);
+            _animator.ReduceMotion = change.GetNewValue<bool>();
+            if (_animator.ReduceMotion)
+            {
+                _animator.Settle();
+                UpdateTimer();
+                InvalidateVisual();
+            }
         }
-
-        if (_steps.Count > 0)
-        {
-            BeginNextStep();
-        }
-        else
-        {
-            _resting = snapshot;
-            _display = snapshot;
-        }
-
-        if (diceChanged && snapshot.Dice.Count > 0)
-        {
-            _diceRolling = true;
-            _diceElapsedMs = 0;
-        }
-
-        UpdateTimer();
-        InvalidateVisual();
     }
 
-    private void BeginNextStep()
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _activeStep = _steps.Dequeue();
-        _flightElapsedMs = 0;
-        _display = _activeStep.DrawSnapshot;
+        // Вид пересоздаётся при повороте и сворачивании: недоигранная анимация не должна «зависнуть» в таймере.
+        _animator.Settle();
+        _timer.Stop();
+        base.OnDetachedFromVisualTree(e);
     }
 
     private void OnTimerTick(object? sender, EventArgs e)
     {
-        if (_diceRolling)
-        {
-            _diceElapsedMs += FrameMs;
-            if (_diceElapsedMs >= DiceRollAnimation.DurationMs)
-            {
-                _diceRolling = false;
-                _diceElapsedMs = DiceRollAnimation.DurationMs;
-            }
-        }
-
-        if (_activeStep is not null)
-        {
-            _flightElapsedMs += FrameMs;
-            if (_flightElapsedMs >= BoardMotion.FlightDurationMs)
-            {
-                _display = _activeStep.AfterSnapshot;
-                _activeStep = null;
-                if (_steps.Count > 0)
-                {
-                    BeginNextStep();
-                }
-                else
-                {
-                    _resting = _target;
-                    _display = _target;
-                }
-            }
-        }
-
-        if (!_diceRolling && _activeStep is null && _steps.Count == 0)
-        {
-            _timer.Stop();
-        }
-
+        var now = Time.GetTimestamp();
+        var elapsed = (int)Time.GetElapsedTime(_lastTick, now).TotalMilliseconds;
+        _lastTick = now;
+        _animator.Advance(elapsed);
+        UpdateTimer();
         InvalidateVisual();
     }
 
     private void UpdateTimer()
     {
-        var active = _diceRolling || _activeStep is not null || _steps.Count > 0;
-        if (active && !_timer.IsEnabled)
+        if (_animator.IsActive && !_timer.IsEnabled)
         {
+            _lastTick = Time.GetTimestamp();
             _timer.Start();
         }
-        else if (!active && _timer.IsEnabled)
+        else if (!_animator.IsActive && _timer.IsEnabled)
         {
             _timer.Stop();
         }
-    }
-
-    private static bool DiceValuesEqual(IReadOnlyList<DieView> first, IReadOnlyList<DieView> second)
-    {
-        if (first.Count != second.Count)
-        {
-            return false;
-        }
-
-        for (var index = 0; index < first.Count; index++)
-        {
-            if (first[index].Value != second[index].Value)
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private sealed class BoardDrawOperation : ICustomDrawOperation
@@ -247,13 +168,15 @@ public sealed class BoardView : Control
         private readonly BoardSnapshot _snapshot;
         private readonly BoardPalette _palette;
         private readonly CheckerFlight? _flight;
+        private readonly DiceThrowState? _diceThrow;
 
-        public BoardDrawOperation(Rect bounds, BoardSnapshot snapshot, BoardPalette palette, CheckerFlight? flight)
+        public BoardDrawOperation(Rect bounds, BoardSnapshot snapshot, BoardPalette palette, CheckerFlight? flight, DiceThrowState? diceThrow)
         {
             Bounds = bounds;
             _snapshot = snapshot;
             _palette = palette;
             _flight = flight;
+            _diceThrow = diceThrow;
         }
 
         public Rect Bounds { get; }
@@ -271,7 +194,7 @@ public sealed class BoardView : Control
             }
 
             using var lease = feature.Lease();
-            BoardPainter.Paint(lease.SkCanvas, (float)Bounds.Width, (float)Bounds.Height, _snapshot, _palette, _flight);
+            BoardPainter.Paint(lease.SkCanvas, (float)Bounds.Width, (float)Bounds.Height, _snapshot, _palette, _flight, _diceThrow);
         }
 
         public void Dispose()

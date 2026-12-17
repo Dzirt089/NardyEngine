@@ -5,29 +5,37 @@
              x:Class="Nardy.App.Views.GamePanel"
              x:DataType="vm:MainViewModel">
   <StackPanel Spacing="10">
-    <TextBlock Text="{Binding CurrentPlayerText}" FontSize="18" FontWeight="Bold"
-               Foreground="{DynamicResource AppPrimaryTextBrush}" />
-    <TextBlock Text="{Binding StatusText}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
-               Foreground="{DynamicResource AppPrimaryTextBrush}" />
-    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsAiThinking}" Height="4"
-                 Foreground="{DynamicResource AppAccentBrush}" />
-    <TextBlock Text="{Binding DiceText}" FontSize="15"
-               Foreground="{DynamicResource AppPrimaryTextBrush}" />
-    <Border IsVisible="{Binding IsNeuralOpponent}" HorizontalAlignment="Left" Padding="8,3" CornerRadius="8"
-            Background="{DynamicResource AppAccentBrush}">
-      <TextBlock Text="нейро" FontSize="12" FontWeight="SemiBold"
-                 Foreground="{DynamicResource AppAccentTextBrush}" />
+    <Border Classes="card">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding CurrentPlayerText}" FontSize="18" FontWeight="Bold"
+                   Foreground="{DynamicResource AppPrimaryTextBrush}" />
+        <TextBlock Text="{Binding StatusText}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
+                   Foreground="{DynamicResource AppPrimaryTextBrush}" />
+        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsAiThinking}" Height="4"
+                     Foreground="{DynamicResource AppAccentBrush}" />
+        <TextBlock Text="{Binding DiceText}" FontSize="15"
+                   Foreground="{DynamicResource AppPrimaryTextBrush}" />
+        <Border IsVisible="{Binding IsNeuralOpponent}" HorizontalAlignment="Left" Padding="8,3" CornerRadius="8"
+                Background="{DynamicResource AppAccentBrush}">
+          <TextBlock Text="нейро" FontSize="12" FontWeight="SemiBold"
+                     Foreground="{DynamicResource AppAccentTextBrush}" />
+        </Border>
+      </StackPanel>
     </Border>
 
-    <StackPanel IsVisible="{Binding IsPlaying}" Spacing="8">
-      <Button Content="Бросить кубики" Command="{Binding RollCommand}" Classes="action primary"
-              FontSize="17" HorizontalAlignment="Stretch" />
-      <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-        <Button Content="Пропустить ход" Command="{Binding PassCommand}" Classes="action" />
-        <Button Grid.Column="1" Content="Отмена хода" Command="{Binding UndoCommand}" Classes="action" />
-      </Grid>
-    </StackPanel>
-    <Button Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action" FontWeight="SemiBold" />
+    <Border Classes="card">
+      <StackPanel Spacing="8">
+        <StackPanel IsVisible="{Binding IsPlaying}" Spacing="8">
+          <Button Content="Бросить кубики" Command="{Binding RollCommand}" Classes="action primary"
+                  FontSize="17" HorizontalAlignment="Stretch" />
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Content="Пропустить ход" Command="{Binding PassCommand}" Classes="action compact" />
+            <Button Grid.Column="1" Content="Отмена хода" Command="{Binding UndoCommand}" Classes="action compact" />
+          </Grid>
+        </StackPanel>
+        <Button Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action" FontWeight="SemiBold" />
+      </StackPanel>
+    </Border>
 
     <Expander Header="Подробности" HorizontalAlignment="Stretch">
       <StackPanel Spacing="4">
@@ -87,6 +95,7 @@
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
+        <CheckBox Content="Уменьшить анимации" IsChecked="{Binding ReduceMotion}" MinHeight="48" />
       </StackPanel>
     </Expander>
   </StackPanel>

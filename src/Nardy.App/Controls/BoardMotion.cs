@@ -276,7 +276,7 @@ public static class BoardMotion
 }
 
 /// <summary>Анимация броска кубиков: пока идёт бросок, грани детерминированно меняются.</summary>
-public static class DiceRollAnimation
+public static partial class DiceRollAnimation
 {
     /// <summary>Длительность анимации броска, мс.</summary>
     public const int DurationMs = 650;
