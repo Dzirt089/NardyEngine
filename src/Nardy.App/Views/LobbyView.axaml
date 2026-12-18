@@ -1,0 +1,85 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nardy.App.ViewModels"
+             xmlns:svc="using:Nardy.App.Services"
+             xmlns:ctl="using:Nardy.App.Controls"
+             x:Class="Nardy.App.Views.LobbyView"
+             x:DataType="vm:MainViewModel">
+  <!-- Лобби (спека 16, §3): настройки партии и большая кнопка «Играть»; доска-превью без ввода. -->
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel MaxWidth="540" Margin="20,24,20,24" Spacing="14">
+      <StackPanel Spacing="2" HorizontalAlignment="Center">
+        <TextBlock Text="Нарды" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"
+                   Foreground="{DynamicResource AppPrimaryTextBrush}" />
+        <TextBlock Text="Короткие и длинные нарды против компьютера" FontSize="14" HorizontalAlignment="Center"
+                   TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource AppMutedTextBrush}" />
+      </StackPanel>
+
+      <ctl:BoardView x:Name="LobbyPreview" Height="200" HorizontalAlignment="Center" Width="300"
+                     Snapshot="{Binding Board}" IsDark="{Binding IsDarkTheme}" ReduceMotion="True"
+                     IsHitTestVisible="False" Focusable="False" />
+
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Партия" Classes="section" />
+          <TextBlock Text="Вариант" Classes="label" />
+          <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}" HorizontalAlignment="Stretch">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="svc:VariantOption">
+              <TextBlock Text="{Binding Title}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Уровень соперника" Classes="label" VerticalAlignment="Center" />
+            <Border Grid.Column="1" IsVisible="{Binding IsNeuralOpponent}" Padding="8,3" CornerRadius="8" VerticalAlignment="Center"
+                  Background="{DynamicResource AppAccentBrush}">
+            <TextBlock Text="нейро" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentTextBrush}" />
+          </Border>
+          </Grid>
+          <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}" HorizontalAlignment="Stretch">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="svc:LevelOption">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+          <TextBlock Text="{Binding LevelMechanismText}" TextWrapping="Wrap" FontSize="12"
+                   Foreground="{DynamicResource AppMutedTextBrush}" />
+        <TextBlock Text="Разряд — ориентир сложности по шкале ЕВСК, а не официальный спортивный разряд." TextWrapping="Wrap" FontSize="11"
+                   Foreground="{DynamicResource AppMutedTextBrush}" />
+        <TextBlock Text="{Binding ModelHint}" IsVisible="{Binding HasModelHint}" TextWrapping="Wrap" FontSize="12"
+                   Foreground="{DynamicResource AppMutedTextBrush}" />
+        <TextBlock Text="{Binding ModelStatusText}" IsVisible="{Binding HasModelStatus}" TextWrapping="Wrap" FontSize="12"
+                   Foreground="{DynamicResource AppAccentBrush}" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Вид" Classes="section" />
+          <TextBlock Text="Ваш цвет" Classes="label" />
+          <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding HumanColor}" HorizontalAlignment="Stretch">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="svc:ColorOption">
+              <TextBlock Text="{Binding Title}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+          <TextBlock Text="Тема" Classes="label" />
+          <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" HorizontalAlignment="Stretch">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="svc:ThemeOption">
+              <TextBlock Text="{Binding Title}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        </StackPanel>
+      </Border>
+
+      <Button Content="Играть" Command="{Binding PlayCommand}" Classes="action primary hero" />
+      <Button Content="Продолжить партию" Command="{Binding ContinueCommand}" IsVisible="{Binding CanContinue}"
+              Classes="action" FontWeight="SemiBold" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

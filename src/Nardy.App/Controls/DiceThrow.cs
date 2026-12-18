@@ -38,10 +38,10 @@ public readonly record struct DiceThrowState(DieThrow Side, int ElapsedMs);
 public static partial class DiceRollAnimation
 {
     /// <summary>Длительность броска человека, мс.</summary>
-    public const int HumanThrowMs = 1000;
+    public const int HumanThrowMs = 1150;
 
     /// <summary>Длительность броска соперника, мс: чуть короче, чтобы ход ИИ не затягивался.</summary>
-    public const int OpponentThrowMs = 900;
+    public const int OpponentThrowMs = 1050;
 
     // Кубики дубля стартуют с небольшим сдвигом: так четыре кубика не летят строем.
     private const int StaggerMs = 40;
@@ -56,7 +56,7 @@ public static partial class DiceRollAnimation
     private const float LateralSpread = 0.7f;
     private const float LateralStep = 0.35f;
     private const float MaxLift = 0.9f;
-    private const float Bounces = 3f;
+    private const float Bounces = 2f;
     private const float SpinTurns = 1.25f;
     private const float FullTurnDeg = 360f;
     private const float TumbleCycles = 4f;

@@ -10,7 +10,7 @@ namespace Nardy.App.ViewModels;
 /// в <see cref="GameState"/> из Core; здесь оно переводится в свойства и команды (backend.md §6, AGENTS_NARDY.md §7).
 /// Белые всегда ходят первыми: если человек играет Чёрными, первый ход делает ИИ.
 /// </summary>
-public sealed class MainViewModel : ViewModelBase
+public sealed partial class MainViewModel : ViewModelBase
 {
     private static readonly IReadOnlyDictionary<NardyVariant, string> VariantTitles = new Dictionary<NardyVariant, string>
     {
@@ -429,7 +429,7 @@ public sealed class MainViewModel : ViewModelBase
     /// </summary>
     public void Start()
     {
-        if (IsAiThinking || IsGameOver || _game.CurrentPlayer != _ai || _game.Dice is not null || _selector is null)
+        if (IsLobbyOpen || IsAiThinking || IsGameOver || _game.CurrentPlayer != _ai || _game.Dice is not null || _selector is null)
         {
             return;
         }
@@ -538,10 +538,17 @@ public sealed class MainViewModel : ViewModelBase
         return result;
     }
 
-    /// <summary>Обрабатывает клик по доске: выбор шашки или ход на цель.</summary>
+    /// <summary>Обрабатывает клик по доске: до броска — бросок кубиков, иначе выбор шашки или ход на цель.</summary>
     /// <param name="hit">Область под указателем.</param>
     public void OnBoardClick(BoardHit hit)
     {
+        if (CanRoll)
+        {
+            // Спека 16, §4: до броска тап по доске бросает кубики (как кнопка «Бросить кубики»).
+            Roll();
+            return;
+        }
+
         if (IsAiThinking || IsGameOver || !IsHumanTurn || _game.Dice is null)
         {
             return;
@@ -973,6 +980,7 @@ public sealed class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanRoll));
         OnPropertyChanged(nameof(CanPass));
         OnPropertyChanged(nameof(CanUndo));
+        RefreshArena();
     }
 
     private BoardSnapshot BuildSnapshot()

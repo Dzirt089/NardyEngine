@@ -50,9 +50,6 @@ public sealed record FlightStep(CheckerFlight Flight, BoardSnapshot DrawSnapshot
 /// <summary>Строит шаги анимации хода по разнице двух снимков доски.</summary>
 public static class BoardMotion
 {
-    /// <summary>Длительность полёта одной шашки, мс.</summary>
-    public const int FlightDurationMs = 240;
-
     /// <summary>Разбирает разницу снимков на последовательные полёты шашек.</summary>
     /// <param name="from">Показанное состояние до хода.</param>
     /// <param name="to">Новое состояние.</param>

@@ -39,6 +39,12 @@ public static class ThemeBrushes
     /// <summary>Ключ кисти акцентной кнопки под указателем.</summary>
     public const string AccentHoverKey = "AppAccentHoverBrush";
 
+    /// <summary>Ключ кисти белой шашки (плашки игроков).</summary>
+    public const string WhiteCheckerKey = "AppWhiteCheckerBrush";
+
+    /// <summary>Ключ кисти чёрной шашки (плашки игроков).</summary>
+    public const string BlackCheckerKey = "AppBlackCheckerBrush";
+
     /// <summary>Переводит цвет палитры в цвет Avalonia.</summary>
     /// <param name="color">Цвет палитры.</param>
     /// <returns>Цвет Avalonia.</returns>
@@ -63,6 +69,8 @@ public static class ThemeBrushes
             [ControlHoverKey] = ToColor(palette.ControlHover),
             [ControlPressedKey] = ToColor(palette.ControlPressed),
             [AccentHoverKey] = ToColor(palette.AccentHover),
+            [WhiteCheckerKey] = ToColor(palette.WhiteChecker),
+            [BlackCheckerKey] = ToColor(palette.BlackChecker),
         };
     }
 }

@@ -1,21 +1,28 @@
 namespace Nardy.App.Views;
 
-/// <summary>Чистые правила раскладки вида партии: широкий экран (доска слева, панель справа) или телефон (доска сверху, действия снизу).</summary>
+/// <summary>
+/// Чистые правила раскладки экрана-арены (спека 16, D-021): широкий экран — верхняя строка с плашками и доска,
+/// панель действий плавает справа внизу; портрет — верхняя строка, плашки, доска, панель действий внизу.
+/// </summary>
 public static class GameLayout
 {
-    /// <summary>Минимальная ширина для двухколоночной раскладки; ниже — мобильная, как в Go-Engine.</summary>
+    /// <summary>Минимальная ширина широкой раскладки; ниже — портретная.</summary>
     public const double WideMinWidth = 640;
 
-    /// <summary>Ширина боковой панели в широкой раскладке; на телефоне в ландшафте доске остаётся больше половины экрана.</summary>
-    public const double PanelWidth = 300;
+    /// <summary>Высота верхней строки арены (иконки; в широкой раскладке и плашки), точки.</summary>
+    public const double ArenaTopBarHeight = 56;
 
-    private const double PanelWidthRatio = 0.4;
+    /// <summary>Высота строки плашек игроков в портрете, точки.</summary>
+    public const double ArenaPlatesHeight = 64;
 
-    /// <summary>Высота компактной шапки в портретной раскладке, точки.</summary>
-    public const double MobileHeaderHeight = 48;
+    /// <summary>Высота плавающей панели действий в портрете, точки.</summary>
+    public const double ArenaActionBarHeight = 76;
 
-    /// <summary>Минимальная высота панели под доской в портрете, точки: ниже панель перестаёт быть пригодной.</summary>
-    public const double MinPanelHeight = 140;
+    /// <summary>Ширина полосы под плавающую панель действий в широкой раскладке, точки.</summary>
+    public const double ArenaActionRailWidth = 200;
+
+    /// <summary>Ширина боковой шторки в широкой раскладке, точки.</summary>
+    public const double SheetWidth = 380;
 
     /// <summary>Отношение ширины доски к высоте (поле нард вытянуто по горизонтали).</summary>
     public const double BoardAspect = 1.5;
@@ -23,29 +30,24 @@ public static class GameLayout
     /// <summary>Широкая ли раскладка для размера вида.</summary>
     /// <param name="width">Ширина вида, точки.</param>
     /// <param name="height">Высота вида, точки.</param>
-    /// <returns><see langword="true"/> — доска слева и панель справа; <see langword="false"/> — мобильная раскладка.</returns>
+    /// <returns><see langword="true"/> — широкая раскладка; <see langword="false"/> — портретная.</returns>
     public static bool IsWide(double width, double height) => width >= WideMinWidth && width > height;
 
-    /// <summary>Высота доски в мобильной раскладке: по ширине, но не выше доступного места.</summary>
-    /// <param name="width">Ширина вида.</param>
-    /// <param name="availableHeight">Сколько высоты отведено под доску.</param>
-    /// <returns>Высота доски, точки.</returns>
-    public static double MobileBoardHeight(double width, double availableHeight)
+    /// <summary>Прямоугольник под доску на арене: всё, кроме строк (портрет) или верхней строки и полосы действий (широкая).</summary>
+    /// <param name="width">Ширина вида, точки.</param>
+    /// <param name="height">Высота вида, точки.</param>
+    /// <param name="wide">Широкая раскладка.</param>
+    /// <returns>Ширина и высота области, точки; не меньше нуля.</returns>
+    public static (double Width, double Height) ArenaBoardArea(double width, double height, bool wide)
     {
-        if (width <= 0 || availableHeight <= 0)
-        {
-            return 0;
-        }
-
-        return Math.Min(width / BoardAspect, availableHeight);
+        var areaWidth = wide ? width - ArenaActionRailWidth : width;
+        var areaHeight = wide
+            ? height - ArenaTopBarHeight
+            : height - ArenaTopBarHeight - ArenaPlatesHeight - ArenaActionBarHeight;
+        return (Math.Max(0, areaWidth), Math.Max(0, areaHeight));
     }
 
-    /// <summary>Ширина боковой панели в широкой раскладке: фиксированная, но не шире 40% окна.</summary>
-    /// <param name="width">Ширина вида.</param>
-    /// <returns>Ширина панели, точки.</returns>
-    public static double SidePanelWidth(double width) => Math.Min(PanelWidth, Math.Max(0, width * PanelWidthRatio));
-
-    /// <summary>Вписывает доску с отношением 3:2 в доступный прямоугольник широкой раскладки, чтобы поле не вытягивалось по высоте.</summary>
+    /// <summary>Вписывает доску с отношением 3:2 в доступный прямоугольник, чтобы поле не вытягивалось.</summary>
     /// <param name="availableWidth">Доступная ширина, точки.</param>
     /// <param name="availableHeight">Доступная высота, точки.</param>
     /// <returns>Размер доски, точки; нули, если места нет.</returns>
@@ -58,24 +60,5 @@ public static class GameLayout
 
         var width = Math.Min(availableWidth, availableHeight * BoardAspect);
         return (width, width / BoardAspect);
-    }
-
-    /// <summary>
-    /// Строки портретной раскладки: шапка, доска на всю ширину, панель под ней. Панель не ужимается ниже
-    /// <see cref="MinPanelHeight"/> — при нехватке высоты ужимается доска.
-    /// </summary>
-    /// <param name="viewHeight">Высота вида, точки.</param>
-    /// <param name="boardHeight">Желаемая высота доски (ширина / 1.5), точки.</param>
-    /// <returns>Высоты строк шапки, доски и панели, точки.</returns>
-    public static (double Header, double Board, double Panel) PortraitRows(double viewHeight, double boardHeight)
-    {
-        var header = MobileHeaderHeight;
-        if (viewHeight <= header)
-        {
-            return (header, 0, 0);
-        }
-
-        var board = Math.Min(Math.Max(0, boardHeight), Math.Max(0, viewHeight - header - MinPanelHeight));
-        return (header, board, viewHeight - header - board);
     }
 }

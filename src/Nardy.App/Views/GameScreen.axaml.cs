@@ -1,50 +1,76 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Nardy.App.Controls;
 
 namespace Nardy.App.Views;
 
 /// <summary>
-/// Единый вид партии для всех голов: доска и панель (<see cref="GamePanel"/>). Логики и состояния игры нет —
-/// всё в <c>MainViewModel</c> (backend.md §6). Раскладка: широкая — доска слева (вписана 3:2 по центру),
-/// узкая панель 300 dp справа; портрет — компактная шапка, доска на всю ширину (2:3), панель под ней.
-/// Доска одна и переносится между хостами раскладок; правое меню (☰) общее.
+/// Единый вид для всех голов: лобби (<see cref="LobbyView"/>) и экран-арена (спека 16, D-021). Логики и состояния игры нет —
+/// всё в <c>MainViewModel</c> (backend.md §6). Здесь только раскладка: портрет — верхняя строка, плашки игроков, доска,
+/// плавающая панель действий внизу; широкий экран — плашки в верхней строке, доска слева, панель действий справа внизу.
+/// Шторки «Настройки» и «Подробности» открываются иконками.
 /// </summary>
 public sealed partial class GameScreen : UserControl
 {
     private const double BoardHostPadding = 16;
+    private const double PlatesMaxWidth = 640;
+    private const double TopBarIconsLeft = 60;
+    private const double TopBarIconsRight = 112;
+    private const double PlateVerticalMargin = 4;
+    private const double PlateSideMargin = 8;
+    private const double SheetCornerRadius = 18;
+    private const double SheetMaxWidthPortrait = 560;
+    private const double SheetHeightShare = 0.85;
+    private const double ActionEdgeMargin = 12;
+    private const double ActionBottomMargin = 10;
+    private const string SettingsTitle = "Настройки";
+    private const string DetailsTitle = "Подробности";
 
-    private readonly Grid _desktopLayout;
-    private readonly Grid _mobileLayout;
-    private readonly Border _desktopBoardHost;
-    private readonly Border _mobileBoardHost;
-    private readonly Border _menuOverlay;
+    private readonly Grid _arena;
+    private readonly Grid _plates;
+    private readonly Border _boardHost;
+    private readonly Border _actionBar;
+    private readonly StackPanel _actionStack;
+    private readonly TextBlock _arenaTitle;
+    private readonly Border _sheetOverlay;
+    private readonly Border _sheetCard;
+    private readonly TextBlock _sheetTitle;
+    private readonly Control _settingsSheet;
+    private readonly Control _detailsSheet;
     private readonly BoardView _board;
     private bool? _wide;
-    private Size _desktopHostSize;
+    private Size _hostSize;
 
     /// <summary>Создаёт вид.</summary>
     public GameScreen()
     {
         AvaloniaXamlLoader.Load(this);
-        _desktopLayout = this.FindControl<Grid>("DesktopLayout")!;
-        _mobileLayout = this.FindControl<Grid>("MobileLayout")!;
-        _desktopBoardHost = this.FindControl<Border>("DesktopBoardHost")!;
-        _mobileBoardHost = this.FindControl<Border>("MobileBoardHost")!;
-        _menuOverlay = this.FindControl<Border>("MenuOverlay")!;
+        _arena = this.FindControl<Grid>("Arena")!;
+        _plates = this.FindControl<Grid>("Plates")!;
+        _boardHost = this.FindControl<Border>("BoardHost")!;
+        _actionBar = this.FindControl<Border>("ActionBar")!;
+        _actionStack = this.FindControl<StackPanel>("ActionStack")!;
+        _arenaTitle = this.FindControl<TextBlock>("ArenaTitle")!;
+        _sheetOverlay = this.FindControl<Border>("SheetOverlay")!;
+        _sheetCard = this.FindControl<Border>("SheetCard")!;
+        _sheetTitle = this.FindControl<TextBlock>("SheetTitle")!;
+        _settingsSheet = this.FindControl<SettingsSheet>("SettingsSheet")!;
+        _detailsSheet = this.FindControl<DetailsSheet>("DetailsSheet")!;
         _board = this.FindControl<BoardView>("Board")!;
+        _settingsSheet.FindControl<Button>("SheetNewGameButton")!.Click += OnSheetCloseClick;
         SizeChanged += OnGameScreenSizeChanged;
-        _desktopBoardHost.SizeChanged += OnDesktopBoardHostSizeChanged;
+        _boardHost.SizeChanged += OnBoardHostSizeChanged;
     }
 
     private void OnGameScreenSizeChanged(object? sender, SizeChangedEventArgs e) => ApplyLayout(e.NewSize.Width, e.NewSize.Height);
 
-    private void OnDesktopBoardHostSizeChanged(object? sender, SizeChangedEventArgs e)
+    private void OnBoardHostSizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        _desktopHostSize = e.NewSize;
-        ApplyWideBoardSize();
+        _hostSize = e.NewSize;
+        FitBoardIntoHost();
     }
 
     private void ApplyLayout(double width, double height)
@@ -58,51 +84,100 @@ public sealed partial class GameScreen : UserControl
         if (wide != _wide)
         {
             _wide = wide;
-            _desktopLayout.IsVisible = wide;
-            _mobileLayout.IsVisible = !wide;
-            MoveBoard(wide ? _desktopBoardHost : _mobileBoardHost);
-            _menuOverlay.IsVisible = false;
+            if (wide)
+            {
+                ArrangeWide();
+            }
+            else
+            {
+                ArrangePortrait();
+            }
+
+            ArrangeSheet(wide);
         }
 
+        _sheetCard.MaxHeight = wide ? double.PositiveInfinity : height * SheetHeightShare;
+        if (_hostSize.Width <= 0 || _hostSize.Height <= 0)
+        {
+            var (areaWidth, areaHeight) = GameLayout.ArenaBoardArea(width, height, wide);
+            _hostSize = new Size(areaWidth, areaHeight);
+        }
+
+        FitBoardIntoHost();
+    }
+
+    private void ArrangePortrait()
+    {
+        _arena.RowDefinitions = new RowDefinitions(
+            $"{GameLayout.ArenaTopBarHeight:0.##},{GameLayout.ArenaPlatesHeight:0.##},*,{GameLayout.ArenaActionBarHeight:0.##}");
+        _arena.ColumnDefinitions = new ColumnDefinitions("*,0");
+        _arenaTitle.IsVisible = true;
+
+        Place(_plates, row: 1, column: 0, columnSpan: 2);
+        _plates.Margin = new Thickness(PlateSideMargin, PlateVerticalMargin);
+        _plates.MaxWidth = double.PositiveInfinity;
+        _plates.HorizontalAlignment = HorizontalAlignment.Stretch;
+
+        Place(_boardHost, row: 2, column: 0, columnSpan: 2);
+        Place(_actionBar, row: 3, column: 0, columnSpan: 2);
+        _actionBar.HorizontalAlignment = HorizontalAlignment.Center;
+        _actionBar.VerticalAlignment = VerticalAlignment.Center;
+        _actionBar.Margin = new Thickness(ActionEdgeMargin, 0, ActionEdgeMargin, ActionBottomMargin);
+        _actionStack.Orientation = Orientation.Horizontal;
+    }
+
+    private void ArrangeWide()
+    {
+        _arena.RowDefinitions = new RowDefinitions($"{GameLayout.ArenaTopBarHeight:0.##},*");
+        _arena.ColumnDefinitions = new ColumnDefinitions($"*,{GameLayout.ArenaActionRailWidth:0.##}");
+        _arenaTitle.IsVisible = false;
+
+        // Плашки — в верхней строке между иконками, чтобы доске досталась вся высота.
+        Place(_plates, row: 0, column: 0, columnSpan: 2);
+        _plates.Margin = new Thickness(TopBarIconsLeft, PlateVerticalMargin, TopBarIconsRight, 0);
+        _plates.MaxWidth = PlatesMaxWidth;
+        _plates.HorizontalAlignment = HorizontalAlignment.Center;
+
+        Place(_boardHost, row: 1, column: 0, columnSpan: 1);
+        Place(_actionBar, row: 1, column: 1, columnSpan: 1);
+        _actionBar.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _actionBar.VerticalAlignment = VerticalAlignment.Bottom;
+        _actionBar.Margin = new Thickness(0, 0, ActionEdgeMargin, ActionEdgeMargin);
+        _actionStack.Orientation = Orientation.Vertical;
+    }
+
+    private void ArrangeSheet(bool wide)
+    {
         if (wide)
         {
-            _desktopLayout.ColumnDefinitions = new ColumnDefinitions($"*,{GameLayout.SidePanelWidth(width):0.##}");
-            ApplyWideBoardSize();
+            _sheetCard.HorizontalAlignment = HorizontalAlignment.Right;
+            _sheetCard.VerticalAlignment = VerticalAlignment.Stretch;
+            _sheetCard.Width = GameLayout.SheetWidth;
+            _sheetCard.MaxWidth = double.PositiveInfinity;
+            _sheetCard.CornerRadius = new CornerRadius(SheetCornerRadius, 0, 0, SheetCornerRadius);
         }
         else
         {
-            ApplyPortraitRows(width, height);
+            _sheetCard.HorizontalAlignment = HorizontalAlignment.Stretch;
+            _sheetCard.VerticalAlignment = VerticalAlignment.Bottom;
+            _sheetCard.Width = double.NaN;
+            _sheetCard.MaxWidth = SheetMaxWidthPortrait;
+            _sheetCard.CornerRadius = new CornerRadius(SheetCornerRadius, SheetCornerRadius, 0, 0);
         }
     }
 
-    private void ApplyPortraitRows(double width, double height)
+    private static void Place(Control control, int row, int column, int columnSpan)
     {
-        var availableForBoard = Math.Max(0, height - GameLayout.MobileHeaderHeight - GameLayout.MinPanelHeight);
-        var boardHeight = GameLayout.MobileBoardHeight(width, availableForBoard);
-        var rows = GameLayout.PortraitRows(height, boardHeight);
-        _mobileLayout.RowDefinitions = new RowDefinitions($"{rows.Header:0.##},{rows.Board:0.##},{rows.Panel:0.##}");
-        if (rows.Board > 0)
-        {
-            _board.Width = width;
-            _board.Height = rows.Board;
-            _board.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
-            _board.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
-        }
+        Grid.SetRow(control, row);
+        Grid.SetColumn(control, column);
+        Grid.SetColumnSpan(control, columnSpan);
     }
 
-    private void ApplyWideBoardSize()
+    private void FitBoardIntoHost()
     {
-        if (_wide != true)
-        {
-            return;
-        }
-
-        var availableWidth = _desktopHostSize.Width > 0
-            ? _desktopHostSize.Width - BoardHostPadding
-            : Math.Max(0, _desktopLayout.Bounds.Width - GameLayout.SidePanelWidth(_desktopLayout.Bounds.Width) - BoardHostPadding);
-        var availableHeight = (_desktopHostSize.Height > 0 ? _desktopHostSize.Height : _desktopLayout.Bounds.Height) - BoardHostPadding;
-        availableHeight = Math.Max(0, availableHeight);
-        var (boardWidth, boardHeight) = GameLayout.FitBoard(availableWidth, availableHeight);
+        var (boardWidth, boardHeight) = GameLayout.FitBoard(
+            Math.Max(0, _hostSize.Width - BoardHostPadding),
+            Math.Max(0, _hostSize.Height - BoardHostPadding));
         if (boardWidth <= 0 || boardHeight <= 0)
         {
             _board.Width = _board.Height = double.NaN;
@@ -111,28 +186,21 @@ public sealed partial class GameScreen : UserControl
 
         _board.Width = boardWidth;
         _board.Height = boardHeight;
-        _board.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
-        _board.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+        _board.HorizontalAlignment = HorizontalAlignment.Center;
+        _board.VerticalAlignment = VerticalAlignment.Center;
     }
 
-    private void MoveBoard(Border host)
+    private void OpenSheet(Control content, string title)
     {
-        if (ReferenceEquals(host.Child, _board))
-        {
-            return;
-        }
-
-        if (_board.Parent is Border previous)
-        {
-            previous.Child = null;
-        }
-
-        host.Child = _board;
+        _settingsSheet.IsVisible = ReferenceEquals(content, _settingsSheet);
+        _detailsSheet.IsVisible = ReferenceEquals(content, _detailsSheet);
+        _sheetTitle.Text = title;
+        _sheetOverlay.IsVisible = true;
     }
 
-    private void OnMenuClick(object? sender, RoutedEventArgs e) => _menuOverlay.IsVisible = true;
+    private void OnSettingsClick(object? sender, RoutedEventArgs e) => OpenSheet(_settingsSheet, SettingsTitle);
 
-    private void OnMenuCloseClick(object? sender, RoutedEventArgs e) => _menuOverlay.IsVisible = false;
+    private void OnDetailsClick(object? sender, RoutedEventArgs e) => OpenSheet(_detailsSheet, DetailsTitle);
 
-    private void OnMenuNewGameClick(object? sender, RoutedEventArgs e) => _menuOverlay.IsVisible = false;
+    private void OnSheetCloseClick(object? sender, RoutedEventArgs e) => _sheetOverlay.IsVisible = false;
 }

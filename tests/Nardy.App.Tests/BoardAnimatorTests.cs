@@ -30,6 +30,21 @@ public sealed class BoardAnimatorTests
         { RollId = rollId, RollByHuman = byHuman };
     }
 
+    private static BoardSnapshot TwoCheckers(int first, int second, int[] dice, long rollId, bool byHuman)
+    {
+        var white = new int[Point.Count];
+        white[first - 1]++;
+        white[second - 1]++;
+        return Board(first, dice, rollId, byHuman) with { WhiteCheckers = Array.AsReadOnly(white) };
+    }
+
+    private static BoardSnapshot WithUsedFirstDie(BoardSnapshot snapshot) => snapshot with
+    {
+        Dice = snapshot.Dice.Select((die, index) => index == 0 ? die with { Used = true } : die).ToList().AsReadOnly(),
+    };
+
+    private static int OpponentLandingMs => DiceRollAnimation.ThrowDurationMs(DieThrow.Opponent) + MotionPacing.PauseAfterDiceMs(byHuman: false);
+
     private static BoardAnimator Started(BoardSnapshot first, bool reduceMotion = false)
     {
         var animator = new BoardAnimator { ReduceMotion = reduceMotion };
@@ -121,13 +136,14 @@ public sealed class BoardAnimatorTests
     }
 
     [Fact]
-    public void После_посадки_кубиков_начинается_полёт_шашки()
+    public void После_посадки_кубиков_и_паузы_начинается_полёт_шашки()
     {
+        // Спека 16, §2: между посадкой кубиков соперника и первым полётом — пауза.
         var animator = Started(Board(24, [], rollId: 0));
         animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
         animator.SetTarget(Board(21, [3, 5], rollId: 1, byHuman: false));
 
-        animator.Advance(DiceRollAnimation.ThrowDurationMs(DieThrow.Opponent));
+        animator.Advance(OpponentLandingMs);
 
         Assert.NotNull(animator.Flight);
     }
@@ -149,7 +165,7 @@ public sealed class BoardAnimatorTests
         var target = Board(21, [5], rollId: 1);
         animator.SetTarget(target);
 
-        animator.Advance(BoardMotion.FlightDurationMs);
+        animator.Advance(MotionPacing.FlightMs(byHuman: true));
 
         Assert.Same(target, animator.Display);
     }
@@ -233,13 +249,13 @@ public sealed class BoardAnimatorTests
     }
 
     [Fact]
-    public void После_посадки_кубиков_полёт_ИИ_начинается_при_снимке_без_кубиков()
+    public void После_посадки_кубиков_и_паузы_полёт_ИИ_начинается_при_снимке_без_кубиков()
     {
         var animator = Started(Board(24, [], rollId: 0));
         animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
         animator.SetTarget(Board(21, [], rollId: 1, byHuman: false));
 
-        animator.Advance(DiceRollAnimation.ThrowDurationMs(DieThrow.Opponent));
+        animator.Advance(OpponentLandingMs);
 
         Assert.NotNull(animator.Flight);
     }
@@ -263,10 +279,110 @@ public sealed class BoardAnimatorTests
         var target = Board(21, [], rollId: 1, byHuman: false);
         animator.SetTarget(target);
 
-        animator.Advance(DiceRollAnimation.ThrowDurationMs(DieThrow.Opponent));
-        animator.Advance(BoardMotion.FlightDurationMs);
+        animator.Advance(OpponentLandingMs);
+        animator.Advance(MotionPacing.FlightMs(byHuman: false));
 
         Assert.Same(target, animator.Display);
+    }
+
+    [Fact]
+    public void Сразу_после_посадки_кубиков_соперника_шашка_ещё_не_летит()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
+        animator.SetTarget(Board(21, [], rollId: 1, byHuman: false));
+
+        animator.Advance(OpponentLandingMs - 1);
+
+        Assert.Null(animator.Flight);
+    }
+
+    [Fact]
+    public void Во_время_паузы_после_посадки_кубики_соперника_видны()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
+        animator.SetTarget(Board(21, [], rollId: 1, byHuman: false));
+
+        animator.Advance(OpponentLandingMs - 1);
+
+        Assert.Equal(2, animator.Display.Dice.Count);
+    }
+
+    [Fact]
+    public void Во_время_паузы_после_посадки_шашка_стоит_на_прежнем_месте()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
+        animator.SetTarget(Board(21, [], rollId: 1, byHuman: false));
+
+        animator.Advance(OpponentLandingMs - 1);
+
+        Assert.Equal(1, animator.Display.WhiteCheckers[23]);
+    }
+
+    [Fact]
+    public void Полёт_шашки_соперника_идёт_дольше_полёта_человека()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
+        animator.SetTarget(Board(21, [], rollId: 1, byHuman: false));
+        animator.Advance(OpponentLandingMs);
+
+        animator.Advance(MotionPacing.FlightMs(byHuman: true));
+
+        Assert.NotNull(animator.Flight);
+    }
+
+    [Fact]
+    public void Между_шагами_соперника_шашка_не_летит()
+    {
+        var animator = Started(TwoCheckers(24, 13, [], rollId: 0, byHuman: false));
+        animator.SetTarget(TwoCheckers(24, 13, [3, 5], rollId: 1, byHuman: false));
+        animator.SetTarget(TwoCheckers(21, 8, [], rollId: 1, byHuman: false));
+        animator.Advance(OpponentLandingMs);
+
+        animator.Advance(MotionPacing.FlightMs(byHuman: false));
+
+        Assert.Null(animator.Flight);
+    }
+
+    [Fact]
+    public void После_паузы_между_шагами_соперника_летит_вторая_шашка()
+    {
+        var animator = Started(TwoCheckers(24, 13, [], rollId: 0, byHuman: false));
+        animator.SetTarget(TwoCheckers(24, 13, [3, 5], rollId: 1, byHuman: false));
+        animator.SetTarget(TwoCheckers(21, 8, [], rollId: 1, byHuman: false));
+        animator.Advance(OpponentLandingMs);
+
+        animator.Advance(MotionPacing.FlightMs(byHuman: false) + MotionPacing.PauseBetweenStepsMs(byHuman: false));
+
+        Assert.NotNull(animator.Flight);
+    }
+
+    [Fact]
+    public void Ход_соперника_целиком_заканчивается_целевым_снимком()
+    {
+        var animator = Started(TwoCheckers(24, 13, [], rollId: 0, byHuman: false));
+        animator.SetTarget(TwoCheckers(24, 13, [3, 5], rollId: 1, byHuman: false));
+        var target = TwoCheckers(21, 8, [], rollId: 1, byHuman: false);
+        animator.SetTarget(target);
+
+        animator.Advance(OpponentLandingMs + (2 * MotionPacing.FlightMs(byHuman: false)) + MotionPacing.PauseBetweenStepsMs(byHuman: false));
+
+        Assert.Same(target, animator.Display);
+    }
+
+    [Fact]
+    public void Снимок_с_тем_же_броском_во_время_броска_обновляет_кубики()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        var rolled = Board(24, [3, 5], rollId: 1);
+        animator.SetTarget(rolled);
+
+        animator.SetTarget(WithUsedFirstDie(rolled));
+
+        Assert.True(animator.Display.Dice[0].Used);
     }
 
     [Fact]

@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nardy.App.ViewModels"
+             xmlns:svc="using:Nardy.App.Services"
+             xmlns:ctl="using:Nardy.App.Controls"
+             x:Class="Nardy.App.Views.DetailsSheet"
+             x:DataType="vm:MainViewModel">
+  <!-- Шторка «Подробности» (спека 16, §5): соперник и статистика партии. -->
+  <StackPanel Spacing="6">
+    <TextBlock Classes="stat" Text="{Binding OpponentInfoText}" />
+    <TextBlock Classes="stat" Text="{Binding DiceText}" />
+    <TextBlock Classes="stat" Text="{Binding StatsPipText}" />
+    <TextBlock Classes="stat" Text="{Binding StatsHouseText}" />
+    <TextBlock Classes="stat" Text="{Binding StatsHomeText}" />
+    <TextBlock Classes="stat" Text="{Binding StatsBarText}" />
+    <TextBlock Classes="stat" Text="{Binding StatsHitsText}" />
+    <TextBlock Classes="stat" Text="{Binding StatsMovesText}" />
+    <TextBlock Classes="stat" FontSize="12"
+               Text="Пипсы — сколько очков осталось пройти до выброса; меньше — ближе к победе." />
+  </StackPanel>
+</UserControl>

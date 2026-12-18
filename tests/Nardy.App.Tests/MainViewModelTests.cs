@@ -248,12 +248,14 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public void Клик_до_броска_игнорируется()
+    public void Клик_до_броска_бросает_кубики_и_не_выбирает_шашку()
     {
+        // Спека 16, §4: тап по доске до броска бросает кубики (раньше клик игнорировался).
         var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble);
 
         fixture.ViewModel.OnBoardClick(BoardHit.OfPoint(1));
 
+        Assert.NotNull(fixture.ViewModel.Game.Dice);
         Assert.Null(fixture.ViewModel.Board.SelectedPoint);
     }
 

@@ -3,9 +3,9 @@ using Nardy.App.ViewModels;
 namespace Nardy.App.Controls;
 
 /// <summary>
-/// Часы анимаций доски: бросок кубиков и полёты шашек. Не знает об Avalonia и о времени системы — время приходит
-/// снаружи через <see cref="Advance"/>, поэтому порядок «сначала кубики, потом шашки» проверяется тестами.
-/// Состояния партии не хранит: показывает только снимки, присланные моделью (backend.md §6).
+/// Часы анимаций доски: бросок кубиков, паузы и полёты шашек. Не знает об Avalonia и о времени системы — время приходит
+/// снаружи через <see cref="Advance"/>, поэтому порядок «кубики, пауза, шашки» проверяется тестами.
+/// Состояния партии не хранит: показывает только снимки, присланные моделью (backend.md §6). Темп — <see cref="MotionPacing"/>.
 /// </summary>
 public sealed class BoardAnimator
 {
@@ -14,6 +14,7 @@ public sealed class BoardAnimator
     private BoardSnapshot _target = BoardSnapshot.Empty;
     private FlightStep? _activeStep;
     private int _flightElapsedMs;
+    private int _waitMs;
     private DiceThrowState? _diceThrow;
     private BoardSnapshot? _diceSnapshot;
     private bool _initialized;
@@ -27,13 +28,15 @@ public sealed class BoardAnimator
     /// <summary>Идущий бросок или <see langword="null"/>, если кубики лежат.</summary>
     public DiceThrowState? DiceThrow => _diceThrow;
 
-    /// <summary>Летящая шашка с текущим прогрессом или <see langword="null"/>.</summary>
+    /// <summary>Летящая шашка с текущим прогрессом (доля времени полёта) или <see langword="null"/>.</summary>
     public CheckerFlight? Flight => _activeStep is null
         ? null
-        : _activeStep.Flight with { Progress = Math.Clamp((float)_flightElapsedMs / BoardMotion.FlightDurationMs, 0f, 1f) };
+        : _activeStep.Flight with { Progress = Math.Clamp((float)_flightElapsedMs / CurrentFlightMs, 0f, 1f) };
 
     /// <summary>Анимация идёт: нужен таймер кадров.</summary>
     public bool IsActive => _diceThrow is not null || _activeStep is not null || _steps.Count > 0;
+
+    private int CurrentFlightMs => MotionPacing.FlightMs(_target.RollByHuman);
 
     /// <summary>Принимает новый снимок модели и строит переход к нему.</summary>
     /// <param name="snapshot">Снимок.</param>
@@ -53,6 +56,7 @@ public sealed class BoardAnimator
         _steps.Clear();
         _activeStep = null;
         _flightElapsedMs = 0;
+        _waitMs = 0;
         foreach (var step in BoardMotion.BuildSteps(_resting, snapshot))
         {
             _steps.Enqueue(step);
@@ -77,6 +81,11 @@ public sealed class BoardAnimator
                 _diceThrow = null;
                 _diceSnapshot = null;
             }
+        }
+        else if (_diceThrow is not null && snapshot.RollId == previousRollId)
+        {
+            // Тот же бросок, кубики есть (например, отмечен использованный): показываем свежие кубики.
+            _diceSnapshot = snapshot;
         }
         else if (_diceThrow is null)
         {
@@ -124,7 +133,8 @@ public sealed class BoardAnimator
             remaining = next - duration;
             if (_activeStep is null && _steps.Count > 0)
             {
-                BeginNextStep();
+                // Кубики соперника легли: пауза, чтобы было видно выпавшие значения, затем первый полёт.
+                _waitMs = MotionPacing.PauseAfterDiceMs(_target.RollByHuman);
             }
             else if (_steps.Count == 0)
             {
@@ -134,39 +144,64 @@ public sealed class BoardAnimator
             }
         }
 
-        if (_activeStep is null)
-        {
-            return;
-        }
-
-        _flightElapsedMs += remaining;
-        while (_activeStep is not null && _flightElapsedMs >= BoardMotion.FlightDurationMs)
-        {
-            var overflow = _flightElapsedMs - BoardMotion.FlightDurationMs;
-            Display = _activeStep.AfterSnapshot;
-            _activeStep = null;
-            if (_steps.Count > 0)
-            {
-                BeginNextStep();
-                _flightElapsedMs = overflow;
-            }
-            else
-            {
-                _resting = _target;
-                Display = _target;
-                _flightElapsedMs = 0;
-            }
-        }
+        RunSteps(remaining);
     }
 
     /// <summary>Обрывает анимации и показывает последний снимок в покое (сворачивание, отсоединение вида).</summary>
     public void Settle() => ShowAtRest(_target);
+
+    private void RunSteps(int elapsedMs)
+    {
+        var remaining = elapsedMs;
+        while (true)
+        {
+            if (_activeStep is null)
+            {
+                if (_steps.Count == 0)
+                {
+                    return;
+                }
+
+                if (remaining < _waitMs)
+                {
+                    _waitMs -= remaining;
+                    return;
+                }
+
+                remaining -= _waitMs;
+                _waitMs = 0;
+                BeginNextStep();
+            }
+
+            var flightMs = CurrentFlightMs;
+            var next = _flightElapsedMs + remaining;
+            if (next < flightMs)
+            {
+                _flightElapsedMs = next;
+                return;
+            }
+
+            remaining = next - flightMs;
+            Display = _activeStep!.AfterSnapshot;
+            _activeStep = null;
+            _flightElapsedMs = 0;
+            if (_steps.Count == 0)
+            {
+                _resting = _target;
+                Display = _target;
+                return;
+            }
+
+            _waitMs = MotionPacing.PauseBetweenStepsMs(_target.RollByHuman);
+        }
+    }
 
     private void ShowAtRest(BoardSnapshot snapshot)
     {
         _steps.Clear();
         _activeStep = null;
         _flightElapsedMs = 0;
+        _waitMs = 0;
         _diceThrow = null;
         _diceSnapshot = null;
         _resting = snapshot;

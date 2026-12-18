@@ -80,6 +80,9 @@ public static class BoardPainter
     private const float RaisedLift = 0.18f;
     private const float FlightLift = 0.35f;
 
+    /// <summary>На сколько шашка крупнее в верхней точке дуги полёта (доля радиуса).</summary>
+    private const float FlightGrowth = 0.1f;
+
     // Маркер последнего хода: точка у острия пункта (у основания стоят шашки и закрыли бы её).
     private const float LastMoveMarkerPosition = 0.88f;
     private const float LastMoveMarkerRadius = 0.14f;
@@ -326,10 +329,14 @@ public static class BoardPainter
     {
         var start = EndpointCenter(layout, flight.From);
         var end = EndpointCenter(layout, flight.To);
-        var progress = Math.Clamp(flight.Progress, 0f, 1f);
+        // Спека 16, §2: путь с разгоном и торможением, шашка поднимается по дуге (тень отходит, шашка чуть крупнее).
+        var progress = MotionPacing.Ease(flight.Progress);
+        var arc = MotionPacing.Arc(flight.Progress);
         var x = start.X + ((end.X - start.X) * progress);
         var y = start.Y + ((end.Y - start.Y) * progress);
-        DrawChecker(canvas, colors, x, y, layout.CheckerRadius, flight.IsWhite ? colors.WhiteChecker : colors.BlackChecker, FlightLift);
+        var radius = layout.CheckerRadius * (1f + (FlightGrowth * arc));
+        var lift = RaisedLift + ((FlightLift - RaisedLift) * arc);
+        DrawChecker(canvas, colors, x, y, radius, flight.IsWhite ? colors.WhiteChecker : colors.BlackChecker, lift);
     }
 
     private static SKPoint EndpointCenter(BoardLayout layout, FlightEndpoint endpoint)

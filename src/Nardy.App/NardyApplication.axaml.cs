@@ -42,8 +42,8 @@ public sealed partial class NardyApplication : Application
                 }
             };
 
-            // Если человек играет Чёрными, ИИ делает первый ход; UI-диспетчер к этому моменту уже существует.
-            viewModel.Start();
+            // Спека 16, §3: приложение открывается лобби; партию (и первый ход ИИ за Белых) запускает «Играть».
+            viewModel.OpenLobby();
         }
 
         base.OnFrameworkInitializationCompleted();

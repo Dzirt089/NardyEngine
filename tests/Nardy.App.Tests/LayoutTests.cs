@@ -1,10 +1,21 @@
+using Nardy.App.Controls;
 using Nardy.App.Views;
 
 namespace Nardy.App.Tests;
 
-/// <summary>Проверки разметки вида партии по исходникам (без запуска Avalonia): единый фон, индикатор ИИ, крупная кнопка, адаптивная раскладка.</summary>
+/// <summary>
+/// Проверки разметки лобби и экрана-арены по исходникам (без запуска Avalonia) и чистых правил раскладки
+/// (спека 16, решение D-021 вместо D-018).
+/// </summary>
 public sealed class LayoutTests
 {
+    private const string Screen = "src/Nardy.App/Views/GameScreen.axaml";
+    private const string ScreenCode = "src/Nardy.App/Views/GameScreen.axaml.cs";
+    private const string Lobby = "src/Nardy.App/Views/LobbyView.axaml";
+    private const string Settings = "src/Nardy.App/Views/SettingsSheet.axaml";
+    private const string Details = "src/Nardy.App/Views/DetailsSheet.axaml";
+    private const double Precision = 0.001;
+
     private static string ReadRepoFile(string relativePath)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -17,158 +28,233 @@ public sealed class LayoutTests
         return File.ReadAllText(Path.Combine(directory.FullName, relativePath));
     }
 
+    private static bool RepoFileExists(string relativePath)
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "NardyEngine.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory is not null && File.Exists(Path.Combine(directory.FullName, relativePath));
+    }
+
     [Fact]
     public void Вид_партии_красит_фон_кистью_из_палитры()
     {
-        var view = ReadRepoFile("src/Nardy.App/Views/GameScreen.axaml");
-
-        Assert.Contains("Background=\"{DynamicResource AppWindowBackgroundBrush}\"", view);
+        Assert.Contains("Background=\"{DynamicResource AppWindowBackgroundBrush}\"", ReadRepoFile(Screen));
     }
 
     [Fact]
     public void Вид_партии_показывает_индикатор_хода_ИИ()
     {
-        var view = ReadRepoFile("src/Nardy.App/Views/GameScreen.axaml");
+        var view = ReadRepoFile(Screen);
 
-        Assert.Contains("<ProgressBar", view);
-        Assert.Contains("IsVisible=\"{Binding IsAiThinking}\"", view);
+        Assert.All(new[] { "<ProgressBar", "IsVisible=\"{Binding IsAiThinking}\"", "Соперник думает…" }, token => Assert.Contains(token, view));
     }
 
     [Fact]
-    public void Кнопка_броска_кубиков_акцентная_и_крупная()
+    public void Лобби_и_арена_переключаются_по_модели()
     {
-        var panel = ReadRepoFile("src/Nardy.App/Views/GamePanel.axaml");
+        var view = ReadRepoFile(Screen);
 
-        Assert.Contains("Command=\"{Binding RollCommand}\"", panel);
-        Assert.Contains("Classes=\"action primary\"", panel);
+        Assert.All(new[] { "<local:LobbyView", "IsVisible=\"{Binding IsLobbyOpen}\"", "x:Name=\"Arena\"", "IsVisible=\"{Binding !IsLobbyOpen}\"" }, token => Assert.Contains(token, view));
     }
 
     [Fact]
-    public void Вид_партии_переключает_раскладку_по_ширине()
+    public void Лобби_начинает_партию_большой_кнопкой_играть()
     {
-        var code = ReadRepoFile("src/Nardy.App/Views/GameScreen.axaml.cs");
+        var lobby = ReadRepoFile(Lobby);
 
-        Assert.Contains("GameLayout.IsWide", code);
-        Assert.Contains("MoveBoard", code);
+        Assert.All(new[] { "Content=\"Играть\"", "Command=\"{Binding PlayCommand}\"", "Classes=\"action primary hero\"" }, token => Assert.Contains(token, lobby));
     }
 
     [Fact]
-    public void Вид_партии_имеет_компактную_шапку_доску_и_панель_под_ней()
+    public void Лобби_показывает_вариант_уровень_ЕВСК_цвет_и_тему()
     {
-        var view = ReadRepoFile("src/Nardy.App/Views/GameScreen.axaml");
+        var lobby = ReadRepoFile(Lobby);
 
-        Assert.Contains("x:Name=\"DesktopLayout\"", view);
-        Assert.Contains("x:Name=\"MobileLayout\"", view);
-        Assert.Contains("x:Name=\"MobileBoardHost\"", view);
-        Assert.Contains("x:Name=\"MobilePanel\"", view);
-        Assert.DoesNotContain("SheetDetails", view);
-        Assert.DoesNotContain("SheetToggleButton", view);
+        Assert.All(
+            new[] { "Variants", "Levels", "LevelMechanismText", "ориентир сложности по шкале ЕВСК", "ModelStatusText", "ModelHint", "IsNeuralOpponent", "Colors", "Themes" },
+            token => Assert.Contains(token, lobby));
     }
 
     [Fact]
-    public void Портретная_раскладка_оставляет_панели_место_и_сжимает_доску_при_нехватке_высоты()
+    public void Лобби_предлагает_продолжить_идущую_партию()
     {
-        var rows = GameLayout.PortraitRows(796, GameLayout.MobileBoardHeight(360, 796 - 48 - 140));
+        var lobby = ReadRepoFile(Lobby);
 
-        Assert.Equal(48, rows.Header, 3);
-        Assert.Equal(240, rows.Board, 3);
-        Assert.Equal(796 - 48 - 240, rows.Panel, 3);
+        Assert.All(new[] { "Command=\"{Binding ContinueCommand}\"", "IsVisible=\"{Binding CanContinue}\"" }, token => Assert.Contains(token, lobby));
     }
 
     [Fact]
-    public void Низкий_экран_в_портрете_уменьшает_доску_ради_панели()
+    public void Арена_показывает_плашки_игроков()
     {
-        var rows = GameLayout.PortraitRows(420, 360);
+        var view = ReadRepoFile(Screen);
 
-        Assert.Equal(420 - 48 - 140, rows.Board, 3);
-        Assert.Equal(140, rows.Panel, 3);
+        Assert.All(
+            new[] { "HumanPlateTitle", "OpponentPlateTitle", "HumanPipText", "OpponentPipText", "OpponentLevelText", "IsNeuralOpponent", "IsHumanTurnActive", "IsOpponentTurnActive" },
+            token => Assert.Contains(token, view));
     }
 
     [Fact]
-    public void Портретная_раскладка_задаёт_высоты_строк_кодом()
+    public void Плашки_рисуют_цвет_шашки_кистями_палитры()
     {
-        var code = ReadRepoFile("src/Nardy.App/Views/GameScreen.axaml.cs");
+        var view = ReadRepoFile(Screen);
 
-        Assert.Contains("GameLayout.PortraitRows", code);
-        Assert.Contains("_mobileLayout.RowDefinitions = new RowDefinitions", code);
+        Assert.All(new[] { "AppWhiteCheckerBrush", "AppBlackCheckerBrush", "IsHumanWhite" }, token => Assert.Contains(token, view));
     }
 
     [Fact]
-    public void Панель_партии_общая_для_широкой_и_портретной_раскладки()
+    public void Кисть_белой_шашки_берётся_из_палитры()
     {
-        var view = ReadRepoFile("src/Nardy.App/Views/GameScreen.axaml");
-        var panel = ReadRepoFile("src/Nardy.App/Views/GamePanel.axaml");
+        var palette = BoardPalette.For(dark: false);
 
-        Assert.Contains("<local:GamePanel Margin=\"12,10\" />", view);
-        Assert.Contains("x:Name=\"MobilePanel\"", view);
-        Assert.Contains("Command=\"{Binding RollCommand}\"", panel);
-        Assert.Contains("ModelStatusText", panel);
-        Assert.Contains("IsNeuralOpponent", panel);
+        Assert.Equal(ThemeBrushes.ToColor(palette.WhiteChecker), ThemeBrushes.BrushColors(palette)[ThemeBrushes.WhiteCheckerKey]);
     }
 
     [Fact]
-    public void Портретная_доска_занимает_всю_ширину_без_боковых_полей()
+    public void Кисть_чёрной_шашки_берётся_из_палитры()
     {
-        var view = ReadRepoFile("src/Nardy.App/Views/GameScreen.axaml");
-        var code = ReadRepoFile("src/Nardy.App/Views/GameScreen.axaml.cs");
+        var palette = BoardPalette.For(dark: true);
 
-        var hostLine = view.Split('\n').First(line => line.Contains("x:Name=\"MobileBoardHost\""));
-        Assert.Contains("Padding=\"0\"", hostLine);
-        Assert.Contains("_board.Width = width;", code);
-        Assert.Contains("HorizontalAlignment.Stretch", code);
+        Assert.Equal(ThemeBrushes.ToColor(palette.BlackChecker), ThemeBrushes.BrushColors(palette)[ThemeBrushes.BlackCheckerKey]);
     }
 
     [Fact]
-    public void Доска_рисуется_в_порядке_строк_шапка_доска_панель()
+    public void Главная_кнопка_по_ситуации_акцентная_и_крупная()
     {
-        var view = ReadRepoFile("src/Nardy.App/Views/GameScreen.axaml");
+        var view = ReadRepoFile(Screen);
 
-        var header = view.IndexOf("x:Name=\"MenuButton\"", StringComparison.Ordinal);
-        var board = view.IndexOf("x:Name=\"MobileBoardHost\"", StringComparison.Ordinal);
-        var panel = view.IndexOf("x:Name=\"MobilePanelCard\"", StringComparison.Ordinal);
-        Assert.True(header > 0 && board > header && panel > board);
+        Assert.All(
+            new[] { "Command=\"{Binding PrimaryActionCommand}\"", "Content=\"{Binding PrimaryActionText}\"", "IsVisible=\"{Binding HasPrimaryAction}\"", "Classes=\"action primary\"" },
+            token => Assert.Contains(token, view));
     }
 
     [Fact]
-    public void Широкая_доска_вписывается_в_пропорции_3_2_и_центрируется()
+    public void Пропуск_и_отмена_хода_видны_только_когда_доступны()
     {
-        var code = ReadRepoFile("src/Nardy.App/Views/GameScreen.axaml.cs");
+        var view = ReadRepoFile(Screen);
 
-        Assert.Contains("GameLayout.FitBoard", code);
-        Assert.Contains("HorizontalAlignment.Center", code);
-        Assert.Contains("VerticalAlignment.Center", code);
+        Assert.All(
+            new[] { "Content=\"Пропустить ход\"", "IsVisible=\"{Binding CanPass}\"", "Content=\"Отмена хода\"", "IsVisible=\"{Binding CanUndo}\"" },
+            token => Assert.Contains(token, view));
     }
 
     [Fact]
-    public void Широкая_панель_уже_и_доске_больше_места()
+    public void Панель_управления_плавающая_карточка()
     {
-        Assert.Equal(300, GameLayout.PanelWidth);
-        Assert.Equal(300, GameLayout.SidePanelWidth(796), 3);
-        Assert.Equal(300, GameLayout.SidePanelWidth(2280), 3);
-        Assert.Equal(200, GameLayout.SidePanelWidth(500), 3);
+        Assert.Contains("x:Name=\"ActionBar\" Classes=\"floating\"", ReadRepoFile(Screen));
     }
 
     [Fact]
-    public void Доска_вписывается_в_прямоугольник_по_ширине_или_высоте()
+    public void Настройки_и_подробности_открываются_иконками_в_шторках()
     {
-        Assert.Equal(496, GameLayout.FitBoard(496, 360).Width, 3);
-        Assert.Equal(496 / 1.5, GameLayout.FitBoard(496, 360).Height, 3);
-        Assert.Equal(300, GameLayout.FitBoard(300, 760).Width, 3);
-        Assert.Equal(200, GameLayout.FitBoard(300, 760).Height, 3);
-        Assert.Equal(300, GameLayout.FitBoard(400, 200).Width, 3);
-        Assert.Equal(200, GameLayout.FitBoard(400, 200).Height, 3);
-        Assert.Equal((0, 0), GameLayout.FitBoard(0, 200));
-        Assert.Equal((0, 0), GameLayout.FitBoard(400, 0));
+        var view = ReadRepoFile(Screen);
+
+        Assert.All(
+            new[] { "x:Name=\"SettingsButton\"", "AutomationProperties.Name=\"Настройки\"", "x:Name=\"DetailsButton\"", "AutomationProperties.Name=\"Подробности\"", "<local:SettingsSheet", "<local:DetailsSheet", "x:Name=\"SheetOverlay\"" },
+            token => Assert.Contains(token, view));
     }
 
     [Fact]
-    public void Вид_партии_показывает_статистику_в_подробностях()
+    public void Арена_ведёт_в_лобби_иконкой()
     {
-        var panel = ReadRepoFile("src/Nardy.App/Views/GamePanel.axaml");
+        var view = ReadRepoFile(Screen);
 
-        Assert.Contains("StatsPipText", panel);
-        Assert.Contains("StatsHouseText", panel);
-        Assert.Contains("OpponentInfoText", panel);
+        Assert.All(new[] { "Command=\"{Binding OpenLobbyCommand}\"", "AutomationProperties.Name=\"В лобби\"" }, token => Assert.Contains(token, view));
+    }
+
+    [Fact]
+    public void Старая_панель_рядом_с_доской_удалена()
+    {
+        Assert.False(RepoFileExists("src/Nardy.App/Views/GamePanel.axaml"));
+    }
+
+    [Fact]
+    public void Шторка_настроек_содержит_все_настройки_и_новую_партию()
+    {
+        var sheet = ReadRepoFile(Settings);
+
+        Assert.All(
+            new[] { "Variants", "Levels", "LevelMechanismText", "ориентир сложности по шкале ЕВСК", "ModelStatusText", "Colors", "Themes", "ReduceMotion", "Content=\"Новая партия\"", "NewGameCommand" },
+            token => Assert.Contains(token, sheet));
+    }
+
+    [Fact]
+    public void Шторка_подробностей_показывает_статистику()
+    {
+        var sheet = ReadRepoFile(Details);
+
+        Assert.All(
+            new[] { "OpponentInfoText", "StatsPipText", "StatsHouseText", "StatsHomeText", "StatsBarText", "StatsHitsText", "StatsMovesText" },
+            token => Assert.Contains(token, sheet));
+    }
+
+    [Fact]
+    public void Приложение_при_запуске_открывает_лобби()
+    {
+        Assert.Contains("viewModel.OpenLobby();", ReadRepoFile("src/Nardy.App/NardyApplication.axaml.cs"));
+    }
+
+    [Fact]
+    public void Арена_раскладывается_кодом_по_правилам_GameLayout()
+    {
+        var code = ReadRepoFile(ScreenCode);
+
+        Assert.All(new[] { "GameLayout.IsWide", "GameLayout.FitBoard", "GameLayout.ArenaBoardArea", "HorizontalAlignment.Center" }, token => Assert.Contains(token, code));
+    }
+
+    [Fact]
+    public void В_портрете_доске_остаётся_всё_кроме_строк_арены()
+    {
+        var area = GameLayout.ArenaBoardArea(360, 780, wide: false);
+
+        Assert.Equal((360d, 780d - GameLayout.ArenaTopBarHeight - GameLayout.ArenaPlatesHeight - GameLayout.ArenaActionBarHeight), area);
+    }
+
+    [Fact]
+    public void В_широкой_раскладке_доске_остаётся_всё_кроме_верхней_строки_и_полосы_действий()
+    {
+        var area = GameLayout.ArenaBoardArea(1180, 720, wide: true);
+
+        Assert.Equal((1180d - GameLayout.ArenaActionRailWidth, 720d - GameLayout.ArenaTopBarHeight), area);
+    }
+
+    [Fact]
+    public void Нехватка_места_даёт_нулевую_область_доски()
+    {
+        Assert.Equal((100d, 0d), GameLayout.ArenaBoardArea(100, 100, wide: false));
+    }
+
+    [Fact]
+    public void Доска_вписывается_по_ширине()
+    {
+        Assert.Equal(496 / 1.5, GameLayout.FitBoard(496, 360).Height, Precision);
+    }
+
+    [Fact]
+    public void Доска_вписывается_по_высоте()
+    {
+        Assert.Equal(300, GameLayout.FitBoard(400, 200).Width, Precision);
+    }
+
+    [Fact]
+    public void Доска_без_места_имеет_нулевой_размер()
+    {
+        Assert.Equal((0d, 0d), GameLayout.FitBoard(0, 200));
+    }
+
+    [Fact]
+    public void Широкий_режим_включается_для_десктопа_и_ландшафта()
+    {
+        Assert.True(GameLayout.IsWide(1180, 720) && GameLayout.IsWide(796, 360));
+    }
+
+    [Fact]
+    public void Портрет_телефона_включает_мобильную_раскладку()
+    {
+        Assert.False(GameLayout.IsWide(360, 796));
     }
 
     [Fact]
@@ -192,44 +278,5 @@ public sealed class LayoutTests
         Assert.Contains("short-wildbg.onnx", project);
         Assert.Contains("AndroidEvaluatorSetup.Create", activity);
         Assert.Contains("OnnxShortModelLoader", setup);
-    }
-
-    [Fact]
-    public void Вид_партии_показывает_бейдж_нейро_и_состояние_модели()
-    {
-        var view = ReadRepoFile("src/Nardy.App/Views/GameScreen.axaml");
-
-        Assert.Contains("IsNeuralOpponent", view);
-        Assert.Contains("ModelStatusText", view);
-    }
-
-    [Fact]
-    public void Панель_показывает_механику_уровня_и_ориентир_разряда()
-    {
-        var panel = ReadRepoFile("src/Nardy.App/Views/GamePanel.axaml");
-        var view = ReadRepoFile("src/Nardy.App/Views/GameScreen.axaml");
-
-        Assert.Contains("LevelMechanismText", panel);
-        Assert.Contains("ориентир сложности по шкале ЕВСК", panel);
-        Assert.Contains("LevelMechanismText", view);
-    }
-
-    [Fact]
-    public void Широкий_режим_включается_для_десктопа_и_ландшафта()
-    {
-        Assert.True(GameLayout.IsWide(1180, 720) && GameLayout.IsWide(796, 360));
-    }
-
-    [Fact]
-    public void Портрет_телефона_включает_мобильную_раскладку()
-    {
-        Assert.False(GameLayout.IsWide(360, 796));
-    }
-
-    [Fact]
-    public void Мобильная_доска_вписывается_в_ширину_и_доступную_высоту()
-    {
-        Assert.Equal(240, GameLayout.MobileBoardHeight(360, 600), 3);
-        Assert.Equal(180, GameLayout.MobileBoardHeight(360, 180), 3);
     }
 }
