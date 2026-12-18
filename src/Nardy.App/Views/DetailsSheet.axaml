@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Nardy.App.ViewModels"
+             xmlns:sys="using:System"
              xmlns:svc="using:Nardy.App.Services"
              xmlns:ctl="using:Nardy.App.Controls"
              x:Class="Nardy.App.Views.DetailsSheet"
@@ -16,6 +17,14 @@
     <TextBlock Classes="stat" Text="{Binding StatsHitsText}" />
     <TextBlock Classes="stat" Text="{Binding StatsMovesText}" />
     <TextBlock Classes="stat" Text="{Binding StatsDiceText}" />
+    <TextBlock Classes="stat" Text="{Binding MentorSummaryText}" />
+    <ItemsControl ItemsSource="{Binding MistakeLog}" IsVisible="{Binding HasMistakes}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="sys:String">
+          <TextBlock Classes="stat" Text="{Binding}" TextWrapping="Wrap" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
     <TextBlock Classes="stat" FontSize="12"
                Text="Пипсы — сколько очков осталось пройти до выброса; меньше — ближе к победе." />
   </StackPanel>

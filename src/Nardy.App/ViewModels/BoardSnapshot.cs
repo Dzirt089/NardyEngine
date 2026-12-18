@@ -47,6 +47,9 @@ public sealed record BoardSnapshot(
     /// <summary>Человек может ввести шашку с бара.</summary>
     public bool BarMovable { get; init; }
 
+    /// <summary>Стрелки подсказки наставника (спека 18).</summary>
+    public IReadOnlyList<HintArrow> HintArrows { get; init; } = Array.Empty<HintArrow>();
+
     /// <summary>Пустая доска без шашек и кубиков.</summary>
     public static BoardSnapshot Empty { get; } = new(
         new int[Point.Count],

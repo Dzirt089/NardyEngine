@@ -333,11 +333,13 @@
                   HorizontalAlignment="Stretch">
             <TextBlock Text="{Binding TurnHintText}" TextWrapping="Wrap" />
           </Border>
-          <TextBlock x:Name="ActionHint" Text="{Binding StatusText}" IsVisible="{Binding !HasPrimaryAction}"
+          <TextBlock x:Name="ActionHint" Text="{Binding ActionNoteText}" IsVisible="{Binding HasActionNote}"
                      FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="220" Margin="6,0"
                      VerticalAlignment="Center" Foreground="{DynamicResource AppPrimaryTextBrush}" />
           <Button Content="{Binding PrimaryActionText}" Command="{Binding PrimaryActionCommand}"
                   IsVisible="{Binding HasPrimaryAction}" Classes="action primary" MinWidth="200" FontSize="17" />
+          <Button Content="Подсказка" Command="{Binding HintCommand}" IsVisible="{Binding CanHint}"
+                  Classes="action" MinWidth="150" AutomationProperties.Name="Подсказка" />
           <Button Content="Пропустить ход" Command="{Binding PassCommand}" IsVisible="{Binding CanPass}"
                   Classes="action" MinWidth="150" />
           <Button Content="Отмена хода" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}"
@@ -352,6 +354,8 @@
           <TextBlock Text="{Binding ResultTitle}" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center"
                      Foreground="{DynamicResource AppPrimaryTextBrush}" />
           <TextBlock Text="{Binding ResultDetails}" FontSize="14" TextWrapping="Wrap" TextAlignment="Center"
+                     Foreground="{DynamicResource AppMutedTextBrush}" />
+          <TextBlock Text="{Binding MentorSummaryText}" FontSize="14" TextWrapping="Wrap" TextAlignment="Center"
                      Foreground="{DynamicResource AppMutedTextBrush}" />
           <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
             <Button Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action primary" />

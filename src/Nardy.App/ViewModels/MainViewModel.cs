@@ -288,7 +288,14 @@ public sealed partial class MainViewModel : ViewModelBase
     public string StatusText
     {
         get => _statusText;
-        private set => SetProperty(ref _statusText, value);
+        private set
+        {
+            if (SetProperty(ref _statusText, value))
+            {
+                OnPropertyChanged(nameof(ActionNoteText));
+                OnPropertyChanged(nameof(HasActionNote));
+            }
+        }
     }
 
     /// <summary>Чей сейчас ход.</summary>
@@ -472,6 +479,12 @@ public sealed partial class MainViewModel : ViewModelBase
         }
 
         _awaitingEndTurn = false;
+        _reviewText = null;
+        if (_turnStart is { } start)
+        {
+            ReviewTurn(start);
+        }
+
         _turnStart = null;
         StartAiTurn();
     }
@@ -667,6 +680,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _hitsWhite = 0;
         _hitsBlack = 0;
         ResetDiceStats();
+        ResetMentor();
         _game = new GameState(_game.Rules, board, mover);
         _previousBoard = _game.Board;
         _previousBarOpponent = _game.Board.BarCount(mover.Opponent());
@@ -702,6 +716,7 @@ public sealed partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsAiThinking));
         ClearSelection();
         ResetDiceStats();
+        ResetMentor();
         _turnStart = null;
         _lastMovePoints.Clear();
         _lastMover = null;
@@ -845,6 +860,7 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         _selectedFrom = null;
         _barSelected = false;
+        ClearHint();
     }
 
     private void MarkLastMove(Move move, PlayerColor mover)
@@ -900,10 +916,13 @@ public sealed partial class MainViewModel : ViewModelBase
         var dice = roll.Value;
         var selector = _selector;
         var player = _ai;
+        var pendingReview = TakePendingReview();
 
         // Тяжёлая работа — вне UI-потока; результат публикуется через диспетчер (backend.md §6).
-        _ = Task.Run(() =>
+        // Сначала ждём разбор хода человека: оценщик не вызывается из двух потоков сразу (спека 18, §2.5).
+        _ = Task.Run(async () =>
         {
+            var review = await pendingReview.ConfigureAwait(false);
             AiTurnPlan plan;
             try
             {
@@ -915,7 +934,16 @@ public sealed partial class MainViewModel : ViewModelBase
                 plan = AiTurnPlan.Failure("Ход ИИ завершился ошибкой.");
             }
 
-            _dispatcher.Post(() => ApplyAiPlan(version, plan));
+            // Разбор хода человека и ход соперника — одной публикацией: сначала оценка, затем ход.
+            _dispatcher.Post(() =>
+            {
+                if (review is not null)
+                {
+                    ApplyReview(version, review);
+                }
+
+                ApplyAiPlan(version, plan);
+            });
         });
     }
 
@@ -1072,6 +1100,7 @@ public sealed partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanPass));
         OnPropertyChanged(nameof(CanUndo));
         RefreshArena();
+        RefreshMentor();
     }
 
     private BoardSnapshot BuildSnapshot()
@@ -1136,6 +1165,7 @@ public sealed partial class MainViewModel : ViewModelBase
             RollByHuman = _rollByHuman,
             MovablePoints = movable.AsReadOnly(),
             BarMovable = barMovable,
+            HintArrows = BuildHintArrows(),
         };
     }
 

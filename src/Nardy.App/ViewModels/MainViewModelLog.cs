@@ -31,4 +31,7 @@ internal static partial class MainViewModelLog
 
     [LoggerMessage(EventId = 9, Level = LogLevel.Warning, Message = "Настройка «{Setting}» содержит неизвестное значение «{Value}»: взято значение по умолчанию.")]
     public static partial void SettingIgnored(ILogger logger, string setting, string value);
+
+    [LoggerMessage(EventId = 10, Level = LogLevel.Warning, Message = "Наставник не смог разобрать ход.")]
+    public static partial void MentorFailed(ILogger logger, Exception exception);
 }

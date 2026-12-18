@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Nardy.App.ViewModels;
 using SkiaSharp;
 
@@ -87,6 +87,11 @@ public static class BoardPainter
     // Маркер последнего хода: точка у острия пункта (у основания стоят шашки и закрыли бы её).
     private const float LastMoveMarkerPosition = 0.88f;
     private const float LastMoveMarkerRadius = 0.14f;
+    private const float HintStrokeShare = 0.12f;
+    private const float HintHeadShare = 0.4f;
+    private const float HintHeadWidthShare = 0.6f;
+    private const float HintAnchorShare = 0.55f;
+    private const byte HintAlpha = 230;
     private const float MarkerRingWidth = 1.5f;
     private const float TargetCorner = 4f;
 
@@ -122,6 +127,7 @@ public static class BoardPainter
 
         DrawBar(canvas, layout, snapshot, colors);
         DrawHome(canvas, layout, snapshot, colors);
+        DrawHintArrows(canvas, layout, snapshot, colors);
         DrawDice(canvas, layout, snapshot, colors, diceThrow);
         if (flight is not null)
         {
@@ -408,6 +414,68 @@ public static class BoardPainter
             var offset = LastMoveMarkerOffset(layout);
             DrawMarker(canvas, colors, column.MidX, top ? column.Top + offset : column.Bottom - offset, layout.ColumnWidth * LastMoveMarkerRadius);
         }
+    }
+
+    /// <summary>Стрелки подсказки наставника: линия от пункта к пункту с наконечником (спека 18, §2.1).</summary>
+    private static void DrawHintArrows(SKCanvas canvas, BoardLayout layout, BoardSnapshot snapshot, BoardPalette colors)
+    {
+        if (snapshot.HintArrows.Count == 0)
+        {
+            return;
+        }
+
+        var head = layout.ColumnWidth * HintHeadShare;
+        var halfHead = head * HintHeadWidthShare;
+        using var line = new SKPaint
+        {
+            Color = colors.Hint.WithAlpha(HintAlpha),
+            IsAntialias = true,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = layout.ColumnWidth * HintStrokeShare,
+            StrokeCap = SKStrokeCap.Round,
+        };
+        using var tip = new SKPaint { Color = colors.Hint.WithAlpha(HintAlpha), IsAntialias = true };
+        foreach (var arrow in snapshot.HintArrows)
+        {
+            var from = HintAnchor(layout, arrow.FromNumber);
+            var to = HintAnchor(layout, arrow.ToNumber);
+            var dx = to.X - from.X;
+            var dy = to.Y - from.Y;
+            var length = MathF.Sqrt((dx * dx) + (dy * dy));
+            if (length <= head)
+            {
+                continue;
+            }
+
+            var ux = dx / length;
+            var uy = dy / length;
+            var baseX = to.X - (ux * head);
+            var baseY = to.Y - (uy * head);
+            canvas.DrawLine(from.X, from.Y, baseX, baseY, line);
+            using var path = new SKPath();
+            path.MoveTo(to);
+            path.LineTo(baseX - (uy * halfHead), baseY + (ux * halfHead));
+            path.LineTo(baseX + (uy * halfHead), baseY - (ux * halfHead));
+            path.Close();
+            canvas.DrawPath(path, tip);
+        }
+    }
+
+    private static SKPoint HintAnchor(BoardLayout layout, int number)
+    {
+        if (number == HintArrow.Bar)
+        {
+            return new SKPoint(layout.BarRect.MidX, layout.BarRect.MidY);
+        }
+
+        if (number == HintArrow.Home)
+        {
+            return new SKPoint(layout.HomeRect.MidX, layout.HomeRect.MidY);
+        }
+
+        var column = layout.PointColumn(number);
+        var offset = layout.TriangleHeight * HintAnchorShare;
+        return new SKPoint(column.MidX, BoardLayout.IsTopRow(number) ? column.Top + offset : column.Bottom - offset);
     }
 
     /// <summary>Цель хода: лёгкая заливка и сплошной контур — отличается от последнего хода формой, а не только цветом.</summary>

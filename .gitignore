@@ -15,3 +15,5 @@ NuGet/
 **/AvaloniaUI/BuildServices/
 
 # Модели wildbg (CC0 1.0) хранятся в git для воспроизводимости CI и релизов.
+# Отладочный ключ подписи Android (D-024)
+src/Nardy.App.Android/Xamarin/

@@ -118,12 +118,16 @@ public sealed record BoardPalette(
         ControlHover = new SKColor(0x2A, 0x30, 0x3C),
         ControlPressed = new SKColor(0x33, 0x3A, 0x48),
         AccentHover = new SKColor(0x7C, 0xC9, 0x7F),
+        Hint = new SKColor(0x64, 0xB5, 0xF6),
     };
 
     /// <summary>Палитра для темы.</summary>
     /// <param name="dark">Тема тёмная.</param>
     /// <returns>Светлая или тёмная палитра.</returns>
     public static BoardPalette For(bool dark) => dark ? Dark : Light;
+
+    /// <summary>Стрелки подсказки наставника (спека 18): синий, не путается с зелёным акцентом и жёлтым последним ходом.</summary>
+    public SKColor Hint { get; init; } = new(0x1E, 0x88, 0xE5);
 
     /// <summary>Светлая боковая грань кубика (ближе к свету).</summary>
     public SKColor DieSide { get; init; } = new(0xDA, 0xD4, 0xC6);
