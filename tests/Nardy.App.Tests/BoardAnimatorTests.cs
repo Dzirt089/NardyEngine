@@ -395,4 +395,85 @@ public sealed class BoardAnimatorTests
 
         Assert.NotNull(animator.DiceThrow);
     }
+    [Fact]
+    public void Новый_бросок_вместе_с_ходом_сначала_показывает_полёт_шашки()
+    {
+        // Спека 17, §3.1: последний шаг человека и бросок соперника в одном снимке — сначала полёт, потом кубики.
+        var animator = Started(Board(24, [3], rollId: 1));
+
+        animator.SetTarget(Board(21, [6, 2], rollId: 2, byHuman: false));
+
+        Assert.NotNull(animator.Flight);
+    }
+
+    [Fact]
+    public void Новый_бросок_вместе_с_ходом_не_катит_кубики_во_время_полёта()
+    {
+        var animator = Started(Board(24, [3], rollId: 1));
+
+        animator.SetTarget(Board(21, [6, 2], rollId: 2, byHuman: false));
+
+        Assert.Null(animator.DiceThrow);
+    }
+
+    [Fact]
+    public void Полёт_перед_новым_броском_идёт_в_темпе_прошлого_хода()
+    {
+        var animator = Started(Board(24, [3], rollId: 1));
+        animator.SetTarget(Board(21, [6, 2], rollId: 2, byHuman: false));
+
+        animator.Advance(MotionPacing.FlightMs(byHuman: true));
+
+        Assert.Equal(1, animator.Display.WhiteCheckers[20]);
+    }
+
+    [Fact]
+    public void После_посадки_шашки_катятся_кубики_нового_броска()
+    {
+        var animator = Started(Board(24, [3], rollId: 1));
+        animator.SetTarget(Board(21, [6, 2], rollId: 2, byHuman: false));
+
+        animator.Advance(MotionPacing.FlightMs(byHuman: true));
+
+        Assert.Equal(DieThrow.Opponent, animator.DiceThrow!.Value.Side);
+    }
+
+    [Fact]
+    public void Ход_ИИ_во_время_отложенного_броска_летит_после_кубиков()
+    {
+        var animator = Started(TwoCheckers(24, 13, [3], rollId: 1, byHuman: true));
+        animator.SetTarget(TwoCheckers(21, 13, [6, 2], rollId: 2, byHuman: false));
+        var target = TwoCheckers(21, 5, [], rollId: 2, byHuman: false);
+        animator.SetTarget(target);
+
+        animator.Advance(MotionPacing.FlightMs(byHuman: true));
+        animator.Advance(OpponentLandingMs + MotionPacing.FlightMs(byHuman: false));
+
+        Assert.Same(target, animator.Display);
+    }
+
+    [Fact]
+    public void Сброс_при_отложенном_броске_показывает_последний_снимок()
+    {
+        var animator = Started(Board(24, [3], rollId: 1));
+        var target = Board(21, [6, 2], rollId: 2, byHuman: false);
+        animator.SetTarget(target);
+
+        animator.Settle();
+
+        Assert.Same(target, animator.Display);
+    }
+
+    [Fact]
+    public void Снимок_с_другим_броском_отменяет_отложенный()
+    {
+        var animator = Started(Board(24, [3], rollId: 1));
+        animator.SetTarget(Board(21, [6, 2], rollId: 2, byHuman: false));
+        var reset = Board(24, [], rollId: 3);
+        animator.SetTarget(reset);
+
+        animator.Advance(MotionPacing.FlightMs(byHuman: true) * 4);
+
+        Assert.Same(reset, animator.Display);
+    }
 }

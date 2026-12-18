@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Nardy.App.Controls;
+using Nardy.App.ViewModels;
 
 namespace Nardy.App.Views;
 
@@ -11,7 +13,8 @@ namespace Nardy.App.Views;
 /// Единый вид для всех голов: лобби (<see cref="LobbyView"/>) и экран-арена (спека 16, D-021). Логики и состояния игры нет —
 /// всё в <c>MainViewModel</c> (backend.md §6). Здесь только раскладка: портрет — верхняя строка, плашки игроков, доска,
 /// плавающая панель действий внизу; широкий экран — плашки в верхней строке, доска слева, панель действий справа внизу.
-/// Шторки «Настройки» и «Подробности» открываются иконками.
+/// Шторки «Настройки» и «Подробности» открываются иконками. Клавиши (спека 17, §3.5): Пробел или Enter — главная кнопка,
+/// Ctrl+Z или Backspace — «Отмена хода», Esc — закрыть шторку.
 /// </summary>
 public sealed partial class GameScreen : UserControl
 {
@@ -34,7 +37,10 @@ public sealed partial class GameScreen : UserControl
     private readonly Border _boardHost;
     private readonly Border _actionBar;
     private readonly StackPanel _actionStack;
-    private readonly TextBlock _arenaTitle;
+    private readonly Control _arenaTitle;
+    private readonly Control _railHint;
+    private readonly Control _resultCard;
+    private TopLevel? _keyboardSource;
     private readonly Border _sheetOverlay;
     private readonly Border _sheetCard;
     private readonly TextBlock _sheetTitle;
@@ -53,7 +59,9 @@ public sealed partial class GameScreen : UserControl
         _boardHost = this.FindControl<Border>("BoardHost")!;
         _actionBar = this.FindControl<Border>("ActionBar")!;
         _actionStack = this.FindControl<StackPanel>("ActionStack")!;
-        _arenaTitle = this.FindControl<TextBlock>("ArenaTitle")!;
+        _arenaTitle = this.FindControl<Border>("ArenaTitle")!;
+        _railHint = this.FindControl<Border>("RailHint")!;
+        _resultCard = this.FindControl<Border>("ResultCard")!;
         _sheetOverlay = this.FindControl<Border>("SheetOverlay")!;
         _sheetCard = this.FindControl<Border>("SheetCard")!;
         _sheetTitle = this.FindControl<TextBlock>("SheetTitle")!;
@@ -63,6 +71,50 @@ public sealed partial class GameScreen : UserControl
         _settingsSheet.FindControl<Button>("SheetNewGameButton")!.Click += OnSheetCloseClick;
         SizeChanged += OnGameScreenSizeChanged;
         _boardHost.SizeChanged += OnBoardHostSizeChanged;
+    }
+
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _keyboardSource = TopLevel.GetTopLevel(this);
+        _keyboardSource?.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _keyboardSource?.RemoveHandler(KeyDownEvent, OnKeyDown);
+        _keyboardSource = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && _sheetOverlay.IsVisible)
+        {
+            _sheetOverlay.IsVisible = false;
+            e.Handled = true;
+            return;
+        }
+
+        if (_sheetOverlay.IsVisible || DataContext is not MainViewModel viewModel || viewModel.IsLobbyOpen)
+        {
+            return;
+        }
+
+        var command = e.Key switch
+        {
+            Key.Space or Key.Enter => viewModel.PrimaryActionCommand,
+            Key.Back => viewModel.UndoCommand,
+            Key.Z when e.KeyModifiers.HasFlag(KeyModifiers.Control) => viewModel.UndoCommand,
+            _ => null,
+        };
+        if (command is not null && command.CanExecute(null))
+        {
+            command.Execute(null);
+            e.Handled = true;
+        }
     }
 
     private void OnGameScreenSizeChanged(object? sender, SizeChangedEventArgs e) => ApplyLayout(e.NewSize.Width, e.NewSize.Height);
@@ -112,6 +164,8 @@ public sealed partial class GameScreen : UserControl
             $"{GameLayout.ArenaTopBarHeight:0.##},{GameLayout.ArenaPlatesHeight:0.##},*,{GameLayout.ArenaActionBarHeight:0.##}");
         _arena.ColumnDefinitions = new ColumnDefinitions("*,0");
         _arenaTitle.IsVisible = true;
+        _railHint.IsVisible = false;
+        Place(_resultCard, row: 2, column: 0, columnSpan: 2);
 
         Place(_plates, row: 1, column: 0, columnSpan: 2);
         _plates.Margin = new Thickness(PlateSideMargin, PlateVerticalMargin);
@@ -131,6 +185,8 @@ public sealed partial class GameScreen : UserControl
         _arena.RowDefinitions = new RowDefinitions($"{GameLayout.ArenaTopBarHeight:0.##},*");
         _arena.ColumnDefinitions = new ColumnDefinitions($"*,{GameLayout.ArenaActionRailWidth:0.##}");
         _arenaTitle.IsVisible = false;
+        _railHint.IsVisible = true;
+        Place(_resultCard, row: 1, column: 0, columnSpan: 1);
 
         // Плашки — в верхней строке между иконками, чтобы доске досталась вся высота.
         Place(_plates, row: 0, column: 0, columnSpan: 2);

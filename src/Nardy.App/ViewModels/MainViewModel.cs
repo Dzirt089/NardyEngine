@@ -45,6 +45,7 @@ public sealed partial class MainViewModel : ViewModelBase
     private readonly DelegateCommand _passCommand;
     private readonly DelegateCommand _undoCommand;
     private readonly DelegateCommand _boardClickCommand;
+    private readonly DelegateCommand _endTurnCommand;
     private readonly List<int> _lastMovePoints = new();
 
     private PlayerColor _human = PlayerColor.White;
@@ -67,6 +68,12 @@ public sealed partial class MainViewModel : ViewModelBase
     private long _rollId;
     private bool _rollByHuman = true;
     private bool _reduceMotion;
+    private bool _autoRoll = true;
+    private bool _openingRoll = true;
+    private bool _openingPending;
+    private Dice? _openingDice;
+    private string? _openingNote;
+    private bool _awaitingEndTurn;
     private bool _isLoadingSettings;
     private IReadOnlyList<LevelOption> _levels;
     private VariantOption _selectedVariant;
@@ -145,8 +152,9 @@ public sealed partial class MainViewModel : ViewModelBase
         _passCommand = new DelegateCommand(_ => Pass(), _ => CanPass);
         _undoCommand = new DelegateCommand(_ => Undo(), _ => CanUndo);
         _boardClickCommand = new DelegateCommand(OnBoardCommand);
+        _endTurnCommand = new DelegateCommand(_ => EndTurn(), _ => CanEndTurn);
 
-        _diceRandom = _randomFactory.Create();
+        _diceRandom = _randomFactory.CreateDice();
         _aiRandom = _randomFactory.Create();
         _game = new GameState(_rulesFactory.Create(_selectedVariant.Variant), PlayerColor.White);
         PrepareGame();
@@ -396,8 +404,14 @@ public sealed partial class MainViewModel : ViewModelBase
     /// отменить ход ИИ или прошлые ходы нельзя — <see cref="GameState"/> отмену не поддерживает (docs/05-development.md).
     /// </summary>
     public bool CanUndo =>
-        !IsAiThinking && !IsGameOver && IsHumanTurn && _game.Dice is not null
-        && _turnStart is { } start && !_game.Board.Equals(start.Board);
+        !IsAiThinking && !IsGameOver && _turnStart is { } start
+        && (_awaitingEndTurn || (IsHumanTurn && _game.Dice is not null && !_game.Board.Equals(start.Board)));
+
+    /// <summary>Кубики сыграны, ход ждёт подтверждения «Закончить ход» (спека 17, §3.3).</summary>
+    public bool CanEndTurn => _awaitingEndTurn && !IsAiThinking && !IsGameOver;
+
+    /// <summary>Команда «Закончить ход».</summary>
+    public DelegateCommand EndTurnCommand => _endTurnCommand;
 
     /// <summary>Команда «Новая партия».</summary>
     public DelegateCommand NewGameCommand => _newGameCommand;
@@ -429,11 +443,36 @@ public sealed partial class MainViewModel : ViewModelBase
     /// </summary>
     public void Start()
     {
-        if (IsLobbyOpen || IsAiThinking || IsGameOver || _game.CurrentPlayer != _ai || _game.Dice is not null || _selector is null)
+        if (IsLobbyOpen || IsAiThinking || IsGameOver || _game.Dice is not null || _selector is null || _awaitingEndTurn)
         {
             return;
         }
 
+        if (_openingPending)
+        {
+            PlayOpening();
+        }
+        else if (_game.CurrentPlayer == _ai)
+        {
+            StartAiTurn();
+        }
+        else if (_autoRoll)
+        {
+            // Спека 17, §3.3: ход человека начинается с автоматического броска.
+            Roll();
+        }
+    }
+
+    /// <summary>Подтверждает сыгранный ход и передаёт очередь сопернику.</summary>
+    public void EndTurn()
+    {
+        if (!CanEndTurn)
+        {
+            return;
+        }
+
+        _awaitingEndTurn = false;
+        _turnStart = null;
         StartAiTurn();
     }
 
@@ -445,6 +484,7 @@ public sealed partial class MainViewModel : ViewModelBase
             return;
         }
 
+        _openingPending = false;
         var result = _game.Roll(_diceRandom);
         if (result.IsFailure)
         {
@@ -453,10 +493,18 @@ public sealed partial class MainViewModel : ViewModelBase
             return;
         }
 
+        BeginHumanTurn(result.Value);
+    }
+
+    /// <summary>Начинает ход человека с уже брошенными кубиками: номер броска, статистика, точка отмены, подсказка.</summary>
+    /// <param name="dice">Кубики этого хода.</param>
+    private void BeginHumanTurn(Dice dice)
+    {
         _rollId++;
         _rollByHuman = true;
+        CountRoll(_human, dice);
 
-        _turnStart = new TurnStart(_game.Board, result.Value, _lastMovePoints.ToArray(), _lastMover, _movesPlayed, _hitsWhite, _hitsBlack);
+        _turnStart = new TurnStart(_game.Board, dice, _lastMovePoints.ToArray(), _lastMover, _movesPlayed, _hitsWhite, _hitsBlack);
         ClearSelection();
         StatusText = _game.GetLegalMoves().Count == 0
             ? "Ходов нет: нажмите «Пропустить ход»."
@@ -483,6 +531,7 @@ public sealed partial class MainViewModel : ViewModelBase
             return;
         }
 
+        _awaitingEndTurn = false;
         _game = new GameState(_game.Rules, start.Board, _human);
         _game.Roll(start.Dice);
         _lastMovePoints.Clear();
@@ -498,36 +547,63 @@ public sealed partial class MainViewModel : ViewModelBase
         Refresh();
     }
 
-    /// <summary>Применяет ход человека (или пропуск) и передаёт очередь ИИ, если ход закончен.</summary>
+    /// <summary>Применяет ход человека (или пропуск). Сыгранный ход ждёт «Закончить ход», пропуск передаёт очередь сразу.</summary>
     /// <param name="move">Ход из <see cref="GameState.GetLegalMoves"/> или <see cref="Move.Pass"/>.</param>
     /// <returns>Итог применения.</returns>
-    public MoveResult PlayMove(Move move)
+    public MoveResult PlayMove(Move move) => PlaySteps(new[] { move });
+
+    /// <summary>Применяет цепочку шагов одной шашки (ход на сумму кубиков, спека 17, §3.2) по одному шагу через Core.</summary>
+    /// <param name="steps">Шаги по порядку; каждый легален в позиции после предыдущего.</param>
+    /// <returns>Итог последнего применённого шага.</returns>
+    public MoveResult PlaySteps(IReadOnlyList<Move> steps)
     {
+        ArgumentNullException.ThrowIfNull(steps);
+        if (steps.Count == 0)
+        {
+            return MoveResult.Failure(Move.None, "Ход не задан.");
+        }
+
         if (!IsHumanTurn || IsAiThinking)
         {
-            return MoveResult.Failure(move, "Сейчас не ваш ход.");
+            return MoveResult.Failure(steps[0], "Сейчас не ваш ход.");
         }
 
-        var result = _game.ApplyMove(move);
         ClearSelection();
-        if (!result.IsSuccess)
+        var result = MoveResult.Failure(steps[0], "Ход не задан.");
+        var passed = false;
+        foreach (var move in steps)
         {
-            MainViewModelLog.MoveRejected(_logger, result.Error);
-            StatusText = result.Error;
-            Refresh();
-            return result;
+            result = _game.ApplyMove(move);
+            if (!result.IsSuccess)
+            {
+                MainViewModelLog.MoveRejected(_logger, result.Error);
+                StatusText = result.Error;
+                Refresh();
+                return result;
+            }
+
+            passed = move.IsPass;
+            MarkLastMove(move, _human);
+            CountStep(_human);
+            if (_game.Status.IsFinished || _game.CurrentPlayer != _human)
+            {
+                break;
+            }
         }
 
-        MarkLastMove(move, _human);
-        CountStep(_human);
         if (_game.Status.IsFinished)
         {
             StatusText = FinishedText();
         }
-        else if (_game.CurrentPlayer == _ai)
+        else if (_game.CurrentPlayer == _ai && passed)
         {
             StartAiTurn();
             return result;
+        }
+        else if (_game.CurrentPlayer == _ai)
+        {
+            _awaitingEndTurn = true;
+            StatusText = EndTurnHintText + ".";
         }
         else
         {
@@ -555,10 +631,9 @@ public sealed partial class MainViewModel : ViewModelBase
         }
 
         var legal = _game.GetLegalMoves();
-        var chosen = FindMoveToTarget(legal, hit);
-        if (chosen is { } move)
+        if (FindRoute(hit) is { } route)
         {
-            PlayMove(move);
+            PlaySteps(route.Steps);
             return;
         }
 
@@ -581,7 +656,9 @@ public sealed partial class MainViewModel : ViewModelBase
     internal void LoadPosition(Board board, PlayerColor mover)
     {
         _gameVersion++;
+        _openingPending = false;
         _isAiThinking = false;
+        _awaitingEndTurn = false;
         ClearSelection();
         _turnStart = null;
         _lastMovePoints.Clear();
@@ -589,6 +666,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _movesPlayed = 0;
         _hitsWhite = 0;
         _hitsBlack = 0;
+        ResetDiceStats();
         _game = new GameState(_game.Rules, board, mover);
         _previousBoard = _game.Board;
         _previousBarOpponent = _game.Board.BarCount(mover.Opponent());
@@ -620,8 +698,10 @@ public sealed partial class MainViewModel : ViewModelBase
         // Новая партия — новый номер броска: недоигранный бросок прошлой партии обрывается, а не продолжается на новой доске.
         _rollId++;
         _isAiThinking = false;
+        _awaitingEndTurn = false;
         OnPropertyChanged(nameof(IsAiThinking));
         ClearSelection();
+        ResetDiceStats();
         _turnStart = null;
         _lastMovePoints.Clear();
         _lastMover = null;
@@ -629,6 +709,9 @@ public sealed partial class MainViewModel : ViewModelBase
         _hitsWhite = 0;
         _hitsBlack = 0;
 
+        _openingPending = _openingRoll;
+        _openingDice = null;
+        _openingNote = null;
         _human = _humanColor.Color;
         _ai = _human.Opponent();
         var variant = SelectedVariant.Variant;
@@ -636,13 +719,15 @@ public sealed partial class MainViewModel : ViewModelBase
         _game = new GameState(rules, PlayerColor.White);
         _previousBoard = _game.Board;
         _previousBarOpponent = 0;
-        _diceRandom = _randomFactory.Create();
+        _diceRandom = _randomFactory.CreateDice();
         _aiRandom = _randomFactory.Create();
 
         try
         {
             _selector = AiFactory.Create(SelectedLevel.Level, _evaluators.GetEvaluator(variant), _aiRandom, rules);
-            StatusText = _human == PlayerColor.White ? "Бросьте кубики." : "Белые ходят первыми: ход соперника.";
+            StatusText = _openingRoll
+                ? OpeningPendingText
+                : _human == PlayerColor.White ? "Бросьте кубики." : "Белые ходят первыми: ход соперника.";
             MainViewModelLog.GameStarted(_logger, variant.Name, SelectedLevel.Label, ColorTitles[_human]);
         }
         catch (DomainException ex)
@@ -677,6 +762,8 @@ public sealed partial class MainViewModel : ViewModelBase
             var theme = ResolveName(stored.Theme, "тема", AppTheme.Light);
             _selectedTheme = Themes.First(option => option.Theme == theme);
             _reduceMotion = stored.ReduceMotion;
+            _autoRoll = !stored.ManualRoll;
+            _openingRoll = !stored.SkipOpeningRoll;
         }
         finally
         {
@@ -716,6 +803,8 @@ public sealed partial class MainViewModel : ViewModelBase
             _selectedTheme.Theme.Name)
         {
             ReduceMotion = _reduceMotion,
+            ManualRoll = !_autoRoll,
+            SkipOpeningRoll = !_openingRoll,
         });
         if (saved.IsFailure)
         {
@@ -731,34 +820,25 @@ public sealed partial class MainViewModel : ViewModelBase
         }
     }
 
-    private Move? FindMoveToTarget(IReadOnlyList<Move> legal, BoardHit hit)
+    private CompositeRoute? FindRoute(BoardHit hit)
     {
-        if (_selectedFrom is null && !_barSelected)
+        var target = hit.Kind switch
         {
-            return null;
+            BoardHitKind.Home => CompositeMoves.HomeTarget,
+            BoardHitKind.Point => hit.PointNumber,
+            _ => (int?)null,
+        };
+        return target is { } number ? SelectedRoutes().FirstOrDefault(route => route.TargetNumber == number) : null;
+    }
+
+    private IReadOnlyList<CompositeRoute> SelectedRoutes()
+    {
+        if ((_selectedFrom is null && !_barSelected) || !IsHumanTurn || IsAiThinking || _game.Dice is null || _game.Status.IsFinished)
+        {
+            return Array.Empty<CompositeRoute>();
         }
 
-        foreach (var move in legal)
-        {
-            var fromMatches = _barSelected ? move.IsBarEntry : !move.IsBarEntry && _selectedFrom == move.From;
-            if (!fromMatches)
-            {
-                continue;
-            }
-
-            var toMatches = hit.Kind switch
-            {
-                BoardHitKind.Home => move.IsBearOff,
-                BoardHitKind.Point => !move.IsBearOff && move.To == Point.FromNumber(hit.PointNumber),
-                _ => false,
-            };
-            if (toMatches)
-            {
-                return move;
-            }
-        }
-
-        return null;
+        return CompositeMoves.FindRoutes(_game.Rules, _game.Board, _human, _game.RemainingDice, _barSelected ? null : _selectedFrom);
     }
 
     private void ClearSelection()
@@ -792,13 +872,14 @@ public sealed partial class MainViewModel : ViewModelBase
         }
     }
 
-    private void StartAiTurn()
+    private void StartAiTurn(Dice? preset = null, string? statusPrefix = null)
     {
-        var roll = _game.Roll(_diceRandom);
+        var roll = preset is { } presetDice ? _game.Roll(presetDice) : _game.Roll(_diceRandom);
         if (roll.IsSuccess)
         {
             _rollId++;
             _rollByHuman = false;
+            CountRoll(_ai, roll.Value);
         }
 
         if (roll.IsFailure || _selector is null)
@@ -809,7 +890,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
 
         _isAiThinking = true;
-        StatusText = AiThinkingText;
+        StatusText = statusPrefix is null ? AiThinkingText : $"{statusPrefix} {AiThinkingText}";
         OnPropertyChanged(nameof(IsAiThinking));
         Refresh();
 
@@ -902,9 +983,17 @@ public sealed partial class MainViewModel : ViewModelBase
         {
             StatusText = FinishedText();
         }
+        else if (_autoRoll && IsHumanTurn && _selector is not null)
+        {
+            // Спека 17, §3.3: после хода соперника кубики человека бросаются сами.
+            var opponentMoves = $"{TakeOpeningNote()}{ColorTitles[_ai]}: {string.Join(", ", played)}.";
+            Roll();
+            StatusText = $"{opponentMoves} {StatusText}";
+            return;
+        }
         else
         {
-            StatusText = $"{ColorTitles[_ai]}: {string.Join(", ", played)}. Ваш ход — бросьте кубики.";
+            StatusText = $"{TakeOpeningNote()}{ColorTitles[_ai]}: {string.Join(", ", played)}. Ваш ход — бросьте кубики.";
         }
 
         Refresh();
@@ -977,6 +1066,8 @@ public sealed partial class MainViewModel : ViewModelBase
         _rollCommand.RaiseCanExecuteChanged();
         _passCommand.RaiseCanExecuteChanged();
         _undoCommand.RaiseCanExecuteChanged();
+        _endTurnCommand.RaiseCanExecuteChanged();
+        OnPropertyChanged(nameof(CanEndTurn));
         OnPropertyChanged(nameof(CanRoll));
         OnPropertyChanged(nameof(CanPass));
         OnPropertyChanged(nameof(CanUndo));
@@ -997,23 +1088,31 @@ public sealed partial class MainViewModel : ViewModelBase
 
         var targets = new List<int>();
         var homeIsTarget = false;
-        if (IsHumanTurn && !IsAiThinking && (_selectedFrom is not null || _barSelected))
+        foreach (var route in SelectedRoutes())
+        {
+            if (route.EndsHome)
+            {
+                homeIsTarget = true;
+            }
+            else
+            {
+                targets.Add(route.TargetNumber);
+            }
+        }
+
+        var movable = new List<int>();
+        var barMovable = false;
+        if (IsHumanTurn && !IsAiThinking && !_game.Status.IsFinished)
         {
             foreach (var move in _game.GetLegalMoves())
             {
-                var fromMatches = _barSelected ? move.IsBarEntry : !move.IsBarEntry && _selectedFrom == move.From;
-                if (!fromMatches)
+                if (move.IsBarEntry)
                 {
-                    continue;
+                    barMovable = true;
                 }
-
-                if (move.IsBearOff)
+                else if (!movable.Contains(move.From.Number))
                 {
-                    homeIsTarget = true;
-                }
-                else
-                {
-                    targets.Add(move.To.Number);
+                    movable.Add(move.From.Number);
                 }
             }
         }
@@ -1035,6 +1134,8 @@ public sealed partial class MainViewModel : ViewModelBase
         {
             RollId = _rollId,
             RollByHuman = _rollByHuman,
+            MovablePoints = movable.AsReadOnly(),
+            BarMovable = barMovable,
         };
     }
 

@@ -18,6 +18,7 @@ public static class BoardPainter
     private const float HighlightStrokeWidth = 5f;
     private const float RingStrokeWidth = 4f;
     private const float RingGap = 3f;
+    private const float MovableRingStrokeWidth = 3f;
     private const byte TargetAlpha = 90;
     private const byte LastMoveAlpha = 70;
     private const byte UsedDieAlpha = 90;
@@ -397,7 +398,8 @@ public static class BoardPainter
         {
             var isWhite = white > 0;
             var edge = top ? column.Top : column.Bottom;
-            DrawStack(canvas, layout, colors, column.MidX, edge, top ? 1 : -1, count, isWhite, snapshot.SelectedPoint == number);
+            var movable = snapshot.MovablePoints.Contains(number);
+            DrawStack(canvas, layout, colors, column.MidX, edge, top ? 1 : -1, count, isWhite, snapshot.SelectedPoint == number, movable);
         }
 
         // Маркер после стопки: его видно, пока стопка не дошла до острия пункта.
@@ -458,7 +460,10 @@ public static class BoardPainter
         canvas.DrawText(number.ToString(CultureInfo.InvariantCulture), column.MidX, y, paint);
     }
 
-    /// <summary>Рисует стопку; при числе шашек больше пяти сверху пишется число. Выбранная стопка: верхняя шашка приподнята и обведена кольцом.</summary>
+    /// <summary>
+    /// Рисует стопку; при числе шашек больше пяти сверху пишется число. Выбранная стопка: верхняя шашка приподнята и обведена кольцом.
+    /// Стопка, которой можно ходить, — тонкое кольцо цвета целей на верхней шашке (спека 17, §3.3).
+    /// </summary>
     private static void DrawStack(
         SKCanvas canvas,
         BoardLayout layout,
@@ -468,7 +473,8 @@ public static class BoardPainter
         int direction,
         int count,
         bool isWhite,
-        bool ringOnTop)
+        bool ringOnTop,
+        bool movableOnTop = false)
     {
         var radius = layout.CheckerRadius;
         var visible = Math.Min(count, BoardLayout.MaxVisibleStack);
@@ -506,6 +512,17 @@ public static class BoardPainter
                 IsAntialias = true,
                 Style = SKPaintStyle.Stroke,
                 StrokeWidth = RingStrokeWidth,
+            };
+            canvas.DrawCircle(centerX, centerY, radius + RingGap, ring);
+        }
+        else if (movableOnTop)
+        {
+            using var ring = new SKPaint
+            {
+                Color = colors.Target,
+                IsAntialias = true,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = MovableRingStrokeWidth,
             };
             canvas.DrawCircle(centerX, centerY, radius + RingGap, ring);
         }
@@ -601,12 +618,12 @@ public static class BoardPainter
         var middle = bar.MidY;
         if (snapshot.WhiteBar > 0)
         {
-            DrawStack(canvas, layout, colors, bar.MidX, middle, 1, snapshot.WhiteBar, true, snapshot.BarSelected && snapshot.HumanIsWhite);
+            DrawStack(canvas, layout, colors, bar.MidX, middle, 1, snapshot.WhiteBar, true, snapshot.BarSelected && snapshot.HumanIsWhite, snapshot.BarMovable && snapshot.HumanIsWhite);
         }
 
         if (snapshot.BlackBar > 0)
         {
-            DrawStack(canvas, layout, colors, bar.MidX, middle, -1, snapshot.BlackBar, false, snapshot.BarSelected && !snapshot.HumanIsWhite);
+            DrawStack(canvas, layout, colors, bar.MidX, middle, -1, snapshot.BlackBar, false, snapshot.BarSelected && !snapshot.HumanIsWhite, snapshot.BarMovable && !snapshot.HumanIsWhite);
         }
     }
 

@@ -41,6 +41,12 @@ public sealed record BoardSnapshot(
     /// <summary>Кубики на доске бросил человек (иначе — соперник): от этого зависит сторона, с которой они влетают.</summary>
     public bool RollByHuman { get; init; } = true;
 
+    /// <summary>Пункты, верхней шашкой которых человек может сходить сейчас (кольцо подсветки, спека 17, §3.3).</summary>
+    public IReadOnlyList<int> MovablePoints { get; init; } = Array.Empty<int>();
+
+    /// <summary>Человек может ввести шашку с бара.</summary>
+    public bool BarMovable { get; init; }
+
     /// <summary>Пустая доска без шашек и кубиков.</summary>
     public static BoardSnapshot Empty { get; } = new(
         new int[Point.Count],

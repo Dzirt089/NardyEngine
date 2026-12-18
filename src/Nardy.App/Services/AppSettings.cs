@@ -16,6 +16,18 @@ public sealed record AppSettings(string? Variant, string? Level, string? HumanCo
     /// </summary>
     public bool ReduceMotion { get; init; }
 
+    /// <summary>
+    /// Бросать кубики вручную. По умолчанию <see langword="false"/>: кубики бросаются сами в начале хода (спека 17, §3.3);
+    /// старые файлы без поля читаются как автобросок.
+    /// </summary>
+    public bool ManualRoll { get; init; }
+
+    /// <summary>
+    /// Не разыгрывать первый ход: партию всегда начинают Белые. По умолчанию <see langword="false"/> — каждый бросает
+    /// одну кость, больше — ходит первым (D-023); старые файлы без поля читаются как розыгрыш.
+    /// </summary>
+    public bool SkipOpeningRoll { get; init; }
+
     /// <summary>Настройки по умолчанию: короткие нарды, 10 кю, человек играет Белыми, светлая тема.</summary>
     public static AppSettings Default { get; } = new(
         NardyVariant.Short.Name,

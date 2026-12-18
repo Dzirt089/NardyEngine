@@ -11,6 +11,7 @@ public sealed partial class MainViewModel
     private const string PipPrefix = "Пипсы: ";
     private const string RollActionText = "Бросить кубики";
     private const string NewGameActionText = "Новая партия";
+    private const string EndTurnActionText = "Закончить ход";
 
     private bool _isLobbyOpen;
     private bool _arenaStarted;
@@ -44,14 +45,14 @@ public sealed partial class MainViewModel
     /// <summary>Команда «В лобби».</summary>
     public DelegateCommand OpenLobbyCommand => _openLobbyCommand ??= new DelegateCommand(_ => OpenLobby());
 
-    /// <summary>Главная кнопка по ситуации: бросок кубиков или новая партия.</summary>
+    /// <summary>Главная кнопка по ситуации: бросок кубиков, «Закончить ход» или новая партия.</summary>
     public DelegateCommand PrimaryActionCommand => _primaryActionCommand ??= new DelegateCommand(_ => RunPrimaryAction(), _ => HasPrimaryAction);
 
-    /// <summary>Главная кнопка сейчас нужна: можно бросить кубики или партия окончена.</summary>
-    public bool HasPrimaryAction => IsGameOver || CanRoll;
+    /// <summary>Главная кнопка сейчас нужна: можно бросить кубики, подтвердить ход или партия окончена.</summary>
+    public bool HasPrimaryAction => IsGameOver || CanEndTurn || CanRoll;
 
     /// <summary>Текст главной кнопки.</summary>
-    public string PrimaryActionText => IsGameOver ? NewGameActionText : RollActionText;
+    public string PrimaryActionText => IsGameOver ? NewGameActionText : CanEndTurn ? EndTurnActionText : RollActionText;
 
     /// <summary>Заголовок плашки человека, например «Вы · Белые».</summary>
     public string HumanPlateTitle => HumanPlatePrefix + ColorTitles[_human];
@@ -69,10 +70,10 @@ public sealed partial class MainViewModel
     public bool IsHumanWhite => _human == PlayerColor.White;
 
     /// <summary>Сейчас ход человека: его плашка подсвечена.</summary>
-    public bool IsHumanTurnActive => !IsGameOver && IsHumanTurn;
+    public bool IsHumanTurnActive => !IsGameOver && (IsHumanTurn || _awaitingEndTurn);
 
     /// <summary>Сейчас ход соперника: его плашка подсвечена.</summary>
-    public bool IsOpponentTurnActive => !IsGameOver && !IsHumanTurn;
+    public bool IsOpponentTurnActive => !IsGameOver && !IsHumanTurn && !_awaitingEndTurn;
 
     /// <summary>Показывает лобби (при запуске приложения и по иконке «В лобби»).</summary>
     public void OpenLobby() => IsLobbyOpen = true;
@@ -101,6 +102,10 @@ public sealed partial class MainViewModel
         {
             NewGame();
         }
+        else if (CanEndTurn)
+        {
+            EndTurn();
+        }
         else
         {
             Roll();
@@ -124,5 +129,6 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(IsHumanWhite));
         OnPropertyChanged(nameof(IsHumanTurnActive));
         OnPropertyChanged(nameof(IsOpponentTurnActive));
+        RefreshTurn();
     }
 }

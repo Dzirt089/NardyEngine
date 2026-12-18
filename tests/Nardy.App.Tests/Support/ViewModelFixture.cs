@@ -7,10 +7,17 @@ namespace Nardy.App.Tests.Support;
 /// <summary>Собирает главную модель представления без окна и без контейнера: зависимости передаются конструктором.</summary>
 internal sealed class ViewModelFixture
 {
+    /// <param name="seed">Seed генераторов.</param>
+    /// <param name="evaluators">Оценщики; по умолчанию — без моделей.</param>
+    /// <param name="settings">
+    /// Хранилище настроек. По умолчанию — с ручным броском и без розыгрыша первого хода: старые тесты проверяют ручной
+    /// режим и старт Белыми, оба остаются в продукте (спека 17, §5; D-023). Автобросок проверяют <c>TurnFlowTests</c>,
+    /// розыгрыш — <c>OpeningRollTests</c>.
+    /// </param>
     public ViewModelFixture(int seed, IEvaluatorProvider? evaluators = null, ISettingsStore? settings = null)
     {
         Evaluators = evaluators ?? Support.Evaluators.None();
-        Settings = settings ?? new MemorySettingsStore();
+        Settings = settings ?? ManualRollStore();
         Dispatcher = new QueuedUiDispatcher();
         ViewModel = new MainViewModel(
             new LevelChooser(Evaluators),
@@ -34,7 +41,7 @@ internal sealed class ViewModelFixture
     public static int SeedWithoutDouble { get; } =
         Enumerable.Range(0, 1000).First(seed => !Dice.Roll(new Random(seed)).IsDouble);
 
-    /// <summary>Играет шаги человека (первый легальный ход), пока очередь не перейдёт к ИИ.</summary>
+    /// <summary>Играет шаги человека (первый легальный ход) и подтверждает ход «Закончить ход», пока очередь не перейдёт к ИИ.</summary>
     public void PlayHumanTurn()
     {
         ViewModel.Roll();
@@ -43,5 +50,14 @@ internal sealed class ViewModelFixture
             var legal = ViewModel.Game.GetLegalMoves();
             ViewModel.PlayMove(legal.Count == 0 ? Move.Pass() : legal[0]);
         }
+
+        ViewModel.EndTurn();
+    }
+
+    private static MemorySettingsStore ManualRollStore()
+    {
+        var store = new MemorySettingsStore();
+        store.Save(AppSettings.Default with { ManualRoll = true, SkipOpeningRoll = true });
+        return store;
     }
 }

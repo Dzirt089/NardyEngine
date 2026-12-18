@@ -15,6 +15,7 @@
     <TextBlock Classes="stat" Text="{Binding StatsBarText}" />
     <TextBlock Classes="stat" Text="{Binding StatsHitsText}" />
     <TextBlock Classes="stat" Text="{Binding StatsMovesText}" />
+    <TextBlock Classes="stat" Text="{Binding StatsDiceText}" />
     <TextBlock Classes="stat" FontSize="12"
                Text="Пипсы — сколько очков осталось пройти до выброса; меньше — ближе к победе." />
   </StackPanel>

@@ -10,6 +10,7 @@ namespace Nardy.App.Controls;
 public sealed class BoardAnimator
 {
     private readonly Queue<FlightStep> _steps = new();
+    private readonly List<BoardSnapshot> _pending = new();
     private BoardSnapshot _resting = BoardSnapshot.Empty;
     private BoardSnapshot _target = BoardSnapshot.Empty;
     private FlightStep? _activeStep;
@@ -50,8 +51,29 @@ public sealed class BoardAnimator
             return;
         }
 
+        if (_pending.Count > 0)
+        {
+            if (snapshot.RollId == _pending[0].RollId)
+            {
+                // Снимки отложенного броска ждут конца текущих полётов (спека 17, §3.1).
+                _pending.Add(snapshot);
+                return;
+            }
+
+            _pending.Clear();
+        }
+
         var previousTarget = _target;
         var previousRollId = previousTarget.RollId;
+        if (DiceRollAnimation.ShouldStart(previousRollId, snapshot.RollId, snapshot.Dice.Count)
+            && BoardMotion.BuildSteps(_resting, snapshot).Count > 0)
+        {
+            // Новый бросок пришёл вместе с ходом прошлой стороны: сначала долетают шашки в темпе прошлого хода,
+            // бросок откладывается до последней посадки (спека 17, §3.1).
+            _pending.Add(snapshot);
+            snapshot = WithDiceOf(snapshot, previousTarget);
+        }
+
         _target = snapshot;
         _steps.Clear();
         _activeStep = null;
@@ -148,7 +170,7 @@ public sealed class BoardAnimator
     }
 
     /// <summary>Обрывает анимации и показывает последний снимок в покое (сворачивание, отсоединение вида).</summary>
-    public void Settle() => ShowAtRest(_target);
+    public void Settle() => ShowAtRest(_pending.Count > 0 ? _pending[^1] : _target);
 
     private void RunSteps(int elapsedMs)
     {
@@ -189,6 +211,7 @@ public sealed class BoardAnimator
             {
                 _resting = _target;
                 Display = _target;
+                ReplayPending();
                 return;
             }
 
@@ -196,8 +219,24 @@ public sealed class BoardAnimator
         }
     }
 
+    private void ReplayPending()
+    {
+        if (_pending.Count == 0)
+        {
+            return;
+        }
+
+        var pending = _pending.ToList();
+        _pending.Clear();
+        foreach (var snapshot in pending)
+        {
+            SetTarget(snapshot);
+        }
+    }
+
     private void ShowAtRest(BoardSnapshot snapshot)
     {
+        _pending.Clear();
         _steps.Clear();
         _activeStep = null;
         _flightElapsedMs = 0;

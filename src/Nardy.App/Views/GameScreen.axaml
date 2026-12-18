@@ -194,6 +194,44 @@
       <Setter Property="BoxShadow" Value="0 4 16 0 #33000000" />
     </Style>
 
+    <!-- Подсказка хода (спека 17, §3.3): на ходе человека — акцентная плашка. -->
+    <Style Selector="Border.hint">
+      <Setter Property="Background" Value="{DynamicResource AppCardBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Padding" Value="12,6" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Border.hint TextBlock">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="Border.hint.accent">
+      <Setter Property="Background" Value="{DynamicResource AppAccentBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Border.hint.accent TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
+    </Style>
+
+    <!-- «Отмена хода» со стрелкой назад: текст кнопки остаётся строкой, стрелку рисует шаблон содержимого. -->
+    <Style Selector="Button.undo">
+      <Setter Property="ContentTemplate">
+        <DataTemplate x:DataType="x:String">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                  Fill="{DynamicResource AppPrimaryTextBrush}"
+                  Data="M12.5,8 C9.85,8 7.45,9 5.6,10.6 L2,7 V16 H11 L7.4,12.4 C8.8,11.2 10.6,10.5 12.5,10.5 C16.04,10.5 19.05,12.81 20.1,16 L22.47,15.22 C21.08,11.03 17.15,8 12.5,8 Z" />
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+          </StackPanel>
+        </DataTemplate>
+      </Setter>
+    </Style>
+
     <Style Selector="Button.hero">
       <Setter Property="Height" Value="56" />
       <Setter Property="FontSize" Value="19" />
@@ -214,9 +252,9 @@
           <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource AppPrimaryTextBrush}"
                 Data="M10,20 V14 H14 V20 H19 V12 H22 L12,3 L2,12 H5 V20 Z" />
         </Button>
-        <TextBlock x:Name="ArenaTitle" Grid.Column="1" Text="{Binding CurrentPlayerText}" Margin="6,0"
-                   FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                   Foreground="{DynamicResource AppPrimaryTextBrush}" />
+        <Border x:Name="ArenaTitle" Grid.Column="1" Classes="hint" Classes.accent="{Binding IsTurnHintAccent}" Margin="6,0">
+          <TextBlock Text="{Binding TurnHintText}" />
+        </Border>
         <Button x:Name="DetailsButton" Grid.Column="2" Classes="icon" AutomationProperties.Name="Подробности"
                 Click="OnDetailsClick">
           <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource AppPrimaryTextBrush}"
@@ -254,19 +292,20 @@
                          Stroke="{DynamicResource AppPanelBorderBrush}" StrokeThickness="1" IsVisible="{Binding !IsHumanWhite}" />
             </Panel>
             <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Spacing="2">
-              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
-                <TextBlock Classes="plateTitle" Text="{Binding OpponentPlateTitle}" VerticalAlignment="Center" />
-                <Border Grid.Column="1" Padding="6,1" CornerRadius="6" VerticalAlignment="Center"
+              <!-- Спека 17, §3.5: разряд и «нейро» на второй строке — на 360 dp заголовок не обрезается. -->
+              <TextBlock Classes="plateTitle" Text="{Binding OpponentPlateTitle}" />
+              <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding !IsAiThinking}">
+                <TextBlock Classes="plateSub" Text="{Binding OpponentPipText}" VerticalAlignment="Center" />
+                <Border Padding="6,1" CornerRadius="6" VerticalAlignment="Center"
                         Background="{DynamicResource AppWindowBackgroundBrush}">
                   <TextBlock Text="{Binding OpponentLevelText}" FontSize="11" FontWeight="SemiBold"
                              Foreground="{DynamicResource AppMutedTextBrush}" />
                 </Border>
-                <Border Grid.Column="2" IsVisible="{Binding IsNeuralOpponent}" Padding="6,1" CornerRadius="6"
+                <Border IsVisible="{Binding IsNeuralOpponent}" Padding="6,1" CornerRadius="6"
                         VerticalAlignment="Center" Background="{DynamicResource AppAccentBrush}">
                   <TextBlock Text="нейро" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentTextBrush}" />
                 </Border>
-              </Grid>
-              <TextBlock Classes="plateSub" Text="{Binding OpponentPipText}" IsVisible="{Binding !IsAiThinking}" />
+              </StackPanel>
               <StackPanel IsVisible="{Binding IsAiThinking}" Spacing="2">
                 <TextBlock Classes="plateSub" Text="Соперник думает…" Foreground="{DynamicResource AppAccentBrush}" />
                 <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsAiThinking}" Height="3" MinHeight="3"
@@ -290,6 +329,10 @@
       <Border x:Name="ActionBar" Classes="floating" Grid.Row="3" Grid.ColumnSpan="2"
               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,0,12,10">
         <StackPanel x:Name="ActionStack" Orientation="Horizontal" Spacing="8">
+          <Border x:Name="RailHint" Classes="hint" Classes.accent="{Binding IsTurnHintAccent}" IsVisible="False"
+                  HorizontalAlignment="Stretch">
+            <TextBlock Text="{Binding TurnHintText}" TextWrapping="Wrap" />
+          </Border>
           <TextBlock x:Name="ActionHint" Text="{Binding StatusText}" IsVisible="{Binding !HasPrimaryAction}"
                      FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="220" Margin="6,0"
                      VerticalAlignment="Center" Foreground="{DynamicResource AppPrimaryTextBrush}" />
@@ -298,7 +341,22 @@
           <Button Content="Пропустить ход" Command="{Binding PassCommand}" IsVisible="{Binding CanPass}"
                   Classes="action" MinWidth="150" />
           <Button Content="Отмена хода" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}"
-                  Classes="action" MinWidth="140" />
+                  Classes="action undo" MinWidth="150" AutomationProperties.Name="Отмена хода" />
+        </StackPanel>
+      </Border>
+
+      <!-- Итог партии (спека 17, §3.5): карточка поверх доски. -->
+      <Border x:Name="ResultCard" Classes="floating" Grid.Row="2" Grid.ColumnSpan="2" IsVisible="{Binding IsGameOver}"
+              HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20,16" MaxWidth="360">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{Binding ResultTitle}" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center"
+                     Foreground="{DynamicResource AppPrimaryTextBrush}" />
+          <TextBlock Text="{Binding ResultDetails}" FontSize="14" TextWrapping="Wrap" TextAlignment="Center"
+                     Foreground="{DynamicResource AppMutedTextBrush}" />
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action primary" />
+            <Button Grid.Column="1" Content="В лобби" Command="{Binding OpenLobbyCommand}" Classes="action" />
+          </Grid>
         </StackPanel>
       </Border>
     </Grid>

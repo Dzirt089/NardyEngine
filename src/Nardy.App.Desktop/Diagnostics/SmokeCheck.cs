@@ -39,10 +39,6 @@ internal static class SmokeCheck
         Check(failures, viewModel.Game.Board.TotalCheckers(PlayerColor.White) == Board.CheckersPerPlayer, "у Белых 15 шашек");
         Check(failures, viewModel.Levels.Any(option => option.Level == LevelChooser.DefaultLevel), "уровень по умолчанию доступен");
 
-        viewModel.SelectedLevel = viewModel.Levels[0];
-        viewModel.NewGame();
-        output.WriteLine($"Новая партия: {viewModel.SelectedVariant.Title}, уровень {viewModel.SelectedLevel.Label}");
-
         using var aiFinished = new ManualResetEventSlim(false);
         PropertyChangedEventHandler handler = (_, args) =>
         {
@@ -52,7 +48,21 @@ internal static class SmokeCheck
             }
         };
 
+        viewModel.SelectedLevel = viewModel.Levels[0];
+        viewModel.NewGame();
+        output.WriteLine($"Новая партия: {viewModel.SelectedVariant.Title}, уровень {viewModel.SelectedLevel.Label}");
+        output.WriteLine(viewModel.StatusText);
+
+        // D-023: если розыгрыш первого хода выиграл соперник, он ходит первым — ждём его ход.
+        // Ответ ИИ приходит с фонового потока, а сброс партии тоже меняет IsAiThinking — ждём само условие, а не событие.
+        var openingDone = SpinWait.SpinUntil(
+            () => viewModel.IsGameOver || (viewModel.Game.CurrentPlayer == PlayerColor.White && !viewModel.IsAiThinking),
+            AiTimeout);
+        Check(failures, openingDone, "первый ход соперника после розыгрыша сделан вовремя");
+        output.WriteLine(viewModel.StatusText);
+
         viewModel.Roll();
+        Check(failures, viewModel.Game.CurrentPlayer == PlayerColor.White, "очередь у человека");
         Check(failures, viewModel.Game.Dice is not null, "кубики брошены");
         output.WriteLine(viewModel.DiceText);
 
@@ -71,10 +81,16 @@ internal static class SmokeCheck
         }
 
         output.WriteLine($"Шагов человека: {steps}");
+        Check(failures, steps > 0 || viewModel.IsGameOver, "человек сделал ход");
+
+        // Спека 17, §3.3: сыгранный ход уходит сопернику только после «Закончить ход».
+        Check(failures, viewModel.IsGameOver || viewModel.CanEndTurn || viewModel.IsAiThinking, "ход ждёт подтверждения");
+        viewModel.EndTurn();
         var aiDone = viewModel.IsAiThinking ? aiFinished.Wait(AiTimeout) : true;
         viewModel.PropertyChanged -= handler;
         Check(failures, aiDone, "ИИ ответил вовремя");
         Check(failures, !viewModel.IsAiThinking, "ИИ не считает");
+        Check(failures, viewModel.IsGameOver || viewModel.Game.CurrentPlayer == PlayerColor.White, "очередь вернулась человеку");
         output.WriteLine(viewModel.StatusText);
         output.WriteLine(viewModel.ScoreText);
 

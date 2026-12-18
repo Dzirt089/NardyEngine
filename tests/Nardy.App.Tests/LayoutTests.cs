@@ -279,4 +279,46 @@ public sealed class LayoutTests
         Assert.Contains("AndroidEvaluatorSetup.Create", activity);
         Assert.Contains("OnnxShortModelLoader", setup);
     }
+
+    [Fact]
+    public void Арена_показывает_подсказку_хода()
+    {
+        var view = ReadRepoFile(Screen);
+
+        Assert.All(new[] { "{Binding TurnHintText}", "Classes.accent=\"{Binding IsTurnHintAccent}\"" }, token => Assert.Contains(token, view));
+    }
+
+    [Fact]
+    public void Отмена_хода_рисуется_со_стрелкой_назад()
+    {
+        Assert.Contains("Classes=\"action undo\"", ReadRepoFile(Screen));
+    }
+
+    [Fact]
+    public void Карточка_итога_предлагает_новую_партию_и_лобби()
+    {
+        var view = ReadRepoFile(Screen);
+
+        Assert.All(new[] { "x:Name=\"ResultCard\"", "{Binding ResultTitle}", "{Binding OpenLobbyCommand}", "{Binding NewGameCommand}" }, token => Assert.Contains(token, view));
+    }
+
+    [Fact]
+    public void Арена_знает_горячие_клавиши()
+    {
+        var code = ReadRepoFile(ScreenCode);
+
+        Assert.All(new[] { "Key.Space", "Key.Enter", "Key.Escape", "Key.Back", "KeyModifiers.Control" }, token => Assert.Contains(token, code));
+    }
+
+    [Fact]
+    public void Настройки_предлагают_автобросок()
+    {
+        Assert.Contains("IsChecked=\"{Binding AutoRoll}\"", ReadRepoFile("src/Nardy.App/Views/SettingsSheet.axaml"));
+    }
+
+    [Fact]
+    public void Подробности_показывают_статистику_кубиков()
+    {
+        Assert.Contains("{Binding StatsDiceText}", ReadRepoFile("src/Nardy.App/Views/DetailsSheet.axaml"));
+    }
 }
