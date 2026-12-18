@@ -199,13 +199,84 @@ public sealed class BoardAnimatorTests
     }
 
     [Fact]
-    public void Снимок_без_кубиков_обрывает_бросок()
+    public void Снимок_без_кубиков_с_новым_номером_обрывает_бросок()
     {
         var animator = Started(Board(24, [], rollId: 0));
         animator.SetTarget(Board(24, [3, 5], rollId: 1));
 
-        animator.SetTarget(Board(24, [], rollId: 1));
+        animator.SetTarget(Board(24, [], rollId: 2));
 
         Assert.Null(animator.DiceThrow);
+    }
+
+    [Fact]
+    public void Снимок_без_кубиков_после_того_же_броска_не_обрывает_бросок()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
+
+        animator.SetTarget(Board(24, [], rollId: 1, byHuman: false));
+
+        Assert.NotNull(animator.DiceThrow);
+    }
+
+    [Fact]
+    public void Полёт_ИИ_ждёт_посадки_кубиков_при_снимке_без_кубиков()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
+        animator.SetTarget(Board(21, [], rollId: 1, byHuman: false));
+
+        animator.Advance(HalfThrowMs);
+
+        Assert.Null(animator.Flight);
+    }
+
+    [Fact]
+    public void После_посадки_кубиков_полёт_ИИ_начинается_при_снимке_без_кубиков()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
+        animator.SetTarget(Board(21, [], rollId: 1, byHuman: false));
+
+        animator.Advance(DiceRollAnimation.ThrowDurationMs(DieThrow.Opponent));
+
+        Assert.NotNull(animator.Flight);
+    }
+
+    [Fact]
+    public void Во_время_броска_ИИ_кубики_видны_даже_если_снимок_хода_уже_без_них()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
+        animator.SetTarget(Board(21, [], rollId: 1, byHuman: false));
+        animator.Advance(HalfThrowMs);
+
+        Assert.Equal(2, animator.Display.Dice.Count);
+    }
+
+    [Fact]
+    public void После_броска_ИИ_и_полёта_показывается_целевой_снимок()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
+        var target = Board(21, [], rollId: 1, byHuman: false);
+        animator.SetTarget(target);
+
+        animator.Advance(DiceRollAnimation.ThrowDurationMs(DieThrow.Opponent));
+        animator.Advance(BoardMotion.FlightDurationMs);
+
+        Assert.Same(target, animator.Display);
+    }
+
+    [Fact]
+    public void Бросок_ИИ_доигрывается_если_ход_оказывается_пропуском()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        animator.SetTarget(Board(24, [3, 5], rollId: 1, byHuman: false));
+
+        animator.SetTarget(Board(24, [], rollId: 1, byHuman: false));
+
+        Assert.NotNull(animator.DiceThrow);
     }
 }

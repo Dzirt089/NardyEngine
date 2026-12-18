@@ -610,6 +610,8 @@ public sealed class MainViewModel : ViewModelBase
     private void PrepareGame()
     {
         _gameVersion++;
+        // Новая партия — новый номер броска: недоигранный бросок прошлой партии обрывается, а не продолжается на новой доске.
+        _rollId++;
         _isAiThinking = false;
         OnPropertyChanged(nameof(IsAiThinking));
         ClearSelection();

@@ -59,6 +59,18 @@ public sealed class DiceRollSnapshotTests
     }
 
     [Fact]
+    public void Новая_партия_меняет_номер_броска()
+    {
+        var fixture = Fixture();
+        fixture.ViewModel.Roll();
+        var rolled = fixture.ViewModel.Board.RollId;
+
+        fixture.ViewModel.NewGame();
+
+        Assert.NotEqual(rolled, fixture.ViewModel.Board.RollId);
+    }
+
+    [Fact]
     public void По_умолчанию_анимации_не_уменьшены()
     {
         Assert.False(Fixture().ViewModel.ReduceMotion);

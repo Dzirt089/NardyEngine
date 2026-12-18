@@ -15,6 +15,7 @@ public sealed class BoardAnimator
     private FlightStep? _activeStep;
     private int _flightElapsedMs;
     private DiceThrowState? _diceThrow;
+    private BoardSnapshot? _diceSnapshot;
     private bool _initialized;
 
     /// <summary>Анимации уменьшены: каждый снимок показывается сразу в покое.</summary>
@@ -46,7 +47,8 @@ public sealed class BoardAnimator
             return;
         }
 
-        var previousRollId = _target.RollId;
+        var previousTarget = _target;
+        var previousRollId = previousTarget.RollId;
         _target = snapshot;
         _steps.Clear();
         _activeStep = null;
@@ -56,19 +58,35 @@ public sealed class BoardAnimator
             _steps.Enqueue(step);
         }
 
-        if (snapshot.Dice.Count == 0)
-        {
-            _diceThrow = null;
-        }
-        else if (DiceRollAnimation.ShouldStart(previousRollId, snapshot.RollId, snapshot.Dice.Count))
+        if (DiceRollAnimation.ShouldStart(previousRollId, snapshot.RollId, snapshot.Dice.Count))
         {
             _diceThrow = new DiceThrowState(snapshot.RollByHuman ? DieThrow.Human : DieThrow.Opponent, 0);
+            _diceSnapshot = snapshot;
+        }
+        else if (_diceThrow is not null && snapshot.Dice.Count == 0)
+        {
+            if (snapshot.RollId == previousRollId)
+            {
+                // Ход ИИ приходит без кубиков с тем же номером броска: бросок соперника доигрывается, а кубики
+                // для показа берутся из предыдущего снимка.
+                _diceSnapshot = WithDiceOf(snapshot, _diceSnapshot ?? previousTarget);
+            }
+            else
+            {
+                // Новый номер броска без кубиков (новая партия, сброс) — бросок обрывается.
+                _diceThrow = null;
+                _diceSnapshot = null;
+            }
+        }
+        else if (_diceThrow is null)
+        {
+            _diceSnapshot = null;
         }
 
         if (_steps.Count == 0)
         {
             _resting = snapshot;
-            Display = snapshot;
+            Display = _diceThrow is null ? snapshot : WithCheckersOf(WithDiceOf(snapshot, _diceSnapshot ?? snapshot), _resting);
         }
         else if (_diceThrow is null)
         {
@@ -76,8 +94,8 @@ public sealed class BoardAnimator
         }
         else
         {
-            // Ход соперника пришёл раньше, чем легли его кубики: шашки ждут на прежних местах.
-            Display = WithCheckersOf(snapshot, _resting);
+            // Ход соперника пришёл раньше, чем легли его кубики: шашки ждут на прежних местах, кубики катятся.
+            Display = WithCheckersOf(WithDiceOf(snapshot, _diceSnapshot ?? snapshot), _resting);
         }
     }
 
@@ -102,10 +120,17 @@ public sealed class BoardAnimator
             }
 
             _diceThrow = null;
+            _diceSnapshot = null;
             remaining = next - duration;
             if (_activeStep is null && _steps.Count > 0)
             {
                 BeginNextStep();
+            }
+            else if (_steps.Count == 0)
+            {
+                // Полётов нет (пропуск хода соперника): после посадки кубиков показываем покой целевого снимка.
+                _resting = _target;
+                Display = _target;
             }
         }
 
@@ -143,6 +168,7 @@ public sealed class BoardAnimator
         _activeStep = null;
         _flightElapsedMs = 0;
         _diceThrow = null;
+        _diceSnapshot = null;
         _resting = snapshot;
         _target = snapshot;
         Display = snapshot;
@@ -163,5 +189,12 @@ public sealed class BoardAnimator
         BlackBar = source.BlackBar,
         WhiteHome = source.WhiteHome,
         BlackHome = source.BlackHome,
+    };
+
+    private static BoardSnapshot WithDiceOf(BoardSnapshot target, BoardSnapshot source) => target with
+    {
+        Dice = source.Dice,
+        RollId = source.RollId,
+        RollByHuman = source.RollByHuman,
     };
 }
