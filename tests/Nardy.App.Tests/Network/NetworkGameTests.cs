@@ -87,6 +87,21 @@ public sealed class NetworkGameTests
         }
     }
 
+    [Fact]
+    public async Task Ведущий_играет_белыми_первым_а_гость_ждёт()
+    {
+        var pair = await SetupAsync();
+
+        Assert.True(pair.Host.ViewModel.IsNetworkHost);
+        Assert.Equal(PlayerColor.White, pair.Host.ViewModel.HumanPlayer);
+        Assert.True(pair.Host.ViewModel.IsHumanTurnActive);
+        Assert.True(pair.Guest.ViewModel.IsNetworkGuest);
+        Assert.Equal(PlayerColor.Black, pair.Guest.ViewModel.HumanPlayer);
+        Assert.False(pair.Guest.ViewModel.IsHumanTurnActive);
+        Assert.Equal(PlayerColor.White, pair.Guest.ViewModel.Game.CurrentPlayer);
+        Assert.Equal("Ход соперника.", pair.Guest.ViewModel.TurnHintText);
+    }
+
     private static async Task PlayHostTurnUntilAwaitingAsync(Pair pair)
     {
         var guard = 0;
@@ -239,6 +254,19 @@ public sealed class NetworkGameTests
         Assert.True(pair.Guest.ViewModel.IsNetworkDisconnected);
         Assert.Equal("Соединение потеряно.", pair.Guest.ViewModel.NetworkDisconnectText);
         Assert.Equal("Соединение потеряно.", pair.Guest.ViewModel.StatusText);
+    }
+
+    [Fact]
+    public async Task Техническая_английская_ошибка_обрыва_заменяется_понятным_текстом()
+    {
+        var pair = await SetupAsync();
+
+        pair.GuestService.RaiseDisconnected("Unable to read data from the transport connection.");
+        await Pump(pair.Guest);
+
+        Assert.True(pair.Guest.ViewModel.IsNetworkDisconnected);
+        Assert.Equal("Связь с соперником потеряна.", pair.Guest.ViewModel.NetworkDisconnectText);
+        Assert.Equal("Связь с соперником потеряна.", pair.Guest.ViewModel.StatusText);
     }
 
     [Fact]

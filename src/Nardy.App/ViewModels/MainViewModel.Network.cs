@@ -101,7 +101,8 @@ public sealed partial class MainViewModel
         while (dice.IsDouble);
 
         _openingDice = dice;
-        var first = dice.First > dice.Second ? PlayerColor.White : PlayerColor.Black;
+        // Ведущий по протоколу — Белые и всегда ходит первым; розыгрыш первого хода в сетевой партии не нужен.
+        var first = PlayerColor.White;
         _game = new GameState(rules, first);
         _previousBoard = _game.Board;
         _previousBarOpponent = 0;
@@ -431,7 +432,7 @@ public sealed partial class MainViewModel
 
         if (IsNetworkLobbyOpen)
         {
-            _networkErrorText = reason;
+            _networkErrorText = FriendlyDisconnectText(reason);
             _networkStatusText = "Связь потеряна.";
             _isNetworkJoinRequestVisible = false;
             _pendingGuestName = string.Empty;
@@ -439,10 +440,29 @@ public sealed partial class MainViewModel
         }
     }
 
+    private static string FriendlyDisconnectText(string reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return NetworkDisconnectedText;
+        }
+
+        foreach (var symbol in reason)
+        {
+            if (symbol is >= 'А' and <= 'я' or 'Ё' or 'ё')
+            {
+                return reason;
+            }
+        }
+
+        // Сетевые исключения .NET приходят на английском: игроку показываем понятную причину.
+        return NetworkDisconnectedText;
+    }
+
     private void MarkNetworkDisconnected(string reason)
     {
         _networkDisconnected = true;
-        _networkDisconnectText = string.IsNullOrWhiteSpace(reason) ? NetworkDisconnectedText : reason;
+        _networkDisconnectText = FriendlyDisconnectText(reason);
         _networkRequestPending = false;
         if (IsNetworkGame)
         {
