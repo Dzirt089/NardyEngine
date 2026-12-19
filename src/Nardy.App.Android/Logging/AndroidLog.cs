@@ -19,4 +19,7 @@ internal static partial class AndroidLog
 
     [LoggerMessage(EventId = 103, Level = LogLevel.Error, Message = "Не удалось загрузить ONNX Runtime: {Reason}. Нейросетевые уровни скрыты.")]
     public static partial void RuntimeFailed(ILogger logger, string reason);
+
+    [LoggerMessage(EventId = 104, Level = LogLevel.Warning, Message = "Сигнал {Cue} не подан: {Reason}.")]
+    public static partial void FeedbackFailed(ILogger logger, string cue, string reason);
 }

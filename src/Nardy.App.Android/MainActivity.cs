@@ -55,6 +55,8 @@ public sealed class MainActivity : AvaloniaMainActivity
                 new GameHistoryStore(Path.Combine(dataDirectory, HistoryFile), sp.GetRequiredService<ILogger<GameHistoryStore>>()));
             services.AddSingleton<IEvaluatorProvider>(sp =>
                 AndroidEvaluatorSetup.Create(OpenAsset, sp.GetRequiredService<ILoggerFactory>().CreateLogger("EvaluatorSetup")));
+            services.AddSingleton<IGameFeedback>(sp =>
+                new AndroidFeedback(ApplicationContext!, sp.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(AndroidFeedback))));
         });
         return AppComposition.CreateAppBuilder(provider).UseAndroid();
     }

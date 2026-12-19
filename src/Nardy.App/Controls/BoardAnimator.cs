@@ -37,7 +37,7 @@ public sealed class BoardAnimator
     /// <summary>Анимация идёт: нужен таймер кадров.</summary>
     public bool IsActive => _diceThrow is not null || _activeStep is not null || _steps.Count > 0;
 
-    private int CurrentFlightMs => MotionPacing.FlightMs(_target.RollByHuman);
+    private int CurrentFlightMs => MotionPacing.FlightMs(_target.RollByHuman, _target.Speed);
 
     /// <summary>Принимает новый снимок модели и строит переход к нему.</summary>
     /// <param name="snapshot">Снимок.</param>
@@ -156,7 +156,7 @@ public sealed class BoardAnimator
             if (_activeStep is null && _steps.Count > 0)
             {
                 // Кубики соперника легли: пауза, чтобы было видно выпавшие значения, затем первый полёт.
-                _waitMs = MotionPacing.PauseAfterDiceMs(_target.RollByHuman);
+                _waitMs = MotionPacing.PauseAfterDiceMs(_target.RollByHuman, _target.Speed);
             }
             else if (_steps.Count == 0)
             {
@@ -215,7 +215,7 @@ public sealed class BoardAnimator
                 return;
             }
 
-            _waitMs = MotionPacing.PauseBetweenStepsMs(_target.RollByHuman);
+            _waitMs = MotionPacing.PauseBetweenStepsMs(_target.RollByHuman, _target.Speed);
         }
     }
 

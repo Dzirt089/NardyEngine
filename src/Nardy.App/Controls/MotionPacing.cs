@@ -37,6 +37,30 @@ public static class MotionPacing
     /// <returns>Миллисекунды; у человека 0.</returns>
     public static int PauseBetweenStepsMs(bool byHuman) => byHuman ? 0 : OpponentPauseBetweenStepsMs;
 
+    /// <summary>Полёт шашки с учётом скорости анимаций.</summary>
+    /// <param name="byHuman">Ходит человек.</param>
+    /// <param name="speed">Скорость.</param>
+    /// <returns>Миллисекунды.</returns>
+    public static int FlightMs(bool byHuman, Nardy.App.Services.AnimationSpeed speed) => Scaled(FlightMs(byHuman), speed);
+
+    /// <summary>Пауза после броска соперника с учётом скорости.</summary>
+    /// <param name="byHuman">Ходит человек.</param>
+    /// <param name="speed">Скорость.</param>
+    /// <returns>Миллисекунды.</returns>
+    public static int PauseAfterDiceMs(bool byHuman, Nardy.App.Services.AnimationSpeed speed) => Scaled(PauseAfterDiceMs(byHuman), speed);
+
+    /// <summary>Пауза между шагами соперника с учётом скорости.</summary>
+    /// <param name="byHuman">Ходит человек.</param>
+    /// <param name="speed">Скорость.</param>
+    /// <returns>Миллисекунды.</returns>
+    public static int PauseBetweenStepsMs(bool byHuman, Nardy.App.Services.AnimationSpeed speed) => Scaled(PauseBetweenStepsMs(byHuman), speed);
+
+    private static int Scaled(int milliseconds, Nardy.App.Services.AnimationSpeed speed)
+    {
+        ArgumentNullException.ThrowIfNull(speed);
+        return speed.Scale(milliseconds);
+    }
+
     /// <summary>Плавность «разгон—торможение» (кубическая): 0→0, 0.5→0.5, 1→1, монотонно.</summary>
     /// <param name="time">Доля времени полёта; вне 0..1 обрезается.</param>
     /// <returns>Доля пути 0..1.</returns>

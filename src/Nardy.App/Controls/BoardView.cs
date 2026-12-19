@@ -92,7 +92,7 @@ public sealed class BoardView : Control
         context.Custom(new BoardDrawOperation(
             new Rect(0, 0, Bounds.Width, Bounds.Height),
             _animator.Display,
-            BoardPalette.For(IsDark),
+            BoardPalette.For(IsDark, _animator.Display.Style),
             _animator.Flight,
             _animator.DiceThrow));
     }

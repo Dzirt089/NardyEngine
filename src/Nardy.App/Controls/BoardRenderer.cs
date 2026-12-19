@@ -26,7 +26,7 @@ public static class BoardRenderer
             return Result<byte[]>.Fail("Не удалось создать поверхность рисования.");
         }
 
-        BoardPainter.Paint(surface.Canvas, width, height, snapshot, BoardPalette.For(dark));
+        BoardPainter.Paint(surface.Canvas, width, height, snapshot, BoardPalette.For(dark, snapshot.Style));
         using var image = surface.Snapshot();
         using var data = image.Encode(SKEncodedImageFormat.Png, PngQuality);
         return data is null

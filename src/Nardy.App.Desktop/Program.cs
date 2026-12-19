@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Nardy.App.Desktop;
 using Nardy.App.Desktop.Diagnostics;
+using Nardy.App.Desktop.Feedback;
 using Nardy.App.Desktop.Logging;
 using Nardy.App.Services;
 using Nardy.App.ViewModels;
@@ -64,6 +65,7 @@ internal static class Program
                 new GameHistoryStore(Path.Combine(dataDirectory, HistoryFile), sp.GetRequiredService<ILogger<GameHistoryStore>>()));
             services.AddSingleton<IEvaluatorProvider>(sp =>
                 EvaluatorSetup.Create(baseDirectory, TextWriter.Null, sp.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(EvaluatorSetup))));
+            services.AddSingleton<IGameFeedback, WindowsSoundFeedback>();
         });
 
         var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(Program));

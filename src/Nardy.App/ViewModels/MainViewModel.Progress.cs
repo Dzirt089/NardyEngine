@@ -60,6 +60,7 @@ public sealed partial class MainViewModel
         _pipHistory.Clear();
         _sampledMover = null;
         _gameRecorded = false;
+        ResetFeedback();
     }
 
     /// <summary>Вызывается из Refresh: точка графика при смене очереди и запись партии при окончании.</summary>

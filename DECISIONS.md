@@ -379,3 +379,14 @@
 **Решение.** История — JSON-файл `history.json` рядом с настройками (`GameHistoryStore`, запись через временный файл, 200 последних партий), время — из `TimeProvider`, внедряемого в `MainViewModel`. Для Android `libonnxruntime.so` (arm64-v8a, armeabi-v7a) извлечены из onnxruntime.aar полного пакета той же версии и подключены `AndroidNativeLibrary` из `src/Nardy.App.Android/NativeLibs` (не в git, 33 МБ; условие Exists — без них сборка проходит, нейроуровни скрыты). APK собирается только под ARM (`RuntimeIdentifiers`): 39,6 МБ вместо 45.
 
 **Последствия.** Версия пакета не менялась. Восстановление NativeLibs: взять runtimes/android/native/onnxruntime.aar из microsoft.ml.onnxruntime.1.23.2.nupkg, распаковать jni/<abi>/libonnxruntime.so. Тесты: `GameHistoryTests` (5), `ProgressTests` (12), `SolutionLayoutTests` +1. В `ViewModelFixture` добавлены необязательные параметры `history` и `time`; старые тесты не менялись.
+
+
+## D-027. Звук и вибрация без пакетов; отделка доски, скорость анимаций и номера пунктов (этап 20)
+
+**Статус:** принято (19.12.2026, этап 20).
+
+**Контекст.** Дорожная карта спеки 17 (§2, строка 20 «Ощущение») требует темы досок, скорость анимаций, стрелку последнего хода соперника, номера пунктов, звук и вибрацию; «звук требует D-xxx на пакет». Новые пакеты в проект не вводятся (PROJECT.md), а звук и вибрация — платформенные API.
+
+**Решение.** Звук синтезируется в коде (FeedbackSounds: PCM 16 бит, 22050 Гц, WAV; длительность не больше 0,5 с) — пакет и файлы не нужны. Отклик — свой интерфейс IGameFeedback (SupportsSound, SupportsVibration, Play(FeedbackCue, sound, vibrate)): в App по умолчанию NullGameFeedback (тесты, --smoke, --render), Desktop — WindowsSoundFeedback (winmm PlaySoundW), Android — AndroidFeedback (AudioTrack в статическом режиме + VibrationEffect.CreateOneShot, разрешение VIBRATE). Сигналы: бросок кубиков, шаг, сбитие, победа/поражение; отключаются переключателями «Звук» и «Вибрация». Отделки доски — BoardStyle (Wood «Дерево» по умолчанию, Felt «Сукно», Walnut «Тёмное дерево»; BoardPalette.For(dark, style)), скорость — AnimationSpeed (Slow ×1,5, Normal ×1,0, Fast ×0,55; MotionPacing с перегрузками по скорости), номера пунктов — ShowPointNumbers (в settings.json обратное поле HidePointNumbers). Стрелки последнего хода соперника рисуются кривыми, несколько стрелок в одном ряду получают разные изгибы — это же закрыло хвост этапа 18 (наложение стрелок 6→3 и 8→3).
+
+**Последствия.** Новые файлы: Services/BoardStyle.cs, BoardStyleOption.cs, AnimationSpeed.cs, AnimationSpeedOption.cs, FeedbackCue.cs, FeedbackSounds.cs, IGameFeedback.cs, NullGameFeedback.cs, ViewModels/MainViewModel.Feel.cs, Desktop/Feedback/WindowsSoundFeedback.cs, Android/Services/AndroidFeedback.cs. Пакеты не добавлялись; Core, AI, Problems, AI.Onnx не менялись. Тесты: FeelTests (29). Спека: docs/superpowers/specs/20-feel-spec.md, план: docs/superpowers/plans/20-feel.md.

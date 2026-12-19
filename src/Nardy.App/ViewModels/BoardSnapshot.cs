@@ -50,6 +50,18 @@ public sealed record BoardSnapshot(
     /// <summary>Стрелки подсказки наставника (спека 18).</summary>
     public IReadOnlyList<HintArrow> HintArrows { get; init; } = Array.Empty<HintArrow>();
 
+    /// <summary>Стрелки последнего хода соперника (спека 20); пусто, если последним ходил человек.</summary>
+    public IReadOnlyList<HintArrow> OpponentArrows { get; init; } = Array.Empty<HintArrow>();
+
+    /// <summary>Отделка доски.</summary>
+    public Nardy.App.Services.BoardStyle Style { get; init; } = Nardy.App.Services.BoardStyle.Wood;
+
+    /// <summary>Скорость анимаций.</summary>
+    public Nardy.App.Services.AnimationSpeed Speed { get; init; } = Nardy.App.Services.AnimationSpeed.Normal;
+
+    /// <summary>Показывать номера пунктов.</summary>
+    public bool ShowPointNumbers { get; init; } = true;
+
     /// <summary>Пустая доска без шашек и кубиков.</summary>
     public static BoardSnapshot Empty { get; } = new(
         new int[Point.Count],

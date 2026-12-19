@@ -105,6 +105,7 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <param name="settings">Хранилище настроек.</param>
     /// <param name="history">История партий.</param>
     /// <param name="time">Часы приложения (время записи партий).</param>
+    /// <param name="feedback">Звук и вибрация платформы.</param>
     /// <param name="logger">Журнал.</param>
     public MainViewModel(
         LevelChooser levelChooser,
@@ -115,6 +116,7 @@ public sealed partial class MainViewModel : ViewModelBase
         ISettingsStore settings,
         IGameHistoryStore history,
         TimeProvider time,
+        IGameFeedback feedback,
         ILogger<MainViewModel> logger)
     {
         ArgumentNullException.ThrowIfNull(history);
@@ -156,6 +158,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _selectedLevel = FindOption(_levels, LevelChooser.DefaultLevel);
         _humanColor = Colors[0];
         _selectedTheme = Themes[0];
+        InitFeel(feedback);
         ApplyLoadedSettings();
 
         _newGameCommand = new DelegateCommand(_ => NewGame());
@@ -529,7 +532,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _rollByHuman = true;
         CountRoll(_human, dice);
 
-        _turnStart = new TurnStart(_game.Board, dice, _lastMovePoints.ToArray(), _lastMover, _movesPlayed, _hitsWhite, _hitsBlack);
+        _turnStart = new TurnStart(_game.Board, dice, _lastMovePoints.ToArray(), _lastMoveArrows.ToArray(), _lastMover, _movesPlayed, _hitsWhite, _hitsBlack);
         ClearSelection();
         StatusText = _game.GetLegalMoves().Count == 0
             ? "Ходов нет: нажмите «Пропустить ход»."
@@ -561,6 +564,8 @@ public sealed partial class MainViewModel : ViewModelBase
         _game.Roll(start.Dice);
         _lastMovePoints.Clear();
         _lastMovePoints.AddRange(start.LastMovePoints);
+        _lastMoveArrows.Clear();
+        _lastMoveArrows.AddRange(start.LastMoveArrows);
         _lastMover = start.LastMover;
         _movesPlayed = start.MovesPlayed;
         _hitsWhite = start.HitsWhite;
@@ -687,6 +692,7 @@ public sealed partial class MainViewModel : ViewModelBase
         ClearSelection();
         _turnStart = null;
         _lastMovePoints.Clear();
+        _lastMoveArrows.Clear();
         _lastMover = null;
         _movesPlayed = 0;
         _hitsWhite = 0;
@@ -711,7 +717,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _game.Roll(dice);
         _rollId++;
         _rollByHuman = mover == _human;
-        _turnStart = new TurnStart(_game.Board, dice, Array.Empty<int>(), null, 0, 0, 0);
+        _turnStart = new TurnStart(_game.Board, dice, Array.Empty<int>(), Array.Empty<HintArrow>(), null, 0, 0, 0);
         StatusText = "Выберите шашку.";
         Refresh();
     }
@@ -733,6 +739,7 @@ public sealed partial class MainViewModel : ViewModelBase
         ResetProgress();
         _turnStart = null;
         _lastMovePoints.Clear();
+        _lastMoveArrows.Clear();
         _lastMover = null;
         _movesPlayed = 0;
         _hitsWhite = 0;
@@ -793,6 +800,7 @@ public sealed partial class MainViewModel : ViewModelBase
             _reduceMotion = stored.ReduceMotion;
             _autoRoll = !stored.ManualRoll;
             _openingRoll = !stored.SkipOpeningRoll;
+            ApplyFeelSettings(stored);
         }
         finally
         {
@@ -825,7 +833,7 @@ public sealed partial class MainViewModel : ViewModelBase
             return;
         }
 
-        var saved = _settings.Save(new AppSettings(
+        var saved = _settings.Save(WithFeelSettings(new AppSettings(
             _selectedVariant.Variant.Name,
             _selectedLevel.Level.Name,
             _humanColor.Color.Name,
@@ -834,7 +842,7 @@ public sealed partial class MainViewModel : ViewModelBase
             ReduceMotion = _reduceMotion,
             ManualRoll = !_autoRoll,
             SkipOpeningRoll = !_openingRoll,
-        });
+        }));
         if (saved.IsFailure)
         {
             MainViewModelLog.SettingsSaveFailed(_logger, saved.Error);
@@ -883,9 +891,11 @@ public sealed partial class MainViewModel : ViewModelBase
         if (_lastMover != mover)
         {
             _lastMovePoints.Clear();
+            _lastMoveArrows.Clear();
             _lastMover = mover;
         }
 
+        MarkLastMoveArrow(move);
         if (move.IsPass)
         {
             return;
@@ -1116,6 +1126,7 @@ public sealed partial class MainViewModel : ViewModelBase
         RefreshArena();
         RefreshMentor();
         RefreshProgress();
+        RefreshFeedback();
     }
 
     private BoardSnapshot BuildSnapshot()
@@ -1181,6 +1192,10 @@ public sealed partial class MainViewModel : ViewModelBase
             MovablePoints = movable.AsReadOnly(),
             BarMovable = barMovable,
             HintArrows = BuildHintArrows(),
+            OpponentArrows = OpponentArrows,
+            Style = _selectedBoardStyle.Style,
+            Speed = _selectedAnimationSpeed.Speed,
+            ShowPointNumbers = _showPointNumbers,
         };
     }
 
@@ -1202,7 +1217,7 @@ public sealed partial class MainViewModel : ViewModelBase
         return faces.AsReadOnly();
     }
 
-    private sealed record TurnStart(Board Board, Dice Dice, IReadOnlyList<int> LastMovePoints, PlayerColor? LastMover, int MovesPlayed, int HitsWhite, int HitsBlack);
+    private sealed record TurnStart(Board Board, Dice Dice, IReadOnlyList<int> LastMovePoints, IReadOnlyList<HintArrow> LastMoveArrows, PlayerColor? LastMover, int MovesPlayed, int HitsWhite, int HitsBlack);
 
     private sealed record AiTurnPlan(IReadOnlyList<Move> Moves, string? Error)
     {

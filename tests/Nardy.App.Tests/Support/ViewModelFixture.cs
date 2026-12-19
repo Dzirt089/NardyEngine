@@ -16,12 +16,14 @@ internal sealed class ViewModelFixture
     /// </param>
     /// <param name="history">История партий; по умолчанию — в памяти.</param>
     /// <param name="time">Часы; по умолчанию — системные.</param>
+    /// <param name="feedback">Звук и вибрация; по умолчанию — без отклика.</param>
     public ViewModelFixture(
         int seed,
         IEvaluatorProvider? evaluators = null,
         ISettingsStore? settings = null,
         IGameHistoryStore? history = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        IGameFeedback? feedback = null)
     {
         Evaluators = evaluators ?? Support.Evaluators.None();
         Settings = settings ?? ManualRollStore();
@@ -36,6 +38,7 @@ internal sealed class ViewModelFixture
             Settings,
             History,
             time ?? TimeProvider.System,
+            feedback ?? new NullGameFeedback(),
             NullLogger<MainViewModel>.Instance);
     }
 

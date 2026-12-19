@@ -26,6 +26,7 @@ public static class AppComposition
         services.TryAddSingleton<ISettingsStore, MemorySettingsStore>();
         services.TryAddSingleton<IGameHistoryStore, MemoryGameHistoryStore>();
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<IGameFeedback, NullGameFeedback>();
         services.TryAddSingleton<IRandomFactory, SystemRandomFactory>();
         services.TryAddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
         services.TryAddSingleton<GameRulesFactory>();

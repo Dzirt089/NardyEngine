@@ -5,59 +5,106 @@
              xmlns:ctl="using:Nardy.App.Controls"
              x:Class="Nardy.App.Views.SettingsSheet"
              x:DataType="vm:MainViewModel">
-  <!-- Шторка «Настройки» (спека 16, §5): вариант и уровень применяются с новой партии. -->
+  <!-- Шторка «Настройки» (спеки 16 и 20): четыре раздела — партия, вид, ход, анимация и звук. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,12,0,0" />
+    </Style>
+    <Style Selector="TextBlock.note">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}" />
+    </Style>
+    <Style Selector="CheckBox">
+      <Setter Property="MinHeight" Value="48" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="MinHeight" Value="48" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+  </UserControl.Styles>
+
   <StackPanel Spacing="8">
-    <Button x:Name="SheetNewGameButton" Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action primary" />
-    <TextBlock Text="Вариант и уровень применяются с новой партии." TextWrapping="Wrap" FontSize="12"
-               Foreground="{DynamicResource AppMutedTextBrush}" />
+    <!-- Партия -->
+    <TextBlock Text="Партия" Classes="section" Margin="0" />
+    <Button x:Name="SheetNewGameButton" Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action primary"
+            AutomationProperties.Name="Новая партия" />
+    <TextBlock Text="Вариант и уровень применяются с новой партии." Classes="note" />
     <TextBlock Text="Вариант" Classes="label" />
-    <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}" HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="svc:VariantOption">
-              <TextBlock Text="{Binding Title}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
+    <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}" AutomationProperties.Name="Вариант">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="svc:VariantOption">
+          <TextBlock Text="{Binding Title}" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
     <Grid ColumnDefinitions="*,Auto">
       <TextBlock Text="Уровень соперника" Classes="label" VerticalAlignment="Center" />
       <Border Grid.Column="1" IsVisible="{Binding IsNeuralOpponent}" Padding="8,3" CornerRadius="8" VerticalAlignment="Center"
-                  Background="{DynamicResource AppAccentBrush}">
-            <TextBlock Text="нейро" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentTextBrush}" />
-          </Border>
+              Background="{DynamicResource AppAccentBrush}">
+        <TextBlock Text="нейро" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentTextBrush}" />
+      </Border>
     </Grid>
-    <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}" HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="svc:LevelOption">
-              <TextBlock Text="{Binding Label}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
-    <TextBlock Text="{Binding LevelMechanismText}" TextWrapping="Wrap" FontSize="12"
-                   Foreground="{DynamicResource AppMutedTextBrush}" />
-        <TextBlock Text="Разряд — ориентир сложности по шкале ЕВСК, а не официальный спортивный разряд." TextWrapping="Wrap" FontSize="11"
-                   Foreground="{DynamicResource AppMutedTextBrush}" />
-        <TextBlock Text="{Binding ModelHint}" IsVisible="{Binding HasModelHint}" TextWrapping="Wrap" FontSize="12"
-                   Foreground="{DynamicResource AppMutedTextBrush}" />
-        <TextBlock Text="{Binding ModelStatusText}" IsVisible="{Binding HasModelStatus}" TextWrapping="Wrap" FontSize="12"
-                   Foreground="{DynamicResource AppAccentBrush}" />
+    <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}" AutomationProperties.Name="Уровень соперника">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="svc:LevelOption">
+          <TextBlock Text="{Binding Label}" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+    <TextBlock Text="{Binding LevelMechanismText}" Classes="note" />
+    <TextBlock Text="Разряд — ориентир сложности по шкале ЕВСК, а не официальный спортивный разряд." Classes="note" FontSize="11" />
+    <TextBlock Text="{Binding ModelHint}" IsVisible="{Binding HasModelHint}" Classes="note" />
+    <TextBlock Text="{Binding ModelStatusText}" IsVisible="{Binding HasModelStatus}" TextWrapping="Wrap" FontSize="12"
+               Foreground="{DynamicResource AppAccentBrush}" />
+
+    <!-- Вид -->
+    <TextBlock Text="Вид" Classes="section" />
     <TextBlock Text="Ваш цвет (со следующей партии)" Classes="label" />
-    <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding HumanColor}" HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="svc:ColorOption">
-              <TextBlock Text="{Binding Title}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
+    <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding HumanColor}" AutomationProperties.Name="Ваш цвет">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="svc:ColorOption">
+          <TextBlock Text="{Binding Title}" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
     <TextBlock Text="Тема" Classes="label" />
-    <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="svc:ThemeOption">
-              <TextBlock Text="{Binding Title}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
-    <CheckBox Content="Бросать кубики автоматически" IsChecked="{Binding AutoRoll}" />
-    <CheckBox Content="Разыгрывать первый ход" IsChecked="{Binding OpeningRoll}" />
-    <CheckBox Content="Уменьшить анимации" IsChecked="{Binding ReduceMotion}" />
+    <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" AutomationProperties.Name="Тема">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="svc:ThemeOption">
+          <TextBlock Text="{Binding Title}" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+    <TextBlock Text="Доска" Classes="label" />
+    <ComboBox ItemsSource="{Binding BoardStyles}" SelectedItem="{Binding SelectedBoardStyle}" AutomationProperties.Name="Доска">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="svc:BoardStyleOption">
+          <TextBlock Text="{Binding Title}" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+    <CheckBox Content="Номера пунктов" IsChecked="{Binding ShowPointNumbers}" AutomationProperties.Name="Номера пунктов" />
+
+    <!-- Ход -->
+    <TextBlock Text="Ход" Classes="section" />
+    <CheckBox Content="Бросать кубики автоматически" IsChecked="{Binding AutoRoll}" AutomationProperties.Name="Бросать кубики автоматически" />
+    <CheckBox Content="Разыгрывать первый ход" IsChecked="{Binding OpeningRoll}" AutomationProperties.Name="Разыгрывать первый ход" />
+
+    <!-- Анимация и звук -->
+    <TextBlock Text="Анимация и звук" Classes="section" />
+    <TextBlock Text="Скорость анимаций" Classes="label" />
+    <ComboBox ItemsSource="{Binding AnimationSpeeds}" SelectedItem="{Binding SelectedAnimationSpeed}" AutomationProperties.Name="Скорость анимаций">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="svc:AnimationSpeedOption">
+          <TextBlock Text="{Binding Title}" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+    <CheckBox Content="Уменьшить анимации" IsChecked="{Binding ReduceMotion}" AutomationProperties.Name="Уменьшить анимации" />
+    <CheckBox Content="Звук" IsChecked="{Binding SoundEnabled}" IsVisible="{Binding HasSoundOption}" AutomationProperties.Name="Звук" />
+    <CheckBox Content="Вибрация" IsChecked="{Binding VibrationEnabled}" IsVisible="{Binding HasVibrationOption}" AutomationProperties.Name="Вибрация" />
   </StackPanel>
 </UserControl>

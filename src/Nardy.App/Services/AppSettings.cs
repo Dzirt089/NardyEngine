@@ -28,6 +28,21 @@ public sealed record AppSettings(string? Variant, string? Level, string? HumanCo
     /// </summary>
     public bool SkipOpeningRoll { get; init; }
 
+    /// <summary>Имя отделки доски (<see cref="Services.BoardStyle"/>); нет поля — дерево (спека 20).</summary>
+    public string? BoardStyle { get; init; }
+
+    /// <summary>Имя скорости анимаций (<see cref="Services.AnimationSpeed"/>); нет поля — обычная.</summary>
+    public string? AnimationSpeed { get; init; }
+
+    /// <summary>Скрыть номера пунктов; по умолчанию номера видны.</summary>
+    public bool HidePointNumbers { get; init; }
+
+    /// <summary>Выключить звук; по умолчанию звук включён.</summary>
+    public bool Mute { get; init; }
+
+    /// <summary>Выключить вибрацию; по умолчанию вибрация включена.</summary>
+    public bool NoVibration { get; init; }
+
     /// <summary>Настройки по умолчанию: короткие нарды, 10 кю, человек играет Белыми, светлая тема.</summary>
     public static AppSettings Default { get; } = new(
         NardyVariant.Short.Name,

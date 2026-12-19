@@ -92,6 +92,8 @@ public static class BoardPainter
     private const float HintHeadWidthShare = 0.6f;
     private const float HintAnchorShare = 0.55f;
     private const byte HintAlpha = 230;
+    private const byte OpponentArrowAlpha = 170;
+    private const float BendShare = 0.9f;
     private const float MarkerRingWidth = 1.5f;
     private const float TargetCorner = 4f;
 
@@ -122,12 +124,18 @@ public static class BoardPainter
 
         for (var number = 1; number <= Point.Count; number++)
         {
+            if (snapshot.ShowPointNumbers)
+            {
+                DrawPointLabel(canvas, layout, colors, layout.PointColumn(number), BoardLayout.IsTopRow(number), number);
+            }
+
             DrawPoint(canvas, layout, snapshot, colors, number);
         }
 
         DrawBar(canvas, layout, snapshot, colors);
         DrawHome(canvas, layout, snapshot, colors);
-        DrawHintArrows(canvas, layout, snapshot, colors);
+        DrawArrows(canvas, layout, snapshot.OpponentArrows, colors.LastMove, OpponentArrowAlpha);
+        DrawArrows(canvas, layout, snapshot.HintArrows, colors.Hint, HintAlpha);
         DrawDice(canvas, layout, snapshot, colors, diceThrow);
         if (flight is not null)
         {
@@ -161,8 +169,6 @@ public static class BoardPainter
         for (var number = 1; number <= Point.Count; number++)
         {
             DrawTriangle(canvas, layout, colors, number);
-            var column = layout.PointColumn(number);
-            DrawPointLabel(canvas, layout, colors, column, BoardLayout.IsTopRow(number), number);
         }
 
         DrawInnerShadow(canvas, field, layout.Margin, colors);
@@ -416,10 +422,42 @@ public static class BoardPainter
         }
     }
 
-    /// <summary>Стрелки подсказки наставника: линия от пункта к пункту с наконечником (спека 18, §2.1).</summary>
-    private static void DrawHintArrows(SKCanvas canvas, BoardLayout layout, BoardSnapshot snapshot, BoardPalette colors)
+    /// <summary>Уровни изгиба стрелок: стрелки одного ряда получают по очереди 0, 1, 2… — так они не сливаются (спека 20).</summary>
+    /// <param name="arrows">Стрелки.</param>
+    /// <returns>Уровень изгиба для каждой стрелки.</returns>
+    public static IReadOnlyList<int> ArrowBends(IReadOnlyList<HintArrow> arrows)
     {
-        if (snapshot.HintArrows.Count == 0)
+        ArgumentNullException.ThrowIfNull(arrows);
+        var seen = new Dictionary<int, int>();
+        var bends = new int[arrows.Count];
+        for (var index = 0; index < arrows.Count; index++)
+        {
+            var key = RowKey(arrows[index]);
+            seen.TryGetValue(key, out var count);
+            bends[index] = count;
+            seen[key] = count + 1;
+        }
+
+        return bends;
+    }
+
+    private static int RowKey(HintArrow arrow)
+    {
+        const int Bar = 1;
+        const int Top = 2;
+        const int Bottom = 3;
+        const int Base = 4;
+        static int Side(int number) => number <= 0 ? Bar : BoardLayout.IsTopRow(number) ? Top : Bottom;
+        return (Side(arrow.FromNumber) * Base) + Side(arrow.ToNumber);
+    }
+
+    /// <summary>
+    /// Стрелки хода: квадратичная кривая от пункта к пункту с наконечником по касательной (спеки 18 и 20).
+    /// Стрелки одного ряда выгибаются к середине доски на разную высоту.
+    /// </summary>
+    private static void DrawArrows(SKCanvas canvas, BoardLayout layout, IReadOnlyList<HintArrow> arrows, SKColor color, byte alpha)
+    {
+        if (arrows.Count == 0)
         {
             return;
         }
@@ -428,17 +466,19 @@ public static class BoardPainter
         var halfHead = head * HintHeadWidthShare;
         using var line = new SKPaint
         {
-            Color = colors.Hint.WithAlpha(HintAlpha),
+            Color = color.WithAlpha(alpha),
             IsAntialias = true,
             Style = SKPaintStyle.Stroke,
             StrokeWidth = layout.ColumnWidth * HintStrokeShare,
             StrokeCap = SKStrokeCap.Round,
         };
-        using var tip = new SKPaint { Color = colors.Hint.WithAlpha(HintAlpha), IsAntialias = true };
-        foreach (var arrow in snapshot.HintArrows)
+        using var tip = new SKPaint { Color = color.WithAlpha(alpha), IsAntialias = true };
+        var bends = ArrowBends(arrows);
+        var centerY = (layout.Top + layout.Bottom) / 2;
+        for (var index = 0; index < arrows.Count; index++)
         {
-            var from = HintAnchor(layout, arrow.FromNumber);
-            var to = HintAnchor(layout, arrow.ToNumber);
+            var from = HintAnchor(layout, arrows[index].FromNumber);
+            var to = HintAnchor(layout, arrows[index].ToNumber);
             var dx = to.X - from.X;
             var dy = to.Y - from.Y;
             var length = MathF.Sqrt((dx * dx) + (dy * dy));
@@ -447,11 +487,29 @@ public static class BoardPainter
                 continue;
             }
 
-            var ux = dx / length;
-            var uy = dy / length;
+            var midX = (from.X + to.X) / 2;
+            var midY = (from.Y + to.Y) / 2;
+            var bulge = bends[index] * layout.ColumnWidth * BendShare;
+            var control = new SKPoint(midX, midY + (midY < centerY ? bulge : -bulge));
+            var tx = to.X - control.X;
+            var ty = to.Y - control.Y;
+            var tangent = MathF.Sqrt((tx * tx) + (ty * ty));
+            if (tangent <= 0)
+            {
+                continue;
+            }
+
+            var ux = tx / tangent;
+            var uy = ty / tangent;
             var baseX = to.X - (ux * head);
             var baseY = to.Y - (uy * head);
-            canvas.DrawLine(from.X, from.Y, baseX, baseY, line);
+            using (var curve = new SKPath())
+            {
+                curve.MoveTo(from);
+                curve.QuadTo(control, new SKPoint(baseX, baseY));
+                canvas.DrawPath(curve, line);
+            }
+
             using var path = new SKPath();
             path.MoveTo(to);
             path.LineTo(baseX - (uy * halfHead), baseY + (ux * halfHead));

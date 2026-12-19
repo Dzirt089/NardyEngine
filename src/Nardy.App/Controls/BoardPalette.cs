@@ -126,6 +126,45 @@ public sealed record BoardPalette(
     /// <returns>Светлая или тёмная палитра.</returns>
     public static BoardPalette For(bool dark) => dark ? Dark : Light;
 
+    /// <summary>Палитра темы с отделкой доски: окно и панели — от темы, поле, пункты и рамка — от отделки (спека 20).</summary>
+    /// <param name="dark">Тёмная тема.</param>
+    /// <param name="style">Отделка доски.</param>
+    /// <returns>Палитра.</returns>
+    public static BoardPalette For(bool dark, Nardy.App.Services.BoardStyle style)
+    {
+        ArgumentNullException.ThrowIfNull(style);
+        var theme = For(dark);
+        if (style == Nardy.App.Services.BoardStyle.Felt)
+        {
+            return theme with
+            {
+                Field = dark ? new SKColor(0x1D, 0x4A, 0x33) : new SKColor(0x2E, 0x6B, 0x45),
+                FieldLight = dark ? new SKColor(0x27, 0x5E, 0x42) : new SKColor(0x3C, 0x84, 0x58),
+                FieldShade = dark ? new SKColor(0x12, 0x33, 0x22) : new SKColor(0x1F, 0x4D, 0x33),
+                DarkTriangle = new SKColor(0x8E, 0x2A, 0x2A),
+                LightTriangle = new SKColor(0xED, 0xE3, 0xC8),
+            };
+        }
+
+        if (style == Nardy.App.Services.BoardStyle.Walnut)
+        {
+            return theme with
+            {
+                Field = new SKColor(0x4A, 0x34, 0x26),
+                FieldLight = new SKColor(0x5C, 0x42, 0x32),
+                FieldShade = new SKColor(0x33, 0x24, 0x1A),
+                DarkTriangle = new SKColor(0xA2, 0x3E, 0x1F),
+                LightTriangle = new SKColor(0xD8, 0xC3, 0x9A),
+                Bar = new SKColor(0x2E, 0x1F, 0x15),
+                Tray = new SKColor(0x3A, 0x28, 0x1B),
+                FrameLight = new SKColor(0x4A, 0x30, 0x1E),
+                FrameDark = new SKColor(0x22, 0x16, 0x0E),
+            };
+        }
+
+        return theme;
+    }
+
     /// <summary>Стрелки подсказки наставника (спека 18): синий, не путается с зелёным акцентом и жёлтым последним ходом.</summary>
     public SKColor Hint { get; init; } = new(0x1E, 0x88, 0xE5);
 
