@@ -122,13 +122,16 @@ public sealed class LayoutTests
     }
 
     [Fact]
-    public void Лобби_показывает_уровень_ЕВСК_и_модель()
+    public void Лобби_показывает_уровень_и_не_засоряет_его_техническими_пояснениями()
     {
         var lobby = ReadRepoFile(Lobby);
 
         Assert.All(
-            new[] { "Levels", "LevelMechanismText", "ориентир сложности по шкале ЕВСК", "ModelStatusText", "ModelHint", "IsNeuralOpponent", "IsFriendSetup", "Variants" },
+            new[] { "Levels", "IsNeuralOpponent", "IsFriendSetup", "Variants" },
             token => Assert.Contains(token, lobby));
+        Assert.All(
+            new[] { "LevelMechanismText", "LevelRecordText", "ориентир сложности по шкале ЕВСК", "ModelStatusText", "ModelHint", "MCTS" },
+            token => Assert.DoesNotContain(token, lobby));
     }
 
     [Fact]
@@ -239,11 +242,25 @@ public sealed class LayoutTests
         var sheet = ReadRepoFile(Settings);
 
         Assert.All(
-            new[] { "Levels", "LevelMechanismText", "ориентир сложности по шкале ЕВСК", "ModelStatusText", "Themes", "ReduceMotion", "Content=\"Новая партия\"", "NewGameCommand" },
+            new[] { "Levels", "Themes", "ReduceMotion", "Content=\"Новая партия\"", "NewGameCommand", "Обновления", "CheckUpdatesCommand", "UpdateStatus", "UpdateActionCommand" },
             token => Assert.Contains(token, sheet));
         Assert.All(
-            new[] { "SelectedVariant", "Colors", "HumanColor", "OpeningRoll", "Разыгрывать первый ход" },
+            new[] { "SelectedVariant", "Colors", "HumanColor", "OpeningRoll", "Разыгрывать первый ход", "LevelMechanismText", "ориентир сложности по шкале ЕВСК", "ModelStatusText", "ModelHint" },
             token => Assert.DoesNotContain(token, sheet));
+    }
+
+    [Fact]
+    public void Баннер_обновления_есть_в_окне_и_содержит_кнопки()
+    {
+        var view = ReadRepoFile(Screen);
+
+        Assert.All(
+            new[]
+            {
+                "x:Name=\"UpdateBanner\"", "IsVisible=\"{Binding IsUpdateBannerVisible}\"", "Text=\"{Binding UpdateTitleText}\"",
+                "Command=\"{Binding UpdateActionCommand}\"", "Command=\"{Binding DismissUpdateCommand}\"", "Content=\"Позже\"",
+            },
+            token => Assert.Contains(token, view));
     }
 
     [Fact]

@@ -93,7 +93,7 @@ public sealed partial class MainViewModel
     private void RecordGame()
     {
         _gameRecorded = true;
-        if (IsFriendGame)
+        if (IsFriendGame || IsNetworkGame)
         {
             return;
         }

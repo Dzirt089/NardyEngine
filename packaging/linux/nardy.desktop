@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Nardy Engine
+Name[ru]=РќР°СЂРґС‹
+Comment=Backgammon with AI and friends
+Exec=Nardy.App.Desktop
+Icon=nardy
+Categories=Game;BoardGame;
+Terminal=false

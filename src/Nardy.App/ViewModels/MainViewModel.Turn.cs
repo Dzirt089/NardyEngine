@@ -45,6 +45,41 @@ public sealed partial class MainViewModel
                 return GameOverHintText;
             }
 
+            if (IsNetworkGame)
+            {
+                if (_networkDisconnected)
+                {
+                    return NetworkDisconnectedText;
+                }
+
+                if (_networkRequestPending)
+                {
+                    return NetworkMoveSentText;
+                }
+
+                if (_awaitingEndTurn && _turnActor == _human)
+                {
+                    return EndTurnHintText;
+                }
+
+                if (!IsHumanTurn)
+                {
+                    return NetworkOpponentTurnText;
+                }
+
+                if (_game.Dice is null)
+                {
+                    return RollHintText;
+                }
+
+                if (_game.GetLegalMoves().Count == 0)
+                {
+                    return NoMovesHintText;
+                }
+
+                return _selectedFrom is not null || _barSelected ? ChooseTargetHintText : ChooseCheckerHintText;
+            }
+
             if (IsFriendGame)
             {
                 return FriendHintText();
@@ -80,7 +115,7 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Подсказка относится к ходу человека: плашка рисуется акцентом.</summary>
-    public bool IsTurnHintAccent => !IsGameOver && !IsAiThinking && (IsFriendGame || IsHumanTurn || _awaitingEndTurn);
+    public bool IsTurnHintAccent => !IsGameOver && !IsAiThinking && (IsNetworkGame ? IsHumanTurn || (_awaitingEndTurn && _turnActor == _human) : IsFriendGame || IsHumanTurn || _awaitingEndTurn);
 
     /// <summary>Сколько бросков, дублей и очков выпало каждой стороне в партии (спека 17, §3.4).</summary>
     public string StatsDiceText => IsFriendGame
@@ -171,6 +206,13 @@ public sealed partial class MainViewModel
             Rolls = 0;
             Doubles = 0;
             Pips = 0;
+        }
+
+        public void Set(int rolls, int doubles, int pips)
+        {
+            Rolls = rolls;
+            Doubles = doubles;
+            Pips = pips;
         }
     }
 }

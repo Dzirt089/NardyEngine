@@ -30,7 +30,7 @@ public sealed partial class MainViewModel
 
     /// <summary>Подсказка доступна: кубики брошены, есть ходы, ход не закончен и подсказка не считается.</summary>
     public bool CanHint =>
-        _selector is not null && IsHumanTurn && !IsAiThinking && !IsGameOver && !_awaitingEndTurn && !_hintPending
+        !IsNetworkGame && _selector is not null && IsHumanTurn && !IsAiThinking && !IsGameOver && !_awaitingEndTurn && !_hintPending
         && _game.Dice is not null && _game.GetLegalMoves().Any(move => !move.IsPass);
 
     /// <summary>Оценка последнего законченного хода человека или пустая строка.</summary>

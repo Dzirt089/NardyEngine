@@ -1,0 +1,2 @@
+variant,levelA,levelB,games,seed,decayA,decayB,winsA,winsB,unfinished,winRateA,eloDiffTable1pt,eloDiffClassic,ratingAStart,ratingAEnd,ratingBStart,ratingBEnd
+long,1 дан,5 дан,10,20261226,0,0,4,6,0,0.4000,-1000.0,-70.4,1500.0,1470.3,1500.0,1529.7

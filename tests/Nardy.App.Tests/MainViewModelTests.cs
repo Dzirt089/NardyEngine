@@ -452,7 +452,8 @@ public sealed class MainViewModelTests
         var fixture = NoviceFixture();
 
         Assert.Contains("Без разряда / Новичок", fixture.ViewModel.OpponentInfoText);
-        Assert.Contains("Случайные ходы", fixture.ViewModel.OpponentInfoText);
+        Assert.DoesNotContain("Случайные ходы", fixture.ViewModel.OpponentInfoText);
+        Assert.DoesNotContain("MCTS", fixture.ViewModel.OpponentInfoText);
         Assert.Contains("Короткие нарды", fixture.ViewModel.OpponentInfoText);
         Assert.Contains("вы: Белые", fixture.ViewModel.OpponentInfoText);
     }

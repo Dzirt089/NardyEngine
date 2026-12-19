@@ -130,15 +130,53 @@ public sealed class DifficultyLevelTests
     }
 
     [Fact]
-    public void Мастер_ищет_на_три_хода()
+    public void Мастер_ищет_на_два_хода()
     {
-        Assert.Equal(3, DifficultyLevel.Master.SearchDepth);
+        Assert.Equal(2, DifficultyLevel.Master.SearchDepth);
     }
 
     [Fact]
-    public void Эксперт_ищет_на_два_хода()
+    public void Эксперт_ищет_на_один_ход()
     {
-        Assert.Equal(2, DifficultyLevel.Expert.SearchDepth);
+        Assert.Equal(1, DifficultyLevel.Expert.SearchDepth);
+    }
+
+    [Fact]
+    public void Ширина_нейропоиска_9_кю_равна_одному_кандидату()
+    {
+        Assert.Equal(1, DifficultyLevel.Apprentice.SearchWidth);
+    }
+
+    [Fact]
+    public void Ширина_нейропоиска_5_кю_равна_двум_кандидатам()
+    {
+        Assert.Equal(2, DifficultyLevel.Advanced.SearchWidth);
+    }
+
+    [Fact]
+    public void Эксперт_и_мастер_рассматривают_все_первые_ходы()
+    {
+        var widths = new[] { DifficultyLevel.Expert.SearchWidth, DifficultyLevel.Master.SearchWidth };
+        Assert.Equal(new[] { 0, 0 }, widths);
+    }
+
+    [Fact]
+    public void Нейросетевые_уровни_имеют_положительный_бюджет_и_глубину()
+    {
+        var levels = Enumeration.GetAll<DifficultyLevel>().Where(level => level.NeuralNetworkRequired).ToArray();
+        Assert.All(levels, level =>
+        {
+            Assert.True(level.PlayoutBudget > 0);
+            Assert.True(level.SearchDepth > 0);
+        });
+    }
+
+    [Fact]
+    public void Уровни_без_сети_не_задают_ширину_нейропоиска()
+    {
+        var invalid = Enumeration.GetAll<DifficultyLevel>()
+            .Count(level => !level.NeuralNetworkRequired && level.SearchWidth != 0);
+        Assert.Equal(0, invalid);
     }
 
     [Fact]
@@ -215,7 +253,7 @@ public sealed class DifficultyLevelTests
     [Fact]
     public void Механика_нейро_уровня_называет_глубину_и_оценки()
     {
-        Assert.Equal("нейро-MCTS: глубина 2, 150 оценок сети на ход.", DifficultyLevel.Expert.MechanismText);
+        Assert.Equal("нейро-MCTS: глубина 1, 250 оценок сети на ход.", DifficultyLevel.Expert.MechanismText);
     }
 
     [Fact]

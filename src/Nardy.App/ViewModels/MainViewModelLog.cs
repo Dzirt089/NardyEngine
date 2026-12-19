@@ -37,4 +37,7 @@ internal static partial class MainViewModelLog
 
     [LoggerMessage(EventId = 11, Level = LogLevel.Warning, Message = "Не удалось сохранить историю партий: {Reason}")]
     public static partial void HistorySaveFailed(ILogger logger, string reason);
+
+    [LoggerMessage(EventId = 12, Level = LogLevel.Warning, Message = "Не удалось закрыть сетевое соединение: {Reason}")]
+    public static partial void NetworkCleanupFailed(ILogger logger, string reason);
 }

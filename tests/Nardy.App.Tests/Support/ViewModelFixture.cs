@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Nardy.App.Services;
+using Nardy.App.Services.Network;
+using Nardy.App.Services.Updates;
 using Nardy.App.ViewModels;
 
 namespace Nardy.App.Tests.Support;
@@ -26,7 +28,9 @@ internal sealed class ViewModelFixture
         IGameFeedback? feedback = null,
         bool tutorialSeen = true,
         bool autoColorDraw = true,
-        PlayerColor? forceHumanColor = null)
+        PlayerColor? forceHumanColor = null,
+        IUpdateService? updateService = null,
+        ILanGameService? networkService = null)
     {
         Evaluators = evaluators ?? Support.Evaluators.None();
         Settings = settings ?? ManualRollStore(tutorialSeen);
@@ -42,6 +46,8 @@ internal sealed class ViewModelFixture
             History,
             time ?? TimeProvider.System,
             feedback ?? new NullGameFeedback(),
+            updateService ?? new StubUpdateService(),
+            networkService ?? new FakeLanGameService(),
             NullLogger<MainViewModel>.Instance);
         ViewModel.PropertyChanged += (_, args) =>
         {

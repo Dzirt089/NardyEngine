@@ -50,11 +50,6 @@
     <TextBlock Text="Уровень соперника" Classes="label" />
     <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}"
               ItemTemplate="{StaticResource LevelTemplate}" AutomationProperties.Name="Уровень соперника" />
-    <TextBlock Text="{Binding LevelMechanismText}" Classes="note" />
-    <TextBlock Text="Разряд — ориентир сложности по шкале ЕВСК, а не официальный спортивный разряд." Classes="note" FontSize="11" />
-    <TextBlock Text="{Binding ModelHint}" IsVisible="{Binding HasModelHint}" Classes="note" />
-    <TextBlock Text="{Binding ModelStatusText}" IsVisible="{Binding HasModelStatus}" TextWrapping="Wrap" FontSize="12"
-               Foreground="{DynamicResource AppAccentBrush}" />
 
     <!-- Вид -->
     <TextBlock Text="Вид" Classes="section" />
@@ -78,5 +73,18 @@
     <CheckBox Content="Уменьшить анимации" IsChecked="{Binding ReduceMotion}" AutomationProperties.Name="Уменьшить анимации" />
     <CheckBox Content="Звук" IsChecked="{Binding SoundEnabled}" IsVisible="{Binding HasSoundOption}" AutomationProperties.Name="Звук" />
     <CheckBox Content="Вибрация" IsChecked="{Binding VibrationEnabled}" IsVisible="{Binding HasVibrationOption}" AutomationProperties.Name="Вибрация" />
+
+    <!-- Обновления (спека 26): ручная проверка и статус; сам баннер доступного обновления показывается поверх экранов. -->
+    <TextBlock Text="Обновления" Classes="section" />
+    <TextBlock x:Name="UpdateStatus" Text="{Binding UpdateStatusText}" Classes="note" />
+    <TextBlock Text="{Binding UpdateErrorText}" IsVisible="{Binding HasUpdateError}" Classes="note" />
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button Content="Проверить обновления" Command="{Binding CheckUpdatesCommand}" Classes="action"
+              AutomationProperties.Name="Проверить обновления" />
+      <Button Content="{Binding UpdateActionText}" Command="{Binding UpdateActionCommand}" IsVisible="{Binding CanUpdateAction}"
+              Classes="action primary" AutomationProperties.Name="{Binding UpdateActionText}" />
+    </StackPanel>
+    <ProgressBar Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Height="6" IsVisible="{Binding IsUpdateDownloading}"
+                 AutomationProperties.Name="Загрузка обновления" />
   </StackPanel>
 </UserControl>

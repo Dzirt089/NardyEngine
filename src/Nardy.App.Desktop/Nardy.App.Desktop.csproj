@@ -6,6 +6,7 @@
     <AssemblyName>Nardy.App.Desktop</AssemblyName>
     <RootNamespace>Nardy.App.Desktop</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\Nardy.App\Assets\nardy.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
@@ -33,6 +34,10 @@
   <ItemGroup>
     <!-- Модели wildbg должны лежать рядом с исполняемым файлом в опубликованной сборке (models/README.md, D-030). -->
     <Content Include="..\..\models\*.onnx" Link="models\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Иконка и ярлык Linux в архиве (спека 26): на Windows/macOS они не мешают и лежат рядом как ресурсы. -->
+    <Content Include="..\Nardy.App\Assets\nardy-256.png" Link="share\icons\hicolor\256x256\apps\nardy.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\Nardy.App\Assets\nardy-512.png" Link="share\icons\hicolor\512x512\apps\nardy.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\packaging\linux\nardy.desktop" Link="nardy.desktop" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

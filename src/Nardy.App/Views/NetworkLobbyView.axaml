@@ -1,0 +1,120 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nardy.App.ViewModels"
+             xmlns:net="using:Nardy.App.Services.Network"
+             x:Class="Nardy.App.Views.NetworkLobbyView"
+             x:DataType="vm:MainViewModel"
+             Background="{DynamicResource AppWindowBackgroundBrush}">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.network-title">
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.note">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}" />
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="MinHeight" Value="44" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel MaxWidth="600" Margin="16,14,16,20" Spacing="12" HorizontalAlignment="Center">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+        <Button x:Name="NetworkBackButton" Content="Назад" Command="{Binding BackFromNetworkCommand}" Classes="action"
+                AutomationProperties.Name="Назад" />
+      </Grid>
+      <StackPanel Spacing="4">
+        <TextBlock Text="{Binding NetworkTitleText}" Classes="network-title" TextAlignment="Center" />
+        <TextBlock Text="{Binding NetworkIntro}" Classes="note" TextAlignment="Center" />
+      </StackPanel>
+
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Комната" Classes="section" />
+          <StackPanel Spacing="8" IsVisible="{Binding !IsNetworkHosting}">
+            <Button x:Name="NetworkCreateButton" Content="Создать комнату" Command="{Binding CreateRoomCommand}"
+                    Classes="action primary" AutomationProperties.Name="Создать комнату" />
+          </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding IsNetworkHosting}">
+            <TextBlock Text="Комната создана. Гость ищет её в списке или вводит адрес и код вручную."
+                       Classes="note" />
+            <TextBlock Text="{Binding HostCodeLine}" FontSize="18" FontWeight="SemiBold"
+                       Foreground="{DynamicResource AppPrimaryTextBrush}" />
+            <TextBlock Text="{Binding HostAddressLine}" FontSize="14"
+                       Foreground="{DynamicResource AppPrimaryTextBrush}" />
+            <Button x:Name="NetworkCancelHostButton" Content="Закрыть комнату" Command="{Binding CancelHostCommand}"
+                    Classes="action" AutomationProperties.Name="Закрыть комнату" />
+          </StackPanel>
+          <Border IsVisible="{Binding IsNetworkJoinRequestVisible}" Classes="card" Padding="12">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding PendingGuestText}" FontSize="14" FontWeight="SemiBold"
+                         Foreground="{DynamicResource AppPrimaryTextBrush}" TextWrapping="Wrap" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="NetworkAcceptGuestButton" Content="Пустить" Command="{Binding AcceptGuestCommand}"
+                        Classes="action primary" AutomationProperties.Name="Пустить" />
+                <Button x:Name="NetworkRejectGuestButton" Content="Не сейчас" Command="{Binding RejectGuestCommand}"
+                        Classes="action" AutomationProperties.Name="Не сейчас" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <TextBlock x:Name="NetworkStatus" Text="{Binding NetworkStatusText}" Classes="note" />
+          <TextBlock Text="{Binding NetworkErrorText}" IsVisible="{Binding HasNetworkError}" Classes="note" />
+          <ProgressBar IsIndeterminate="True" Height="6" IsVisible="{Binding IsNetworkJoining}"
+                       AutomationProperties.Name="Подключение к комнате" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Найденные комнаты" Classes="section" />
+          <TextBlock Text="Пока никто не создал комнату. Создайте свою или подключитесь по адресу ниже."
+                     Classes="note" IsVisible="{Binding !HasNetworkRooms}" />
+          <ListBox x:Name="NetworkRoomsList" ItemsSource="{Binding NetworkRooms}" SelectedItem="{Binding SelectedNetworkRoom}"
+                   IsVisible="{Binding HasNetworkRooms}" MaxHeight="220" AutomationProperties.Name="Найденные комнаты">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="net:RoomInfo">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold"
+                             Foreground="{DynamicResource AppPrimaryTextBrush}" />
+                  <TextBlock Text="{Binding AddressText}" FontSize="12"
+                             Foreground="{DynamicResource AppMutedTextBrush}" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <Button x:Name="NetworkJoinRoomButton" Content="Присоединиться" Command="{Binding JoinRoomCommand}"
+                  Classes="action primary" AutomationProperties.Name="Присоединиться" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Подключиться по адресу" Classes="section" />
+          <TextBlock Text="Адрес ведущего" Classes="note" />
+          <TextBox x:Name="NetworkAddressBox" Text="{Binding ManualAddress}" Watermark="192.168.1.10"
+                   AutomationProperties.Name="Адрес ведущего" />
+          <TextBlock Text="Порт" Classes="note" />
+          <TextBox x:Name="NetworkPortBox" Text="{Binding ManualPortText}" Watermark="47820"
+                   AutomationProperties.Name="Порт" />
+          <TextBlock Text="Код комнаты" Classes="note" />
+          <TextBox x:Name="NetworkCodeBox" Text="{Binding ManualRoomCode}" Watermark="1234"
+                   AutomationProperties.Name="Код комнаты" />
+          <Button x:Name="NetworkJoinManualButton" Content="Подключиться" Command="{Binding JoinManualCommand}"
+                  Classes="action" AutomationProperties.Name="Подключиться" />
+          <TextBlock Text="Оба устройства должны быть в одной Wi-Fi сети. Ведущий играет белыми, гость — чёрными."
+                     Classes="note" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

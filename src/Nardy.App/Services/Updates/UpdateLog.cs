@@ -20,4 +20,8 @@ internal static partial class UpdateLog
     /// <summary>Не удалось удалить временный файл загрузки.</summary>
     [LoggerMessage(EventId = 63, Level = LogLevel.Debug, Message = "Не удалось удалить временный файл обновления: {Error}")]
     public static partial void CleanupFailed(ILogger logger, string error);
+
+    /// <summary>Непредвиденная ошибка операции обновления в модели представления.</summary>
+    [LoggerMessage(EventId = 64, Level = LogLevel.Warning, Message = "Операция обновления завершилась ошибкой: {Error}")]
+    public static partial void UiFailed(ILogger logger, string error);
 }

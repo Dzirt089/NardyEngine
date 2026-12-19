@@ -59,10 +59,18 @@ public sealed partial class MainViewModel
     public bool IsHumanWhite => IsFriendGame || _human == PlayerColor.White;
 
     /// <summary>Сейчас ход человека (в партии с другом — Белых): его плашка подсвечена.</summary>
-    public bool IsHumanTurnActive => !IsGameOver && (IsFriendGame ? ActiveFriendColor == PlayerColor.White : IsHumanTurn || _awaitingEndTurn);
+    public bool IsHumanTurnActive => !IsGameOver && (IsFriendGame
+        ? ActiveFriendColor == PlayerColor.White
+        : IsNetworkGame
+            ? IsHumanTurn || (_awaitingEndTurn && _turnActor == _human)
+            : IsHumanTurn || _awaitingEndTurn);
 
     /// <summary>Сейчас ход соперника (в партии с другом — Чёрных): его плашка подсвечена.</summary>
-    public bool IsOpponentTurnActive => !IsGameOver && (IsFriendGame ? ActiveFriendColor == PlayerColor.Black : !IsHumanTurn && !_awaitingEndTurn);
+    public bool IsOpponentTurnActive => !IsGameOver && (IsFriendGame
+        ? ActiveFriendColor == PlayerColor.Black
+        : IsNetworkGame
+            ? !IsHumanTurn && !(_awaitingEndTurn && _turnActor == _human)
+            : !IsHumanTurn && !_awaitingEndTurn);
 
     /// <summary>Подпись первой линии графика пипсов и первой плашки итога.</summary>
     public string FirstPlayerLegend => IsFriendGame ? "Белые" : "вы";

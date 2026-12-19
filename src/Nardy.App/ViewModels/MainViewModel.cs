@@ -2,6 +2,8 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Nardy.App.Controls;
 using Nardy.App.Services;
+using Nardy.App.Services.Network;
+using Nardy.App.Services.Updates;
 
 namespace Nardy.App.ViewModels;
 
@@ -107,6 +109,8 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <param name="history">История партий.</param>
     /// <param name="time">Часы приложения (время записи партий).</param>
     /// <param name="feedback">Звук и вибрация платформы.</param>
+    /// <param name="updates">Сервис проверки и установки обновлений.</param>
+    /// <param name="network">Сервис локальной игры по Wi-Fi.</param>
     /// <param name="logger">Журнал.</param>
     public MainViewModel(
         LevelChooser levelChooser,
@@ -118,12 +122,19 @@ public sealed partial class MainViewModel : ViewModelBase
         IGameHistoryStore history,
         TimeProvider time,
         IGameFeedback feedback,
+        IUpdateService updates,
+        ILanGameService network,
         ILogger<MainViewModel> logger)
     {
         ArgumentNullException.ThrowIfNull(history);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(updates);
+        ArgumentNullException.ThrowIfNull(network);
         _history = history;
         _time = time;
+        _updates = updates;
+        _network = network;
+        SubscribeNetwork();
         ArgumentNullException.ThrowIfNull(levelChooser);
         ArgumentNullException.ThrowIfNull(rulesFactory);
         ArgumentNullException.ThrowIfNull(evaluators);
@@ -210,7 +221,7 @@ public sealed partial class MainViewModel : ViewModelBase
 
     /// <summary>Выбран нейроуровень при готовой модели — в шапке показывается бейдж «нейро».</summary>
     public bool IsNeuralOpponent =>
-        !IsFriendGame && _evaluators.GetEvaluator(SelectedVariant.Variant) is { IsReady: true } && SelectedLevel.Level.NeuralNetworkRequired;
+        !IsFriendGame && !IsNetworkGame && _evaluators.GetEvaluator(SelectedVariant.Variant) is { IsReady: true } && SelectedLevel.Level.NeuralNetworkRequired;
 
     /// <summary>Строка версии для шторки «Подробности» (спека 22, §3).</summary>
     public string VersionText => AppVersion.Display;
@@ -425,21 +436,23 @@ public sealed partial class MainViewModel : ViewModelBase
     public GameState Game => _game;
 
     /// <summary>Можно бросить кубики.</summary>
-    public bool CanRoll => !IsColorDrawOpen && (IsFriendGame || _selector is not null) && !IsAiThinking && !IsGameOver && IsHumanTurn && _game.Dice is null;
+    public bool CanRoll => !IsNetworkGame && !IsColorDrawOpen && (IsFriendGame || _selector is not null) && !IsAiThinking && !IsGameOver && IsHumanTurn && _game.Dice is null;
 
     /// <summary>Можно пропустить ход: кубики брошены, ходов нет.</summary>
-    public bool CanPass => !IsAiThinking && !IsGameOver && IsHumanTurn && _game.Dice is not null && _game.GetLegalMoves().Count == 0;
+    public bool CanPass => !IsAiThinking && !IsGameOver && IsHumanTurn && !_awaitingEndTurn && _game.Dice is not null && _game.GetLegalMoves().Count == 0;
 
     /// <summary>
     /// Можно отменить шаги текущего хода. Ограничение: возврат только к началу собственного хода (после броска, те же кубики);
     /// отменить ход ИИ или прошлые ходы нельзя — <see cref="GameState"/> отмену не поддерживает (docs/05-development.md).
     /// </summary>
     public bool CanUndo =>
-        !IsAiThinking && !IsGameOver && _turnStart is { } start
+        !IsNetworkGame && !IsAiThinking && !IsGameOver && _turnStart is { } start
         && (_awaitingEndTurn || (IsHumanTurn && _game.Dice is not null && !_game.Board.Equals(start.Board)));
 
     /// <summary>Кубики сыграны, ход ждёт подтверждения «Закончить ход» (спека 17, §3.3).</summary>
-    public bool CanEndTurn => _awaitingEndTurn && !IsAiThinking && !IsGameOver;
+    public bool CanEndTurn =>
+        _awaitingEndTurn && !IsAiThinking && !IsGameOver && !_networkRequestPending
+        && (!IsNetworkGame || _turnActor == _human);
 
     /// <summary>Команда «Закончить ход».</summary>
     public DelegateCommand EndTurnCommand => _endTurnCommand;
@@ -459,11 +472,22 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>Команда клика по доске; параметр — <see cref="BoardHit"/>.</summary>
     public DelegateCommand BoardClickCommand => _boardClickCommand;
 
-    private bool IsHumanTurn => IsFriendGame ? !IsGameOver && !_awaitingEndTurn : _game.CurrentPlayer == _human;
+    private bool IsHumanTurn => IsFriendGame
+        ? !IsGameOver && !_awaitingEndTurn
+        : IsNetworkGame
+            ? !IsGameOver && !_awaitingEndTurn && !_networkRequestPending && _game.CurrentPlayer == _human
+            : _game.CurrentPlayer == _human;
 
     /// <summary>Начинает новую партию с выбранными вариантом, уровнем и цветом; если человек играет Чёрными, ИИ ходит первым.</summary>
     public void NewGame()
     {
+        if (IsNetworkGame)
+        {
+            StatusText = "В сетевой партии новая партия создаётся через экран «Игра по Wi-Fi».";
+            Refresh();
+            return;
+        }
+
         PrepareGame();
         Start();
     }
@@ -474,7 +498,7 @@ public sealed partial class MainViewModel : ViewModelBase
     /// </summary>
     public void Start()
     {
-        if (IsColorDrawOpen || !IsArenaOpen || IsAiThinking || IsGameOver || _game.Dice is not null || (!IsFriendGame && _selector is null) || _awaitingEndTurn)
+        if (IsNetworkGame || IsColorDrawOpen || !IsArenaOpen || IsAiThinking || IsGameOver || _game.Dice is not null || (!IsFriendGame && _selector is null) || _awaitingEndTurn)
         {
             return;
         }
@@ -503,6 +527,22 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         if (!CanEndTurn)
         {
+            return;
+        }
+
+        if (IsNetworkGuest)
+        {
+            _networkRequestPending = true;
+            StatusText = NetworkEndTurnSentText;
+            Refresh();
+            RefreshNetworkGameState();
+            _ = SendNetworkEndTurnRequestAsync();
+            return;
+        }
+
+        if (IsNetworkGame)
+        {
+            HostCompleteNetworkTurn();
             return;
         }
 
@@ -625,13 +665,18 @@ public sealed partial class MainViewModel : ViewModelBase
             return MoveResult.Failure(Move.None, "Ход не задан.");
         }
 
-        if (!IsHumanTurn || IsAiThinking)
+        if ((!IsHumanTurn && !(IsNetworkHost && _processingRemoteMove)) || IsAiThinking)
         {
             return MoveResult.Failure(steps[0], "Сейчас не ваш ход.");
         }
 
         ClearSelection();
-        var actor = IsFriendGame ? _turnActor : _human;
+        if (IsNetworkGuest)
+        {
+            return RequestNetworkMove(steps);
+        }
+
+        var actor = IsFriendGame || IsNetworkGame ? _turnActor : _human;
         var result = MoveResult.Failure(steps[0], "Ход не задан.");
         var passed = false;
         foreach (var move in steps)
@@ -643,6 +688,11 @@ public sealed partial class MainViewModel : ViewModelBase
                 StatusText = result.Error;
                 Refresh();
                 return result;
+            }
+
+            if (IsNetworkHost)
+            {
+                _networkTurnMoves.Add(NetworkMove.FromMove(result.Move));
             }
 
             passed = move.IsPass;
@@ -659,6 +709,28 @@ public sealed partial class MainViewModel : ViewModelBase
         {
             AppendHumanMoveLog();
             StatusText = FinishedText();
+        }
+        else if (IsNetworkGame)
+        {
+            if (passed)
+            {
+                AppendHumanMoveLog();
+                _awaitingEndTurn = false;
+                _turnStart = null;
+                StartNetworkTurnOnHost();
+                return result;
+            }
+
+            if (_game.CurrentPlayer != actor || _game.Dice is null)
+            {
+                _awaitingEndTurn = true;
+                StatusText = EndTurnHintText + ".";
+            }
+            else
+            {
+                _awaitingEndTurn = false;
+                StatusText = "Выберите шашку.";
+            }
         }
         else if (IsFriendGame)
         {
@@ -696,6 +768,11 @@ public sealed partial class MainViewModel : ViewModelBase
         }
 
         Refresh();
+        if (IsNetworkHost)
+        {
+            BroadcastNetworkState();
+        }
+
         return result;
     }
 
@@ -790,6 +867,11 @@ public sealed partial class MainViewModel : ViewModelBase
         _rollId++;
         _isAiThinking = false;
         _awaitingEndTurn = false;
+        _networkRole = NetworkRole.None;
+        _networkRequestPending = false;
+        _networkDisconnected = false;
+        _networkDisconnectText = string.Empty;
+        _networkTurnMoves.Clear();
         OnPropertyChanged(nameof(IsAiThinking));
         ClearSelection();
         ResetDiceStats();
@@ -990,7 +1072,7 @@ public sealed partial class MainViewModel : ViewModelBase
 
     private void StartAiTurn(Dice? preset = null, string? statusPrefix = null)
     {
-        if (IsFriendGame)
+        if (IsFriendGame || IsNetworkGame)
         {
             return;
         }
@@ -1188,10 +1270,12 @@ public sealed partial class MainViewModel : ViewModelBase
         StatsPipText = $"Осталось пройти (пипсы): Белые {GameStatistics.PipCount(board, PlayerColor.White, variant)} · Чёрные {GameStatistics.PipCount(board, PlayerColor.Black, variant)}";
         StatsHitsText = $"Сбито шашек: Белые {_hitsWhite} · Чёрные {_hitsBlack}";
         StatsMovesText = $"Ходов сделано: {_movesPlayed}";
-        OpponentInfoText = IsFriendGame
-            ? $"Партия с другом · {SelectedVariant.Title} · Белые и Чёрные ходят по очереди на одном устройстве"
-            : $"Соперник: {SelectedLevel.Label} · {SelectedLevel.Level.MechanismText} · {SelectedVariant.Title} · вы: {ColorTitles[_human]}";
-        OpponentLevelText = IsFriendGame ? string.Empty : SelectedLevel.Level.SportsRank;
+        OpponentInfoText = IsNetworkGame
+            ? $"Игра по Wi-Fi · {SelectedVariant.Title} · вы: {ColorTitles[_human]}"
+            : IsFriendGame
+                ? $"Партия с другом · {SelectedVariant.Title} · Белые и Чёрные ходят по очереди на одном устройстве"
+                : $"Соперник: {SelectedLevel.Label} · {SelectedVariant.Title} · вы: {ColorTitles[_human]}";
+        OpponentLevelText = IsFriendGame || IsNetworkGame ? string.Empty : SelectedLevel.Level.SportsRank;
         OnPropertyChanged(nameof(IsNeuralOpponent));
         OnPropertyChanged(nameof(ModelStatusText));
         OnPropertyChanged(nameof(HasModelStatus));

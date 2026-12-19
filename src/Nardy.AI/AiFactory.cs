@@ -66,7 +66,18 @@ public static class AiFactory
                     $"Уровень {level.RankLabel} требует нейросетевую оценку позиции для варианта «{activeRules.Variant.Name}», но модель не загружена.");
             }
 
-            return new NeuralMctsMoveSelector(activeRules, random, level.PlayoutBudget, level.SearchDepth, evaluator);
+            var profile = ResolveNeuralProfile(activeRules.Variant, level);
+            return new NeuralMctsMoveSelector(
+                activeRules,
+                random,
+                profile.Budget,
+                profile.Depth,
+                evaluator,
+                profile.Width,
+                profile.Temperature,
+                profile.RandomMovePercent,
+                profile.DeepEndpointLimit,
+                profile.OpponentRollLimit);
         }
 
         if (level.PlayoutBudget > 0)
@@ -82,4 +93,44 @@ public static class AiFactory
 
         return new MixedMoveSelector(randomSelector, kit.CreateHeuristic(activeRules, random), level.RandomnessPercent, random);
     }
+
+    /// <summary>
+    /// Параметры нейропоиска с учётом варианта: для коротких нард берутся значения уровня,
+    /// для длинных — отдельный профиль, откалиброванный по матчам (слабее сеть, нужна своя градация).
+    /// </summary>
+    private static NeuralSearchProfile ResolveNeuralProfile(NardyVariant variant, DifficultyLevel level)
+    {
+        if (!Equals(variant, NardyVariant.Long))
+        {
+            return new NeuralSearchProfile(level.PlayoutBudget, level.SearchDepth, level.SearchWidth, 0f, 0, 2, 21);
+        }
+
+        if (ReferenceEquals(level, DifficultyLevel.Apprentice))
+        {
+            return new NeuralSearchProfile(800, 2, 0, 0f, 0, 2, 4);
+        }
+
+        if (ReferenceEquals(level, DifficultyLevel.Advanced))
+        {
+            return new NeuralSearchProfile(1200, 2, 0, 0f, 0, 4, 4);
+        }
+
+        if (ReferenceEquals(level, DifficultyLevel.Expert))
+        {
+            return new NeuralSearchProfile(2000, 2, 0, 0f, 0, 8, 4);
+        }
+
+        return ReferenceEquals(level, DifficultyLevel.Master)
+            ? new NeuralSearchProfile(8000, 2, 0, 0f, 0, 8, 21)
+            : new NeuralSearchProfile(level.PlayoutBudget, level.SearchDepth, level.SearchWidth, 0f, 0, 2, 21);
+    }
+
+    private sealed record NeuralSearchProfile(
+        int Budget,
+        int Depth,
+        int Width,
+        float Temperature,
+        int RandomMovePercent,
+        int DeepEndpointLimit,
+        int OpponentRollLimit);
 }

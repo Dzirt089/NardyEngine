@@ -45,7 +45,7 @@ function New-IconBitmap([int]$Size, [bool]$Round)
     }
 
     # Фон: зелёное сукно с тёплым затемнением к низу.
-    $background = New-RoundRectPath 0 0 512 512 104
+    $background = New-RoundRectPath 0 0 (512 * $s) (512 * $s) (104 * $s)
     $bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
         (New-Object System.Drawing.PointF(0, 0)),
         (New-Object System.Drawing.PointF($Size, $Size)),
@@ -202,22 +202,196 @@ function Save-Ico([string]$Path, [int[]]$Sizes)
     }
 }
 
+function New-AdaptiveForegroundBitmap([int]$Size)
+{
+    $bitmap = New-Object System.Drawing.Bitmap($Size, $Size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [System.Drawing.Graphics]::FromImage($bitmap)
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $g.Clear([System.Drawing.Color]::Transparent)
+    # Художественная часть вписана в безопасную зону 108dp, фон adaptive задаётся цветом.
+    $s = $Size / 108.0
+    $frame = New-RoundRectPath (25 * $s) (35 * $s) (58 * $s) (38 * $s) (7 * $s)
+    $wood = New-Object System.Drawing.SolidBrush((New-Color 138 90 54))
+    $g.FillPath($wood, $frame)
+    $wood.Dispose()
+    $field = New-RoundRectPath (29 * $s) (39 * $s) (50 * $s) (30 * $s) (3 * $s)
+    $fieldBrush = New-Object System.Drawing.SolidBrush((New-Color 233 211 163))
+    $g.FillPath($fieldBrush, $field)
+    $fieldBrush.Dispose()
+    $darkPoint = New-Object System.Drawing.SolidBrush((New-Color 139 74 43))
+    $lightPoint = New-Object System.Drawing.SolidBrush((New-Color 200 164 112))
+    for ($i = 0; $i -lt 5; $i++)
+    {
+        $x = (34 + (9 * $i)) * $s
+        $brush = if ($i % 2 -eq 0) { $darkPoint } else { $lightPoint }
+        $top = [System.Drawing.PointF[]]@(
+            (New-Object System.Drawing.PointF($x, [single](40 * $s))),
+            (New-Object System.Drawing.PointF(($x + 7 * $s), [single](40 * $s))),
+            (New-Object System.Drawing.PointF(($x + 3.5 * $s), [single](53 * $s))))
+        $g.FillPolygon($brush, $top)
+        $bottom = [System.Drawing.PointF[]]@(
+            (New-Object System.Drawing.PointF($x, [single](68 * $s))),
+            (New-Object System.Drawing.PointF(($x + 7 * $s), [single](68 * $s))),
+            (New-Object System.Drawing.PointF(($x + 3.5 * $s), [single](55 * $s))))
+        $g.FillPolygon($brush, $bottom)
+    }
+    $darkPoint.Dispose()
+    $lightPoint.Dispose()
+    Draw-Checker $g $s 43 54 8.5 (New-Color 246 241 227) (New-Color 216 205 187) (New-Color 32 24 20)
+    Draw-Checker $g $s 65 54 8.5 (New-Color 38 38 43) (New-Color 80 80 92) (New-Color 180 190 210)
+    $g.Dispose()
+    return $bitmap
+}
+
+function Get-AdaptivePngBytes([int]$Size)
+{
+    $bitmap = New-AdaptiveForegroundBitmap $Size
+    try
+    {
+        $stream = New-Object System.IO.MemoryStream
+        $bitmap.Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
+        return $stream.ToArray()
+    }
+    finally
+    {
+        $bitmap.Dispose()
+    }
+}
+
+function Save-AdaptivePng([int]$Size, [string]$Path)
+{
+    $directory = Split-Path -Parent $Path
+    if (-not (Test-Path -LiteralPath $directory))
+    {
+        New-Item -ItemType Directory -Path $directory -Force | Out-Null
+    }
+
+    $bytes = Get-AdaptivePngBytes $Size
+    [System.IO.File]::WriteAllBytes($Path, $bytes)
+}
+
+function Write-BigEndianUInt32([System.IO.BinaryWriter]$Writer, [uint32]$Value)
+{
+    $bytes = [byte[]]@(
+        [byte](($Value -shr 24) -band 0xFF),
+        [byte](($Value -shr 16) -band 0xFF),
+        [byte](($Value -shr 8) -band 0xFF),
+        [byte]($Value -band 0xFF))
+    $Writer.Write($bytes)
+}
+
+function Save-Icns([string]$Path)
+{
+    $directory = Split-Path -Parent $Path
+    if (-not (Test-Path -LiteralPath $directory))
+    {
+        New-Item -ItemType Directory -Path $directory -Force | Out-Null
+    }
+
+    $chunks = @(
+        @{ Type = 'icp4'; Size = 16 },
+        @{ Type = 'icp5'; Size = 32 },
+        @{ Type = 'icp6'; Size = 64 },
+        @{ Type = 'ic07'; Size = 128 },
+        @{ Type = 'ic08'; Size = 256 },
+        @{ Type = 'ic09'; Size = 512 },
+        @{ Type = 'ic10'; Size = 1024 },
+        @{ Type = 'ic11'; Size = 32 },
+        @{ Type = 'ic12'; Size = 64 },
+        @{ Type = 'ic13'; Size = 256 },
+        @{ Type = 'ic14'; Size = 512 }
+    )
+    $payloads = New-Object System.Collections.Generic.List[byte[]]
+    foreach ($chunk in $chunks)
+    {
+        $payloads.Add((Get-PngBytes $chunk.Size $false))
+    }
+    $total = 8
+    foreach ($payload in $payloads) { $total += 8 + $payload.Length }
+    $stream = [System.IO.File]::Create($Path)
+    $writer = New-Object System.IO.BinaryWriter($stream)
+    try
+    {
+        $writer.Write([System.Text.Encoding]::ASCII.GetBytes('icns'))
+        Write-BigEndianUInt32 $writer $total
+        for ($i = 0; $i -lt $chunks.Count; $i++)
+        {
+            $writer.Write([System.Text.Encoding]::ASCII.GetBytes($chunks[$i].Type))
+            Write-BigEndianUInt32 $writer (8 + $payloads[$i].Length)
+            $writer.Write($payloads[$i])
+        }
+    }
+    finally
+    {
+        $writer.Dispose()
+        $stream.Dispose()
+    }
+}
+
+function Write-Utf8([string]$Path, [string]$Content)
+{
+    $directory = Split-Path -Parent $Path
+    if (-not (Test-Path -LiteralPath $directory))
+    {
+        New-Item -ItemType Directory -Path $directory -Force | Out-Null
+    }
+    [System.IO.File]::WriteAllText($Path, $Content, (New-Object System.Text.UTF8Encoding($false)))
+}
+
 Save-Png 512 $false (Join-Path $Root 'store\icon-512.png')
 Save-Png 192 $false (Join-Path $Root 'store\icon-192.png')
+Save-Png 512 $false (Join-Path $Root 'src\Nardy.App\Assets\nardy-512.png')
+Save-Png 256 $false (Join-Path $Root 'src\Nardy.App\Assets\nardy-256.png')
 Save-Ico (Join-Path $Root 'src\Nardy.App\Assets\nardy.ico') @(16, 32, 48, 64, 128, 256)
+Save-Icns (Join-Path $Root 'src\Nardy.App\Assets\nardy.icns')
 
 $mipmaps = @(
-    @{ Folder = 'mipmap-mdpi'; Size = 48 },
-    @{ Folder = 'mipmap-hdpi'; Size = 72 },
-    @{ Folder = 'mipmap-xhdpi'; Size = 96 },
-    @{ Folder = 'mipmap-xxhdpi'; Size = 144 },
-    @{ Folder = 'mipmap-xxxhdpi'; Size = 192 }
+    @{ Folder = 'mipmap-mdpi'; Size = 48; Foreground = 108 },
+    @{ Folder = 'mipmap-hdpi'; Size = 72; Foreground = 162 },
+    @{ Folder = 'mipmap-xhdpi'; Size = 96; Foreground = 216 },
+    @{ Folder = 'mipmap-xxhdpi'; Size = 144; Foreground = 324 },
+    @{ Folder = 'mipmap-xxxhdpi'; Size = 192; Foreground = 432 }
 )
 foreach ($entry in $mipmaps)
 {
     $folder = Join-Path $Root ('src\Nardy.App.Android\Resources\' + $entry.Folder)
     Save-Png $entry.Size $false (Join-Path $folder 'ic_launcher.png')
     Save-Png $entry.Size $true (Join-Path $folder 'ic_launcher_round.png')
+    Save-AdaptivePng $entry.Foreground (Join-Path $folder 'ic_launcher_foreground.png')
 }
+
+$androidXml = Join-Path $Root 'src\Nardy.App.Android\Resources'
+Write-Utf8 (Join-Path $androidXml 'mipmap-anydpi-v26\ic_launcher.xml') @'
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <background android:drawable="@color/ic_launcher_background" />
+  <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>
+'@
+Write-Utf8 (Join-Path $androidXml 'mipmap-anydpi-v26\ic_launcher_round.xml') @'
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <background android:drawable="@color/ic_launcher_background" />
+  <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>
+'@
+Write-Utf8 (Join-Path $androidXml 'values\colors.xml') @'
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="ic_launcher_background">#1B5E20</color>
+</resources>
+'@
+Write-Utf8 (Join-Path $Root 'packaging\linux\nardy.desktop') @'
+[Desktop Entry]
+Type=Application
+Name=Nardy Engine
+Name[ru]=Нарды
+Comment=Backgammon with AI and friends
+Exec=Nardy.App.Desktop
+Icon=nardy
+Categories=Game;BoardGame;
+Terminal=false
+'@
 
 Write-Output 'ICONS: OK'

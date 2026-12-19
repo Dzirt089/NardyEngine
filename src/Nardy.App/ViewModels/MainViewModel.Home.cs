@@ -27,6 +27,7 @@ public sealed partial class MainViewModel
         Arena,
         Home,
         Lobby,
+        NetworkLobby,
         Menu,
     }
 
@@ -48,8 +49,8 @@ public sealed partial class MainViewModel
     /// <summary>Текущая подготовленная партия идёт с другом на одном устройстве.</summary>
     public bool IsFriendGame => _gameFriendMode;
 
-    /// <summary>Текущая партия идёт с ИИ (обратное к <see cref="IsFriendGame"/>).</summary>
-    public bool IsAiMode => !_gameFriendMode;
+    /// <summary>Текущая партия идёт с ИИ (не hot-seat и не сетевая).</summary>
+    public bool IsAiMode => !_gameFriendMode && !IsNetworkGame;
 
     /// <summary>Заголовок экрана настройки: выбранный режим.</summary>
     public string SetupTitle => _lobbyFriendMode ? FriendModeTitle : VariantTitles[SelectedVariant.Variant] + TitleSuffix;
@@ -78,8 +79,18 @@ public sealed partial class MainViewModel
     /// <summary>Команда «Выход» в меню (только для настольного приложения).</summary>
     public DelegateCommand ExitCommand => _exitCommand ??= new DelegateCommand(_ => Exit(), _ => CanExit);
 
-    /// <summary>Показывает главный экран с выбором режимов.</summary>
-    public void OpenHome() => SetScreen(AppScreen.Home);
+    /// <summary>Показывает главный экран с выбором режимов; активная сетевая сессия закрывается.</summary>
+    public void OpenHome()
+    {
+        _network.StopWatching();
+        if (IsNetworkGame || IsNetworkLobbyOpen || _network.IsHosting || _network.IsGuestConnected)
+        {
+            ResetNetworkSessionLocally();
+            _ = LeaveNetworkSafelyAsync();
+        }
+
+        SetScreen(AppScreen.Home);
+    }
 
     /// <summary>Показывает меню приложения.</summary>
     public void OpenMenu() => SetScreen(AppScreen.Menu);
@@ -116,6 +127,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(IsMenuOpen));
         OnPropertyChanged(nameof(IsArenaOpen));
         OnPropertyChanged(nameof(IsLobbyOpen));
+        OnPropertyChanged(nameof(IsNetworkLobbyOpen));
         RefreshArena();
     }
 
@@ -129,6 +141,8 @@ public sealed partial class MainViewModel
 
     private void Exit()
     {
+        _network.StopWatching();
+        _ = LeaveNetworkSafelyAsync();
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.Shutdown();

@@ -116,4 +116,62 @@ public sealed class NeuralMctsMoveSelectorTests
     {
         Assert.Throws<ArgumentNullException>(() => new NeuralMctsMoveSelector(Pos.Rules(), new Random(1), 10, 1, null!));
     }
+
+    [Fact]
+    public void Отрицательная_ширина_поиска_запрещена()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new NeuralMctsMoveSelector(Pos.Rules(), new Random(1), 10, 1, new HeuristicEvaluator(), searchWidth: -1));
+    }
+
+    [Fact]
+    public void Отрицательная_температура_выбора_запрещена()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new NeuralMctsMoveSelector(Pos.Rules(), new Random(1), 10, 1, new HeuristicEvaluator(), searchTemperature: -0.1f));
+    }
+
+    [Fact]
+    public void Слишком_большая_доля_случайных_ходов_запрещена()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new NeuralMctsMoveSelector(Pos.Rules(), new Random(1), 10, 1, new HeuristicEvaluator(), randomMovePercent: 101));
+    }
+
+    [Fact]
+    public void Нулевой_предел_глубоких_позиций_запрещён()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new NeuralMctsMoveSelector(Pos.Rules(), new Random(1), 10, 2, new HeuristicEvaluator(), deepEndpointLimit: 0));
+    }
+
+    [Fact]
+    public void Выбор_с_температурой_детерминирован_при_фиксированном_seed()
+    {
+        var first = new NeuralMctsMoveSelector(Pos.Rules(), new Random(99), 40, 1, new HeuristicEvaluator(), searchTemperature: 0.2f)
+            .SelectMove(Fixtures.Start(), TwoDice, Pos.White);
+        var second = new NeuralMctsMoveSelector(Pos.Rules(), new Random(99), 40, 1, new HeuristicEvaluator(), searchTemperature: 0.2f)
+            .SelectMove(Fixtures.Start(), TwoDice, Pos.White);
+        Assert.Equal(first, second);
+    }
+
+    [Fact]
+    public void Выбор_с_ограниченной_шириной_возвращает_легальный_шаг()
+    {
+        var board = Fixtures.Start();
+        var selector = new NeuralMctsMoveSelector(Pos.Rules(), new Random(5), 40, 1, new HeuristicEvaluator(), searchWidth: 1);
+        var move = selector.SelectMove(board, TwoDice, Pos.White);
+        var legal = Pos.Rules().MoveGenerator.GenerateLegalMoves(board, Pos.White, TwoDice);
+        Assert.Contains(move, legal);
+    }
+
+    [Fact]
+    public void Полностью_случайный_режим_возвращает_легальный_шаг()
+    {
+        var board = Fixtures.Start();
+        var selector = new NeuralMctsMoveSelector(Pos.Rules(), new Random(5), 10, 1, new HeuristicEvaluator(), randomMovePercent: 100);
+        var move = selector.SelectMove(board, TwoDice, Pos.White);
+        var legal = Pos.Rules().MoveGenerator.GenerateLegalMoves(board, Pos.White, TwoDice);
+        Assert.Contains(move, legal);
+    }
 }

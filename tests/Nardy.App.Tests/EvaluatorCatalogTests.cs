@@ -118,13 +118,14 @@ public sealed class EvaluatorCatalogTests
     }
 
     [Fact]
-    public void Нейроуровень_помечается_в_сведениях_о_сопернике()
+    public void Нейроуровень_помечается_в_лобби_и_не_показывает_механику_в_сведениях()
     {
         var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble, Evaluators.For(NardyVariant.Short, isReady: true));
         fixture.ViewModel.SelectedLevel = fixture.ViewModel.Levels.First(option => option.Level.NeuralNetworkRequired);
         fixture.ViewModel.NewGame();
 
-        Assert.Contains("нейро", fixture.ViewModel.OpponentInfoText);
+        Assert.True(fixture.ViewModel.IsNeuralOpponent);
+        Assert.DoesNotContain("нейро", fixture.ViewModel.OpponentInfoText);
     }
 
     [Fact]

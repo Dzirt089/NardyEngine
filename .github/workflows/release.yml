@@ -119,9 +119,9 @@ jobs:
           $setup = Get-ChildItem dist-installer/NardyEngine-Setup*.exe | Select-Object -First 1
           if (-not $setup) { throw 'Файл установщика не появился' }
 
-          # Проверяем по журналу компиляции, что внутри приложение и все три модели: иначе установщик
-          # может собраться «успешно», но без моделей, и нейроуровни на машине игрока не заработают.
-          $required = @('Nardy\.App\.Desktop\.exe', 'short-wildbg\.onnx', 'short-wildbg-contact\.onnx', 'short-wildbg-race\.onnx')
+          # Проверяем по журналу компиляции, что внутри приложение, файл иконки и все модели, включая длинную:
+          # иначе установщик может собраться «успешно», но без нейроуровней на машине игрока.
+          $required = @('Nardy\.App\.Desktop\.exe', 'short-wildbg\.onnx', 'short-wildbg-contact\.onnx', 'short-wildbg-race\.onnx', 'long\.onnx')
           foreach ($pattern in $required) {
             $count = (Select-String -Path installer-build.log -Pattern $pattern | Measure-Object).Count
             Write-Host "внутри установщика: $pattern — $count"
@@ -136,10 +136,39 @@ jobs:
         shell: bash
         env:
           TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
+          set -euo pipefail
           mkdir -p dist
           if [[ "${{ matrix.os }}" == windows-* ]]; then
             7z a "dist/NardyEngine-${TAG}-${{ matrix.rid }}.zip" "./publish/${{ matrix.rid }}/*"
+          elif [[ "${{ matrix.os }}" == macos-* ]]; then
+            # macOS: собираем .app с иконкой в Dock/Finder (спека 26), а не плоский архив.
+            app="dist/Nardy Engine.app"
+            rm -rf "$app"
+            mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+            cp -R "publish/${{ matrix.rid }}/." "$app/Contents/MacOS/"
+            cp src/Nardy.App/Assets/nardy.icns "$app/Contents/Resources/nardy.icns"
+            cat > "$app/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleExecutable</key><string>Nardy.App.Desktop</string>
+            <key>CFBundleIdentifier</key><string>ru.nardyengine.app</string>
+            <key>CFBundleName</key><string>Nardy Engine</string>
+            <key>CFBundleDisplayName</key><string>Нарды</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+            <key>CFBundleVersion</key><string>${VERSION}</string>
+            <key>CFBundleIconFile</key><string>nardy</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          EOF
+            chmod +x "$app/Contents/MacOS/Nardy.App.Desktop"
+            ditto -c -k --keepParent "$app" "dist/NardyEngine-${TAG}-${{ matrix.rid }}.zip"
           else
             (cd publish/${{ matrix.rid }} && zip -r "../../dist/NardyEngine-${TAG}-${{ matrix.rid }}.zip" .)
           fi
@@ -241,6 +270,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -267,4 +297,22 @@ jobs:
           else
             gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" --title "Nardy Engine ${TAG}" --generate-notes "${flags[@]}"
+          fi
+      - name: Опубликовать манифест обновлений latest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          python3 tools/make-update-manifest.py --dist dist --version "$VERSION" --tag "$TAG" \
+            --repo "$GITHUB_REPOSITORY" --commit "$COMMIT" --out update.json
+          if gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload latest update.json --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create latest update.json --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "Nardy Engine — последнее обновление" \
+              --notes "Манифест проверки обновлений последней версии Nardy Engine." --prerelease
           fi

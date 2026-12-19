@@ -1,7 +1,10 @@
 using Avalonia;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Nardy.App.Services;
+using Nardy.App.Services.Network;
+using Nardy.App.Services.Updates;
 using Nardy.App.ViewModels;
 
 namespace Nardy.App;
@@ -32,6 +35,19 @@ public static class AppComposition
         services.TryAddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
         services.TryAddSingleton<GameRulesFactory>();
         services.TryAddSingleton<LevelChooser>();
+        services.TryAddSingleton<HttpClient>(_ => new HttpClient { Timeout = TimeSpan.FromSeconds(30) });
+        services.TryAddSingleton<ILanGameService, LanGameService>();
+        services.TryAddSingleton<IUpdateInstaller, NullUpdateInstaller>();
+        services.TryAddSingleton<IUpdateService>(sp =>
+        {
+            var http = sp.GetRequiredService<HttpClient>();
+            return new UpdateService(
+                new UpdateChecker(http, UpdateManifest.DefaultUrl, AppVersion.Current, sp.GetRequiredService<ILogger<UpdateChecker>>()),
+                new UpdateDownloader(http, sp.GetRequiredService<ILogger<UpdateDownloader>>()),
+                sp.GetRequiredService<IUpdateInstaller>(),
+                Path.Combine(Path.GetTempPath(), "NardyEngine", "updates"),
+                sp.GetRequiredService<ILogger<UpdateService>>());
+        });
         services.TryAddTransient<MainViewModel>();
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });

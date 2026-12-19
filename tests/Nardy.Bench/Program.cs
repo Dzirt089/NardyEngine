@@ -209,13 +209,8 @@ public static class Program
         var decayA = OptInt(options, "a-decay", 0);
         var decayB = OptInt(options, "b-decay", 0);
         var rules = CreateRules(variant);
-        if (Equals(rules.Variant, NardyVariant.Long) && (levelA.NeuralNetworkRequired || levelB.NeuralNetworkRequired))
-        {
-            throw new InvalidOperationException("Для длинных нард нейросетевых уровней нет (D-007).");
-        }
-
         var needEvaluator = levelA.NeuralNetworkRequired || levelB.NeuralNetworkRequired;
-        WildbgOnnxEvaluator? evaluator = needEvaluator ? LoadModels(Opt(options, "models", "models")) : null;
+        var evaluator = needEvaluator ? LoadEvaluator(variant, Opt(options, "models", "models")) : null;
         try
         {
             var outcome = MatchLab.PlaySeries(levelA, levelB, games, seed, rules, evaluator, decayA, decayB);
@@ -254,7 +249,7 @@ public static class Program
         }
         finally
         {
-            evaluator?.Dispose();
+            (evaluator as IDisposable)?.Dispose();
         }
     }
 
@@ -276,13 +271,8 @@ public static class Program
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(MatchLab.ParseLevel)
             .ToArray();
-        if (Equals(rules.Variant, NardyVariant.Long) && levels.Any(level => level.NeuralNetworkRequired))
-        {
-            throw new InvalidOperationException("Для длинных нард нейросетевых уровней нет (D-007).");
-        }
-
         var needEvaluator = levels.Any(level => level.NeuralNetworkRequired);
-        WildbgOnnxEvaluator? evaluator = needEvaluator ? LoadModels(Opt(options, "models", "models")) : null;
+        var evaluator = needEvaluator ? LoadEvaluator(variant, Opt(options, "models", "models")) : null;
         const string header = "variant,level,decay,reference,games,seed,wins,losses,unfinished,winRate,eloDiffTable1pt,eloDiffClassic,ratingEnd";
         try
         {
@@ -321,7 +311,7 @@ public static class Program
         }
         finally
         {
-            evaluator?.Dispose();
+            (evaluator as IDisposable)?.Dispose();
         }
     }
 
@@ -329,6 +319,11 @@ public static class Program
         string.Equals(variant, "long", StringComparison.OrdinalIgnoreCase)
             ? new LongRules()
             : BoardCodec.ShortInternational;
+
+    private static IPositionEvaluator LoadEvaluator(string variant, string modelsDir) =>
+        string.Equals(variant, "long", StringComparison.OrdinalIgnoreCase)
+            ? LoadLongModel(modelsDir)
+            : LoadModels(modelsDir);
 
     private static WildbgOnnxEvaluator LoadModels(string modelsDir)
     {
@@ -338,6 +333,20 @@ public static class Program
         {
             evaluator.Dispose();
             throw new InvalidOperationException($"Не удалось загрузить модели из «{modelsDir}»: {result.Error}");
+        }
+
+        return evaluator;
+    }
+
+    private static OnnxEvaluator LoadLongModel(string modelsDir)
+    {
+        var evaluator = new OnnxEvaluator(NardyVariant.Long);
+        var path = Path.Combine(modelsDir, ModelProfile.Long.FileName);
+        var result = evaluator.LoadModel(path);
+        if (result.IsFailure)
+        {
+            evaluator.Dispose();
+            throw new InvalidOperationException($"Не удалось загрузить модель длинных нард из «{path}»: {result.Error}");
         }
 
         return evaluator;

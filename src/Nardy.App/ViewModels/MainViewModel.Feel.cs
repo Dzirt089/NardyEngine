@@ -114,9 +114,11 @@ public sealed partial class MainViewModel
     /// <summary>Платформа умеет вибрацию: показывать переключатель «Вибрация».</summary>
     public bool HasVibrationOption => _feedback.SupportsVibration;
 
-    private IReadOnlyList<HintArrow> OpponentArrows => IsFriendGame
-        ? (_lastMover is null ? Array.Empty<HintArrow>() : _lastMoveArrows.ToList().AsReadOnly())
-        : _lastMover == _ai ? _lastMoveArrows.ToList().AsReadOnly() : Array.Empty<HintArrow>();
+    private IReadOnlyList<HintArrow> OpponentArrows => IsNetworkGame
+        ? Array.Empty<HintArrow>()
+        : IsFriendGame
+            ? (_lastMover is null ? Array.Empty<HintArrow>() : _lastMoveArrows.ToList().AsReadOnly())
+            : _lastMover == _ai ? _lastMoveArrows.ToList().AsReadOnly() : Array.Empty<HintArrow>();
 
     private void InitFeel(IGameFeedback feedback)
     {

@@ -291,6 +291,9 @@
     <!-- Настройка партии (спека 16, §3; спека 24): заголовок и поля зависят от выбранного режима. -->
     <local:LobbyView IsVisible="{Binding IsLobbyOpen}" />
 
+    <!-- Игра по Wi-Fi (спека 26): создание/поиск комнаты и ручное подключение. -->
+    <local:NetworkLobbyView IsVisible="{Binding IsNetworkLobbyOpen}" />
+
     <!-- Меню приложения (спека 24): настройки, «О программе», выход. -->
     <local:MenuView IsVisible="{Binding IsMenuOpen}" />
 
@@ -453,10 +456,27 @@
                        Foreground="{DynamicResource AppMutedTextBrush}" />
           </StackPanel>
           <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-            <Button Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action primary" />
+            <Button Content="Новая партия" Command="{Binding NewGameCommand}" IsVisible="{Binding !IsNetworkGame}" Classes="action primary" />
             <Button Grid.Column="1" Content="На главную" Command="{Binding OpenHomeCommand}" Classes="action" />
           </Grid>
         </StackPanel>
+      </Border>
+
+      <!-- Обрыв связи в сетевой партии (спека 26): партия прерывается, возврат на главную закрывает сессию. -->
+      <Border x:Name="NetworkLostOverlay" Grid.Row="0" Grid.RowSpan="4" Grid.Column="0" Grid.ColumnSpan="2"
+              IsVisible="{Binding IsNetworkDisconnected}" Background="#99000000"
+              AutomationProperties.Name="Связь потеряна">
+        <Border Classes="floating" MaxWidth="420" Margin="20" Padding="22,18"
+                HorizontalAlignment="Center" VerticalAlignment="Center">
+          <StackPanel Spacing="12">
+            <TextBlock Text="Связь потеряна" FontSize="22" FontWeight="Bold" TextWrapping="Wrap" TextAlignment="Center"
+                       Foreground="{DynamicResource AppPrimaryTextBrush}" />
+            <TextBlock Text="{Binding NetworkDisconnectText}" FontSize="15" TextWrapping="Wrap" TextAlignment="Center"
+                       Foreground="{DynamicResource AppPrimaryTextBrush}" />
+            <Button Content="На главную" Command="{Binding OpenHomeCommand}" Classes="action primary"
+                    AutomationProperties.Name="На главную" />
+          </StackPanel>
+        </Border>
       </Border>
 
       <!-- Розыгрыш цвета перед партией: соперник и человек бросают по кости, победитель играет белыми и ходит первым. -->
@@ -495,6 +515,24 @@
         </Border>
       </Border>
     </Grid>
+
+    <!-- Баннер доступного обновления (спека 26): показывается поверх экранов, закрывается «Позже». -->
+    <Border x:Name="UpdateBanner" IsVisible="{Binding IsUpdateBannerVisible}" VerticalAlignment="Top" HorizontalAlignment="Center"
+            MaxWidth="560" Margin="12,56,12,0" Padding="14,10" Classes="floating"
+            AutomationProperties.Name="Доступно обновление">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding UpdateTitleText}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
+                   Foreground="{DynamicResource AppPrimaryTextBrush}" />
+        <TextBlock Text="{Binding UpdateStatusText}" FontSize="12" TextWrapping="Wrap"
+                   Foreground="{DynamicResource AppMutedTextBrush}" />
+        <ProgressBar Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Height="6" IsVisible="{Binding IsUpdateDownloading}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Content="Позже" Command="{Binding DismissUpdateCommand}" Classes="action" AutomationProperties.Name="Позже" />
+          <Button Content="{Binding UpdateActionText}" Command="{Binding UpdateActionCommand}" IsVisible="{Binding CanUpdateAction}"
+                  Classes="action primary" AutomationProperties.Name="{Binding UpdateActionText}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
 
     <!-- Обучение при первом запуске (спека 22, §8): затемнённая карточка поверх лобби; «Понятно» и «Пропустить» сохраняют отметку. -->
     <Border x:Name="TutorialOverlay" IsVisible="{Binding IsTutorialOpen}" Background="#99000000">

@@ -1,0 +1,267 @@
+using Nardy.App.Services.Network;
+using Nardy.App.Tests.Support;
+using Nardy.App.ViewModels;
+
+namespace Nardy.App.Tests;
+
+public sealed class NetworkGameTests
+{
+    private sealed class Pair
+    {
+        public required ViewModelFixture Host { get; init; }
+
+        public required ViewModelFixture Guest { get; init; }
+
+        public required FakeLanGameService HostService { get; init; }
+
+        public required FakeLanGameService GuestService { get; init; }
+
+        public required NetworkGameSnapshot Start { get; set; }
+    }
+
+    private static async Task<Pair> SetupAsync()
+    {
+        var hostService = new FakeLanGameService();
+        var guestService = new FakeLanGameService();
+        NetworkGameSnapshot? start = null;
+        hostService.OnAcceptGuest = snapshot =>
+        {
+            start = snapshot;
+            return Task.FromResult(Result.Ok());
+        };
+        hostService.OnSendState = snapshot =>
+        {
+            guestService.RaiseStateReceived(snapshot);
+            return Task.FromResult(Result.Ok());
+        };
+        hostService.OnSendRejected = error =>
+        {
+            guestService.RaiseRequestRejected(error);
+            return Task.FromResult(Result.Ok());
+        };
+        guestService.OnJoin = (_, _, _, _) => Task.FromResult(Result<NetworkGameSnapshot>.Ok(start!));
+        guestService.OnSendMoveRequest = moves =>
+        {
+            hostService.RaiseMoveRequested(moves);
+            return Task.FromResult(Result.Ok());
+        };
+        guestService.OnSendEndTurn = () =>
+        {
+            hostService.RaiseEndTurnRequested();
+            return Task.FromResult(Result.Ok());
+        };
+
+        var host = new ViewModelFixture(1, networkService: hostService);
+        var guest = new ViewModelFixture(1, networkService: guestService);
+        host.ViewModel.OpenFriendGameCommand.Execute(null);
+        host.ViewModel.OpenNetworkLobbyCommand.Execute(null);
+        await NetworkLobbyTests.Invoke(host, host.ViewModel.CreateRoomCommand);
+        hostService.RaiseJoinRequested("Гость");
+        host.Dispatcher.RunAll();
+        await NetworkLobbyTests.Invoke(host, host.ViewModel.AcceptGuestCommand);
+        guest.ViewModel.OpenFriendGameCommand.Execute(null);
+        guest.ViewModel.OpenNetworkLobbyCommand.Execute(null);
+        guest.ViewModel.ManualAddress = "192.168.1.10";
+        guest.ViewModel.ManualPortText = "47820";
+        guest.ViewModel.ManualRoomCode = "1234";
+        await NetworkLobbyTests.Invoke(guest, guest.ViewModel.JoinManualCommand);
+        var pair = new Pair { Host = host, Guest = guest, HostService = hostService, GuestService = guestService, Start = start! };
+        return pair;
+    }
+
+    private static async Task Pump(params ViewModelFixture[] fixtures)
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            foreach (var fixture in fixtures)
+            {
+                fixture.Dispatcher.RunAll();
+            }
+
+            await Task.Delay(5);
+        }
+
+        foreach (var fixture in fixtures)
+        {
+            fixture.Dispatcher.RunAll();
+        }
+    }
+
+    private static async Task PlayHostTurnUntilAwaitingAsync(Pair pair)
+    {
+        var guard = 0;
+        while (!pair.Host.ViewModel.CanEndTurn && guard++ < 20)
+        {
+            var legal = pair.Host.ViewModel.Game.GetLegalMoves();
+            Assert.NotEmpty(legal);
+            var result = pair.Host.ViewModel.PlayMove(legal[0]);
+            Assert.True(result.IsSuccess, result.Error);
+            await Pump(pair.Host, pair.Guest);
+        }
+
+        Assert.True(pair.Host.ViewModel.CanEndTurn);
+    }
+
+    [Fact]
+    public async Task Ведущий_и_гость_получают_одно_стартовое_состояние()
+    {
+        var pair = await SetupAsync();
+
+        Assert.True(pair.Host.ViewModel.IsArenaOpen && pair.Host.ViewModel.IsNetworkHost);
+        Assert.True(pair.Guest.ViewModel.IsArenaOpen && pair.Guest.ViewModel.IsNetworkGuest);
+        Assert.Equal(pair.Host.ViewModel.OpeningDice, pair.Guest.ViewModel.Game.Dice);
+        Assert.Equal(PlayerColor.White, pair.Host.ViewModel.HumanPlayer);
+        Assert.Equal(PlayerColor.Black, pair.Guest.ViewModel.HumanPlayer);
+        Assert.False(pair.Host.ViewModel.CanRoll);
+        Assert.False(pair.Guest.ViewModel.CanRoll);
+    }
+
+    [Fact]
+    public async Task Ход_ведущего_приходит_гостю_снимком()
+    {
+        var pair = await SetupAsync();
+        var move = pair.Host.ViewModel.Game.GetLegalMoves()[0];
+
+        var result = pair.Host.ViewModel.PlayMove(move);
+        await Pump(pair.Host, pair.Guest);
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Equal(pair.Host.ViewModel.Game.Board, pair.Guest.ViewModel.Game.Board);
+        Assert.Equal(pair.Host.ViewModel.Game.RemainingDice, pair.Guest.ViewModel.Game.RemainingDice);
+    }
+
+    [Fact]
+    public async Task Гость_не_может_ходить_в_чужую_очередь()
+    {
+        var pair = await SetupAsync();
+        var result = pair.Guest.ViewModel.PlayMove(Move.Pass());
+
+        Assert.False(result.IsSuccess);
+        Assert.False(pair.Guest.ViewModel.CanPass);
+    }
+
+    [Fact]
+    public async Task После_окончания_хода_ведущего_гость_получает_свои_кубики()
+    {
+        var pair = await SetupAsync();
+        await PlayHostTurnUntilAwaitingAsync(pair);
+
+        pair.Host.ViewModel.EndTurn();
+        await Pump(pair.Host, pair.Guest);
+
+        Assert.Equal(PlayerColor.Black, pair.Guest.ViewModel.Game.CurrentPlayer);
+        Assert.NotNull(pair.Guest.ViewModel.Game.Dice);
+        Assert.True(pair.Guest.ViewModel.IsHumanTurnActive);
+        Assert.False(pair.Guest.ViewModel.CanEndTurn);
+    }
+
+    [Fact]
+    public async Task Ход_гостя_отправляется_запросом_и_применяется_после_снимка()
+    {
+        var pair = await SetupAsync();
+        await PlayHostTurnUntilAwaitingAsync(pair);
+        pair.Host.ViewModel.EndTurn();
+        await Pump(pair.Host, pair.Guest);
+        var move = pair.Guest.ViewModel.Game.GetLegalMoves()[0];
+        var before = pair.Guest.ViewModel.Game.Board;
+
+        var result = pair.Guest.ViewModel.PlayMove(move);
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Equal(before, pair.Guest.ViewModel.Game.Board);
+
+        await Pump(pair.Host, pair.Guest);
+
+        Assert.NotEqual(before, pair.Host.ViewModel.Game.Board);
+        Assert.Equal(pair.Host.ViewModel.Game.Board, pair.Guest.ViewModel.Game.Board);
+        Assert.False(pair.Guest.ViewModel.IsNetworkRequestPending);
+    }
+
+    [Fact]
+    public async Task Гость_завершает_свой_ход_запросом_ведущему()
+    {
+        var pair = await SetupAsync();
+        await PlayHostTurnUntilAwaitingAsync(pair);
+        pair.Host.ViewModel.EndTurn();
+        await Pump(pair.Host, pair.Guest);
+        var guard = 0;
+        while (!pair.Guest.ViewModel.CanEndTurn && guard++ < 20)
+        {
+            var legal = pair.Guest.ViewModel.Game.GetLegalMoves();
+            var result = pair.Guest.ViewModel.PlayMove(legal[0]);
+            Assert.True(result.IsSuccess, result.Error);
+            await Pump(pair.Host, pair.Guest);
+        }
+
+        Assert.True(pair.Guest.ViewModel.CanEndTurn);
+        pair.Guest.ViewModel.EndTurn();
+        await Pump(pair.Host, pair.Guest);
+
+        Assert.Equal(PlayerColor.White, pair.Guest.ViewModel.Game.CurrentPlayer);
+        Assert.False(pair.Guest.ViewModel.CanEndTurn);
+    }
+
+    [Fact]
+    public async Task Ведущий_отклоняет_запрос_не_в_свою_очередь()
+    {
+        var pair = await SetupAsync();
+
+        pair.HostService.RaiseMoveRequested(new[] { new NetworkMove { From = 1, To = 2, Die = 1 } });
+        pair.Host.Dispatcher.RunAll();
+        await Pump(pair.Host);
+
+        Assert.Contains("Сейчас не ваш ход.", pair.HostService.Rejections);
+    }
+
+    [Fact]
+    public async Task Отказ_ведущего_показывается_гостю()
+    {
+        var pair = await SetupAsync();
+        await PlayHostTurnUntilAwaitingAsync(pair);
+        pair.Host.ViewModel.EndTurn();
+        await Pump(pair.Host, pair.Guest);
+        pair.Guest.ViewModel.PlayMove(pair.Guest.ViewModel.Game.GetLegalMoves()[0]);
+        pair.GuestService.RaiseRequestRejected("Ход отклонён хостом.");
+        await Pump(pair.Guest);
+
+        Assert.Equal("Ход отклонён хостом.", pair.Guest.ViewModel.StatusText);
+        Assert.False(pair.Guest.ViewModel.IsNetworkRequestPending);
+    }
+
+    [Fact]
+    public async Task Обрыв_связи_помечает_партию_и_показывает_баннер()
+    {
+        var pair = await SetupAsync();
+
+        pair.GuestService.RaiseDisconnected("Соединение потеряно.");
+        await Pump(pair.Guest);
+
+        Assert.True(pair.Guest.ViewModel.IsNetworkDisconnected);
+        Assert.Equal("Соединение потеряно.", pair.Guest.ViewModel.NetworkDisconnectText);
+        Assert.Equal("Соединение потеряно.", pair.Guest.ViewModel.StatusText);
+    }
+
+    [Fact]
+    public async Task Возврат_на_главную_закрывает_сетевую_сессию()
+    {
+        var pair = await SetupAsync();
+
+        pair.Host.ViewModel.OpenHomeCommand.Execute(null);
+        await Pump(pair.Host);
+
+        Assert.True(pair.Host.ViewModel.IsHomeOpen);
+        Assert.False(pair.Host.ViewModel.IsNetworkGame);
+        Assert.True(pair.HostService.LeaveCalls >= 1);
+    }
+
+    [Fact]
+    public async Task Новая_партия_в_сети_не_запускает_ИИ()
+    {
+        var pair = await SetupAsync();
+
+        pair.Host.ViewModel.NewGame();
+
+        Assert.True(pair.Host.ViewModel.IsNetworkGame);
+        Assert.False(pair.Host.ViewModel.IsAiThinking);
+    }
+}

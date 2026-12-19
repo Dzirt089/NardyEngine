@@ -142,6 +142,32 @@ public sealed class ProductionTests
     }
 
     [Fact]
+    public void Релизный_workflow_публикует_манифест_обновлений()
+    {
+        var workflow = RepoFile(".github/workflows/release.yml");
+
+        Assert.All(
+            new[] { "tools/make-update-manifest.py", "gh release upload latest update.json", "gh release create latest update.json" },
+            token => Assert.Contains(token, workflow));
+    }
+
+    [Fact]
+    public void Android_имеет_разрешения_для_WiFi_и_установки_обновлений()
+    {
+        var manifest = RepoFile("src/Nardy.App.Android/AndroidManifest.xml");
+
+        Assert.All(
+            new[]
+            {
+                "android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
+                "android.permission.ACCESS_WIFI_STATE", "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+                "android.permission.REQUEST_INSTALL_PACKAGES", "ru.nardyengine.app.fileprovider",
+                "@xml/file_paths", "android.hardware.wifi\" android:required=\"false\"",
+            },
+            token => Assert.Contains(token, manifest));
+    }
+
+    [Fact]
     public void Версия_в_Android_совпадает_с_версией_продукта()
     {
         var project = RepoFile("src/Nardy.App.Android/Nardy.App.Android.csproj");

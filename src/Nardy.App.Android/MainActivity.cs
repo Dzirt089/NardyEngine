@@ -1,6 +1,8 @@
 using Android.App;
 using Android.Content.PM;
+using Android.Net.Wifi;
 using Android.OS;
+using Android.Util;
 using Android.Views;
 using Avalonia;
 using Avalonia.Android;
@@ -8,7 +10,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Nardy.App.Android.Logging;
 using Nardy.App.Android.Services;
+using Nardy.App.Android.Updates;
 using Nardy.App.Services;
+using Nardy.App.Services.Updates;
 using Nardy.App.ViewModels;
 
 namespace Nardy.App.Android;
@@ -27,9 +31,12 @@ public sealed class MainActivity : AvaloniaMainActivity
     private const string SettingsFile = "settings.json";
     private const string HistoryFile = "history.json";
     private const string LogsFolder = "logs";
+    private const string LogTag = "Nardy";
+    private WifiManager.MulticastLock? _multicastLock;
 
     /// <summary>
-    /// Создаёт активность. После базовой инициализации включает режим «не гасить экран» на время работы приложения.
+    /// Создаёт активность. После базовой инициализации включает режим «не гасить экран» на время работы приложения
+    /// и удерживает MulticastLock для UDP-поиска комнат в Wi-Fi (спека 26).
     /// </summary>
     /// <param name="savedInstanceState">Сохранённое состояние активности.</param>
     protected override void OnCreate(Bundle? savedInstanceState)
@@ -38,6 +45,30 @@ public sealed class MainActivity : AvaloniaMainActivity
         // Ориентация не задаётся: обе раскладки (портрет и ландшафт) полноценны, экран следует датчику.
         // Экран не должен гаснуть во время партии: флаг окна действует, пока активность на экране.
         Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
+        try
+        {
+            var wifi = (WifiManager?)GetSystemService(WifiService);
+            _multicastLock = wifi?.CreateMulticastLock("nardy-wifi");
+            _multicastLock?.SetReferenceCounted(false);
+            _multicastLock?.Acquire();
+        }
+        catch (Java.Lang.SecurityException ex)
+        {
+            Log.Warn(LogTag, "MulticastLock недоступен: " + ex.Message);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnDestroy()
+    {
+        if (_multicastLock?.IsHeld == true)
+        {
+            _multicastLock.Release();
+        }
+
+        _multicastLock?.Dispose();
+        _multicastLock = null;
+        base.OnDestroy();
     }
 
     /// <inheritdoc />
@@ -63,6 +94,7 @@ public sealed class MainActivity : AvaloniaMainActivity
                 AndroidEvaluatorSetup.Create(OpenAsset, sp.GetRequiredService<ILoggerFactory>().CreateLogger("EvaluatorSetup")));
             services.AddSingleton<IGameFeedback>(sp =>
                 new AndroidFeedback(ApplicationContext!, sp.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(AndroidFeedback))));
+            services.AddSingleton<IUpdateInstaller>(_ => new AndroidUpdateInstaller(ApplicationContext!));
         });
         return AppComposition.CreateAppBuilder(provider).UseAndroid();
     }

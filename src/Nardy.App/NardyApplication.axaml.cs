@@ -54,6 +54,8 @@ public sealed partial class NardyApplication : Application
 
             // Спека 24: приложение открывается главным экраном с выбором режима; настройку и партию открывает карточка.
             viewModel.OpenHome();
+            // Спека 26: тихая проверка обновлений при запуске; ошибки не показываются, только журнал.
+            _ = viewModel.CheckUpdatesOnStartAsync();
         }
 
         base.OnFrameworkInitializationCompleted();
