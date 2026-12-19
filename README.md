@@ -1,1 +1,109 @@
-# NardyEngine
+# Nardy Engine — нарды на C# и .NET 8
+
+<p align="center">
+  <img src="store/icon-192.png" width="128" alt="Иконка Nardy Engine" />
+</p>
+
+Короткие и длинные нарды против компьютера для Windows, Linux, macOS и Android. Написан на C# 12 / .NET 8,
+интерфейс — на Avalonia 11, доска рисуется SkiaSharp. Соперник — от случайных ходов и эвристики до нейросети
+wildbg (ONNX Runtime). Работает полностью офлайн: сеть, аккаунт, реклама и покупки не используются.
+
+## Возможности
+
+- **Короткие и длинные нарды** с полным набором правил: бар, выброс, «больше пяти шашек в пункте — проход запрещён»,
+  обязательное использование обеих костей, розыгрыш первого хода.
+- **Девять уровней соперника** — от «Без разряда / Новичок» до «КМС / Гроссмейстер»: случайные ходы, эвристика,
+  MCTS и нейро-MCTS с честной подписью механики.
+- **Наставник**: «Подсказка» показывает лучший ход стрелками, после «Закончить ход» — оценка хода и разбор ошибок.
+- **Ощущение игры**: три отделки доски, скорость анимаций, номера пунктов, стрелки соперника, звук и вибрация,
+  светлая и тёмная темы.
+- **Десктоп и мобильные**: на широком экране — журнал ходов и перетаскивание шашек, окно помнит размер и положение;
+  на Android — портрет и ландшафт по датчику.
+- **Прогресс**: итоги партии с графиком пипсов и удачей кубиков, история партий, счёт против уровня.
+- **Первое знакомство**: обучение из 4 шагов при первом запуске, в лобби — кнопка «Обучение».
+
+## Скриншоты
+
+Скриншоты этапа 22 лежат в `artifacts/` (папка не входит в git, снимки делаются при проверке сборки):
+
+| Файл | Что видно |
+|---|---|
+| `artifacts/stage22-tutorial.png` | Обучение при первом запуске |
+| `artifacts/stage22-desktop-lobby.png` | Лобби Desktop |
+| `artifacts/stage22-details-version.png` | Шторка «Подробности» с версией |
+| `artifacts/stage22-android-game.png` | Партия на Android (портрет) |
+| `artifacts/stage22-android-landscape.png` | Партия на Android (ландшафт, журнал ходов) |
+
+## Требования
+
+- .NET SDK 8.0.428+ (`global.json`, roll-forward на feature-версии).
+- Для Android: workload `dotnet workload install android`, JDK 17, Android SDK API 34 (miniSdk 24).
+- Для ключевых опций Android: `tools/make-icons.ps1` требует Windows PowerShell 5.1.
+
+## Сборка и запуск
+
+```powershell
+dotnet build NardyEngine.sln --no-restore -m:1
+dotnet run --project src\Nardy.App.Desktop
+```
+
+Проверочные режимы Desktop без окна:
+
+```powershell
+src\Nardy.App.Desktop\bin\Debug\net8.0\Nardy.App.Desktop.exe --smoke
+src\Nardy.App.Desktop\bin\Debug\net8.0\Nardy.App.Desktop.exe --render artifacts\board.png
+```
+
+Полная проверка: `.\check.ps1` (Windows PowerShell) или `./check.sh` (Linux/macOS) — сборка, тесты по проектам,
+`--smoke` и `--render`.
+
+Android (проект не входит в `NardyEngine.sln`):
+
+```powershell
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+dotnet build src\Nardy.App.Android -c Release -m:1
+```
+
+Модели `models/*.onnx` (wildbg, CC0 1.0) хранятся в git; для нейроуровней в Android-APK нужны
+`src\Nardy.App.Android\NativeLibs\arm64-v8a|armeabi-v7a\libonnxruntime.so` — в git их нет, CI и `--smoke` Desktop
+восстанавливают их из полного пакета `Microsoft.ML.OnnxRuntime` (инструкция в `docs/05-development.md` и D-026).
+
+## Структура
+
+| Путь | Назначение |
+|---|---|
+| `src/Nardy.Core` | доска, ходы, правила, кубики, подсчёт очков, `GameState` |
+| `src/Nardy.AI` | выбор хода: эвристики, MCTS, оценка позиции |
+| `src/Nardy.AI.Onnx` | нейросетевые оценщики (ONNX Runtime) |
+| `src/Nardy.Problems` | задачи и уроки |
+| `src/Nardy.App` | Avalonia: виды, модели представления, сервисы, доска SkiaSharp |
+| `src/Nardy.App.Desktop` | голова Desktop (Windows/Linux/macOS) |
+| `src/Nardy.App.Android` | голова Android |
+| `tests/Nardy.Tests`, `tests/Nardy.App.Tests` | xUnit-тесты Core/AI и App |
+| `models/` | модели wildbg (CC0 1.0) |
+| `tools/`, `store/` | иконки (`make-icons.ps1`), материалы для магазинов |
+| `docs/` | спеки, планы, `docs/05-development.md`, `docs/release-signing.md` |
+| `DECISIONS.md` | принятые решения D-001…D-030 |
+
+## Релизы и CI/CD
+
+- **CI** (`.github/workflows/ci.yml`): каждый push в `main` и pull request — сборка, тесты, `--smoke`, `--render`
+  на Ubuntu и Windows; отдельно — сборка Android Release.
+- **Release** (`.github/workflows/release.yml`): каждый push/слияние в `main` выпускает новую версию
+  `0.2-preview.<номер запуска>` и тег `v0.2-preview.<номер запуска>` (prerelease), а тег `vX` — стабильный релиз.
+  В GitHub Release прикладываются архивы Desktop (win-x64, linux-x64, osx-arm64, osx-x64) и подписанный Android APK.
+  Подробности — `docs/release-signing.md` и `docs/05-development.md`.
+
+## Подпись Android и ключи
+
+- Release-APK из CI подписывается постоянным релизным ключом из секретов репозитория
+  (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).
+- Ключи и пароли в git не хранятся. Резервная копия ключа владельца лежит рядом с папкой проекта вне репозитория
+  (например, `D:\Harness\Work\NardyEngine-keys\`) — как создавать и ротировать ключ, см. `docs/release-signing.md`.
+- Локальная Release-сборка без переменных подписывается проектным отладочным ключом
+  `src/Nardy.App.Android/Xamarin/Mono for Android/debug.keystore` (в `.gitignore`).
+
+## Лицензия
+
+Код распространяется по лицензии MIT — см. `LICENSE` (Copyright (c) 2026 Илья). Лицензии библиотек и моделей —
+в `THIRD-PARTY-NOTICES.md`.

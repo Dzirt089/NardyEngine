@@ -34,8 +34,11 @@ dotnet build NardyEngine.sln $restore_flag -m:1 $build_flag
 if [[ $skip_tests -eq 1 ]]; then
   echo "== test: пропущено (--skip-tests)"
 else
-  echo "== test"
-  dotnet test NardyEngine.sln $restore_flag --no-build -m:1
+  # Тесты — по проектам, а не по решению: параллельные сборщики тестов на решении ловят гонку таймаута 60 с в UI-тестах.
+  echo "== test: Nardy.Tests"
+  dotnet test tests/Nardy.Tests/Nardy.Tests.csproj $restore_flag --no-build -m:1
+  echo "== test: Nardy.App.Tests"
+  dotnet test tests/Nardy.App.Tests/Nardy.App.Tests.csproj $restore_flag --no-build -m:1
 fi
 
 if [[ $skip_render -eq 1 ]]; then

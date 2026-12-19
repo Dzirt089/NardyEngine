@@ -1,8 +1,41 @@
-# Подпись сборок Nardy Engine (этап 22, §4)
+# Подпись сборок Nardy Engine (этап 22, §4; этап 23)
 
 Ключи и пароли **не хранятся в git**: отладочный ключ `src/Nardy.App.Android/Xamarin/` указан в `.gitignore`,
 постоянный релизный ключ живёт в секретах GitHub Actions. Случайно закоммиченный ключ считается скомпрометированным
 и заменяется по чек-листу ротации ниже.
+
+## Резервная копия ключей рядом с папкой проекта (этап 23)
+
+Постоянный релизный ключ создан 19.12.2026 (PKCS12, alias `nardy-release`, RSA 2048, 10 000 дней).
+Кроме секретов GitHub, его резервная копия лежит **рядом с папкой проекта, вне репозитория**:
+
+```
+D:\Harness\Work\NardyEngine-keys\
+  nardy-release.jks          — сам ключ (PKCS12)
+  nardy-release.jks.b64      — тот же файл в base64 для секрета ANDROID_KEYSTORE_BASE64
+  credentials.txt            — alias, пароли, отпечаток SHA-256, дата создания
+  README.txt                 — что это и как восстановить
+```
+
+- Папка имеет ACL только для текущего пользователя, `SYSTEM` и администраторов (`icacls`).
+- Копировать файлы в `D:\Harness\Work\NardyEngine\` нельзя: репозиторий публичный.
+- `nardy-release.jks.b64` загружается в секрет `ANDROID_KEYSTORE_BASE64` (`gh secret set`).
+- Отпечаток SHA-256 из `credentials.txt` должен совпадать с `Signer #1 certificate SHA-256 digest` из
+  `apksigner verify --print-certs` у APK из GitHub Release.
+
+Автовыпуск: каждый push в `main` запускает `.github/workflows/release.yml`, который подписывает Android APK
+постоянным ключом из секретов, перечисленных в §3, и прикладывает его к GitHub Release вместе с Desktop-архивами.
+
+Локальная сборка с постоянным ключом из резервной копии (подставить пароли из `credentials.txt`):
+
+```powershell
+dotnet build src\Nardy.App.Android -c Release -m:1 `
+  -p:AndroidKeyStore=true `
+  -p:AndroidSigningKeyStore=D:\Harness\Work\NardyEngine-keys\nardy-release.jks `
+  -p:AndroidSigningKeyAlias=nardy-release `
+  -p:AndroidSigningKeyPass=<пароль> `
+  -p:AndroidSigningStorePass=<пароль>
+```
 
 ## 1. Desktop
 

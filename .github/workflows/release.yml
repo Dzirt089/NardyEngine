@@ -2,13 +2,75 @@ name: Release
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Версия релиза (например 0.2.0 или 0.2-preview.1); пусто — авто по номеру запуска'
+        required: false
+        default: ''
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      android_version_name: ${{ steps.v.outputs.android_name }}
+      android_version_code: ${{ steps.v.outputs.android_code }}
+    steps:
+      - name: Вычислить версию и тег
+        id: v
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            tag="${GITHUB_REF_NAME}"
+            version="${tag#v}"
+          elif [[ -n "${INPUT_VERSION}" ]]; then
+            version="${INPUT_VERSION}"
+            tag="v${version}"
+          else
+            version="0.2-preview.${GITHUB_RUN_NUMBER}"
+            tag="v${version}"
+          fi
+          if [[ "$version" == *-* ]]; then prerelease="true"; else prerelease="false"; fi
+          if [[ "$version" =~ ^([0-9]+)\.([0-9]+)-preview\.([0-9]+)$ ]]; then
+            android_name="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+          elif [[ "$version" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+            android_name="$version"
+          else
+            android_name="0.2.${GITHUB_RUN_NUMBER}"
+          fi
+          android_code="${GITHUB_RUN_NUMBER}"
+          {
+            echo "version=${version}"
+            echo "tag=${tag}"
+            echo "prerelease=${prerelease}"
+            echo "android_name=${android_name}"
+            echo "android_code=${android_code}"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Версия релиза"
+            echo "- версия: \`${version}\`"
+            echo "- тег: \`${tag}\`"
+            echo "- prerelease: \`${prerelease}\`"
+            echo "- Android: \`${android_name}\` (код ${android_code})"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   publish:
+    needs: version
     strategy:
       fail-fast: false
       matrix:
@@ -26,7 +88,10 @@ jobs:
           dotnet-version: 8.0.x
       - name: Публикация (self-contained)
         shell: bash
-        run: dotnet publish src/Nardy.App.Desktop -c Release -r ${{ matrix.rid }} --self-contained true -o publish/${{ matrix.rid }}
+        run: |
+          dotnet publish src/Nardy.App.Desktop -c Release -r ${{ matrix.rid }} --self-contained true \
+            -p:Version=${{ needs.version.outputs.version }} \
+            -o publish/${{ matrix.rid }}
       - name: Проверка --smoke на опубликованной сборке
         if: matrix.smoke
         shell: bash
@@ -37,18 +102,23 @@ jobs:
           "$exe" --smoke
       - name: Архив
         shell: bash
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
           mkdir -p dist
           if [[ "${{ matrix.os }}" == windows-* ]]; then
-            7z a "dist/NardyEngine-${{ github.ref_name }}-${{ matrix.rid }}.zip" "./publish/${{ matrix.rid }}/*"
+            7z a "dist/NardyEngine-${TAG}-${{ matrix.rid }}.zip" "./publish/${{ matrix.rid }}/*"
           else
-            (cd publish/${{ matrix.rid }} && zip -r "../../dist/NardyEngine-${{ github.ref_name }}-${{ matrix.rid }}.zip" .)
+            (cd publish/${{ matrix.rid }} && zip -r "../../dist/NardyEngine-${TAG}-${{ matrix.rid }}.zip" .)
           fi
-      - uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@v4
         with:
-          files: dist/*.zip
+          name: desktop-${{ matrix.rid }}
+          path: dist/*.zip
+          if-no-files-found: error
 
   android:
+    needs: version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -61,6 +131,22 @@ jobs:
           dotnet-version: 8.0.x
       - name: Workload android
         run: dotnet workload install android
+      - name: Нативный ONNX Runtime для Android
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/.*Include="Microsoft.ML.OnnxRuntime" Version="\([^"]*\)".*/\1/p' src/Directory.Packages.props | head -n1)"
+          echo "Microsoft.ML.OnnxRuntime ${version}"
+          curl -fsSL -o "$RUNNER_TEMP/ort.nupkg" \
+            "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/${version}/microsoft.ml.onnxruntime.${version}.nupkg"
+          mkdir -p "$RUNNER_TEMP/ort"
+          unzip -q -o "$RUNNER_TEMP/ort.nupkg" 'runtimes/android/native/onnxruntime.aar' -d "$RUNNER_TEMP/ort"
+          unzip -q -o "$RUNNER_TEMP/ort/runtimes/android/native/onnxruntime.aar" 'jni/*/libonnxruntime.so' -d "$RUNNER_TEMP/ort/aar"
+          for abi in arm64-v8a armeabi-v7a; do
+            mkdir -p "src/Nardy.App.Android/NativeLibs/${abi}"
+            cp "$RUNNER_TEMP/ort/aar/jni/${abi}/libonnxruntime.so" "src/Nardy.App.Android/NativeLibs/${abi}/"
+          done
+          ls -l src/Nardy.App.Android/NativeLibs/*/libonnxruntime.so
       - name: Восстановить ключ подписи из секретов
         id: signing
         shell: bash
@@ -68,7 +154,7 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > "$RUNNER_TEMP/release.keystore"
             echo "store=$RUNNER_TEMP/release.keystore" >> "$GITHUB_OUTPUT"
             echo "::notice::Android подписывается постоянным ключом из секретов"
           else
@@ -82,23 +168,69 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           SIGNING_STORE: ${{ steps.signing.outputs.store }}
+          VERSION: ${{ needs.version.outputs.version }}
+          ANDROID_VERSION_NAME: ${{ needs.version.outputs.android_version_name }}
+          ANDROID_VERSION_CODE: ${{ needs.version.outputs.android_version_code }}
         run: |
+          set -euo pipefail
+          common=(
+            -p:Version="$VERSION"
+            -p:ApplicationDisplayVersion="$ANDROID_VERSION_NAME"
+            -p:ApplicationVersion="$ANDROID_VERSION_CODE"
+          )
           if [ -n "$SIGNING_STORE" ]; then
-            dotnet build src/Nardy.App.Android -c Release -m:1 \
+            dotnet build src/Nardy.App.Android -c Release -m:1 "${common[@]}" \
               -p:AndroidKeyStore=true \
               -p:AndroidSigningKeyStore="$SIGNING_STORE" \
               -p:AndroidSigningKeyAlias="$ANDROID_KEY_ALIAS" \
               -p:AndroidSigningKeyPass="$ANDROID_KEY_PASSWORD" \
               -p:AndroidSigningStorePass="$ANDROID_KEYSTORE_PASSWORD"
           else
-            dotnet build src/Nardy.App.Android -c Release -m:1
+            dotnet build src/Nardy.App.Android -c Release -m:1 "${common[@]}"
           fi
       - name: Архив APK
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p dist
           cp src/Nardy.App.Android/bin/Release/net8.0-android34.0/ru.nardyengine.app-Signed.apk \
-             "dist/NardyEngine-${{ github.ref_name }}-android.apk"
-      - uses: softprops/action-gh-release@v2
+             "dist/NardyEngine-${{ needs.version.outputs.tag }}-android.apk"
+      - uses: actions/upload-artifact@v4
         with:
-          files: dist/NardyEngine-*-android.apk
+          name: android-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+  release:
+    needs: [version, publish, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Проверить список файлов релиза
+        shell: bash
+        run: ls -lh dist
+      - name: Создать или обновить GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          flags=()
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          elif gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
+              --title "Nardy Engine ${TAG}" --generate-notes "${flags[@]}"
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "Nardy Engine ${TAG}" --generate-notes "${flags[@]}"
+          fi

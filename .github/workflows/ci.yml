@@ -33,10 +33,8 @@ jobs:
           if-no-files-found: ignore
 
   android:
-    # Отдельная задача: Android-проект в NardyEngine.sln не входит (D-012). Не проверялась в песочнице;
-    # continue-on-error убрать после первого успешного запуска.
+    # Отдельная задача: Android-проект в NardyEngine.sln не входит (D-012).
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -48,6 +46,22 @@ jobs:
           java-version: '17'
       - name: Нагрузка android
         run: dotnet workload install android
+      - name: Нативный ONNX Runtime для Android
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/.*Include="Microsoft.ML.OnnxRuntime" Version="\([^"]*\)".*/\1/p' src/Directory.Packages.props | head -n1)"
+          echo "Microsoft.ML.OnnxRuntime ${version}"
+          curl -fsSL -o "$RUNNER_TEMP/ort.nupkg" \
+            "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/${version}/microsoft.ml.onnxruntime.${version}.nupkg"
+          mkdir -p "$RUNNER_TEMP/ort"
+          unzip -q -o "$RUNNER_TEMP/ort.nupkg" 'runtimes/android/native/onnxruntime.aar' -d "$RUNNER_TEMP/ort"
+          unzip -q -o "$RUNNER_TEMP/ort/runtimes/android/native/onnxruntime.aar" 'jni/*/libonnxruntime.so' -d "$RUNNER_TEMP/ort/aar"
+          for abi in arm64-v8a armeabi-v7a; do
+            mkdir -p "src/Nardy.App.Android/NativeLibs/${abi}"
+            cp "$RUNNER_TEMP/ort/aar/jni/${abi}/libonnxruntime.so" "src/Nardy.App.Android/NativeLibs/${abi}/"
+          done
+          ls -l src/Nardy.App.Android/NativeLibs/*/libonnxruntime.so
       - name: Платформа Android SDK API 34
         run: dotnet build src/Nardy.App.Android -t:InstallAndroidDependencies -f net8.0-android34.0 -p:AcceptAndroidSDKLicenses=True -p:AndroidSdkDirectory=$HOME/android-sdk
       - name: Сборка Android

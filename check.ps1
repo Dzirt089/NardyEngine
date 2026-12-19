@@ -20,7 +20,11 @@ if ($Restore) { Step 'restore' { dotnet restore NardyEngine.sln } }
 Step 'build' { dotnet build NardyEngine.sln @restoreFlag -m:1 @buildFlag }
 
 if ($SkipTests) { Write-Host '== test: пропущено (-SkipTests)' }
-else { Step 'test' { dotnet test NardyEngine.sln @restoreFlag --no-build -m:1 } }
+else {
+    # Тесты — по проектам, а не по решению: параллельные сборщики тестов на решении ловят гонку таймаута 60 с в UI-тестах.
+    Step 'test: Nardy.Tests' { dotnet test tests/Nardy.Tests/Nardy.Tests.csproj @restoreFlag --no-build -m:1 }
+    Step 'test: Nardy.App.Tests' { dotnet test tests/Nardy.App.Tests/Nardy.App.Tests.csproj @restoreFlag --no-build -m:1 }
+}
 
 if ($SkipRender) { Write-Host '== smoke/render: пропущено (-SkipRender)' }
 else {
