@@ -25,9 +25,13 @@ public sealed partial class MainViewModel
         get
         {
             var difference = _humanDice.Pips - _opponentDice.Pips;
-            return string.Create(
-                CultureInfo.CurrentCulture,
-                $"Кубики: вы выбросили {_humanDice.Pips}, соперник {_opponentDice.Pips} (разница {difference:+0;-0;0})");
+            return IsFriendGame
+                ? string.Create(
+                    CultureInfo.CurrentCulture,
+                    $"Кубики: Белые выбросили {_humanDice.Pips}, Чёрные {_opponentDice.Pips} (разница {difference:+0;-0;0})")
+                : string.Create(
+                    CultureInfo.CurrentCulture,
+                    $"Кубики: вы выбросили {_humanDice.Pips}, соперник {_opponentDice.Pips} (разница {difference:+0;-0;0})");
         }
     }
 
@@ -89,6 +93,11 @@ public sealed partial class MainViewModel
     private void RecordGame()
     {
         _gameRecorded = true;
+        if (IsFriendGame)
+        {
+            return;
+        }
+
         var record = new GameRecord(
             _time.GetUtcNow(),
             SelectedVariant.Variant.Name,

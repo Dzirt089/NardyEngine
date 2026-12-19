@@ -27,7 +27,7 @@ public sealed partial class MainViewModel
             return;
         }
 
-        _moveLog.Add(FormatMoveLogEntry(_human, _pendingHumanMoves));
+        _moveLog.Add(FormatMoveLogEntry(IsFriendGame ? _turnActor : _human, _pendingHumanMoves));
         _pendingHumanMoves.Clear();
         OnPropertyChanged(nameof(HasMoveLog));
     }

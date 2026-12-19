@@ -43,6 +43,23 @@ public sealed partial class MainViewModel
         _openingDice = dice;
         var first = dice.First > dice.Second ? PlayerColor.White : PlayerColor.Black;
         _game = new GameState(_game.Rules, _game.Board, first);
+        if (IsFriendGame)
+        {
+            _turnActor = first;
+            var friendSummary = FriendOpeningSummary(dice, first);
+            var friendRolled = _game.Roll(dice);
+            if (friendRolled.IsFailure)
+            {
+                StatusText = friendRolled.Error;
+                Refresh();
+                return;
+            }
+
+            BeginHumanTurn(dice);
+            StatusText = $"{friendSummary} {StatusText}";
+            return;
+        }
+
         var summary = OpeningSummary(dice, first);
         if (first == _ai)
         {

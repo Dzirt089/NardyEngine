@@ -43,26 +43,32 @@ public sealed partial class MainViewModel
     /// <summary>Текст главной кнопки.</summary>
     public string PrimaryActionText => IsGameOver ? NewGameActionText : CanEndTurn ? EndTurnActionText : RollActionText;
 
-    /// <summary>Заголовок плашки человека, например «Вы · Белые».</summary>
-    public string HumanPlateTitle => HumanPlatePrefix + ColorTitles[_human];
+    /// <summary>Заголовок плашки человека, например «Вы · Белые»; в партии с другом — «Белые».</summary>
+    public string HumanPlateTitle => IsFriendGame ? ColorTitles[PlayerColor.White] : HumanPlatePrefix + ColorTitles[_human];
 
-    /// <summary>Заголовок плашки соперника, например «Соперник · Чёрные».</summary>
-    public string OpponentPlateTitle => OpponentPlatePrefix + ColorTitles[_ai];
+    /// <summary>Заголовок плашки соперника, например «Соперник · Чёрные»; в партии с другом — «Чёрные».</summary>
+    public string OpponentPlateTitle => IsFriendGame ? ColorTitles[PlayerColor.Black] : OpponentPlatePrefix + ColorTitles[_ai];
 
     /// <summary>Пипсы человека для плашки.</summary>
-    public string HumanPipText => PipText(_human);
+    public string HumanPipText => PipText(IsFriendGame ? PlayerColor.White : _human);
 
     /// <summary>Пипсы соперника для плашки.</summary>
-    public string OpponentPipText => PipText(_ai);
+    public string OpponentPipText => PipText(IsFriendGame ? PlayerColor.Black : _ai);
 
     /// <summary>Человек играет Белыми: плашки рисуют шашки нужного цвета.</summary>
-    public bool IsHumanWhite => _human == PlayerColor.White;
+    public bool IsHumanWhite => IsFriendGame || _human == PlayerColor.White;
 
-    /// <summary>Сейчас ход человека: его плашка подсвечена.</summary>
-    public bool IsHumanTurnActive => !IsGameOver && (IsHumanTurn || _awaitingEndTurn);
+    /// <summary>Сейчас ход человека (в партии с другом — Белых): его плашка подсвечена.</summary>
+    public bool IsHumanTurnActive => !IsGameOver && (IsFriendGame ? ActiveFriendColor == PlayerColor.White : IsHumanTurn || _awaitingEndTurn);
 
-    /// <summary>Сейчас ход соперника: его плашка подсвечена.</summary>
-    public bool IsOpponentTurnActive => !IsGameOver && !IsHumanTurn && !_awaitingEndTurn;
+    /// <summary>Сейчас ход соперника (в партии с другом — Чёрных): его плашка подсвечена.</summary>
+    public bool IsOpponentTurnActive => !IsGameOver && (IsFriendGame ? ActiveFriendColor == PlayerColor.Black : !IsHumanTurn && !_awaitingEndTurn);
+
+    /// <summary>Подпись первой линии графика пипсов и первой плашки итога.</summary>
+    public string FirstPlayerLegend => IsFriendGame ? "Белые" : "вы";
+
+    /// <summary>Подпись второй линии графика пипсов и второй плашки итога.</summary>
+    public string SecondPlayerLegend => IsFriendGame ? "Чёрные" : "соперник";
 
     /// <summary>Показывает экран настройки партии для выбранного режима и варианта.</summary>
     public void OpenLobby() => SetScreen(AppScreen.Lobby);
@@ -121,6 +127,10 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(IsHumanWhite));
         OnPropertyChanged(nameof(IsHumanTurnActive));
         OnPropertyChanged(nameof(IsOpponentTurnActive));
+        OnPropertyChanged(nameof(FirstPlayerLegend));
+        OnPropertyChanged(nameof(SecondPlayerLegend));
+        OnPropertyChanged(nameof(IsFriendGame));
+        OnPropertyChanged(nameof(IsAiMode));
         RefreshTurn();
     }
 }

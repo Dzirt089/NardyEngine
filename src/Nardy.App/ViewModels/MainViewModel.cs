@@ -49,6 +49,7 @@ public sealed partial class MainViewModel : ViewModelBase
     private readonly List<int> _lastMovePoints = new();
 
     private PlayerColor _human = PlayerColor.White;
+    private PlayerColor _turnActor = PlayerColor.White;
     private readonly IGameHistoryStore _history;
     private readonly TimeProvider _time;
     private PlayerColor _ai = PlayerColor.Black;
@@ -207,7 +208,7 @@ public sealed partial class MainViewModel : ViewModelBase
 
     /// <summary>Выбран нейроуровень при готовой модели — в шапке показывается бейдж «нейро».</summary>
     public bool IsNeuralOpponent =>
-        _evaluators.GetEvaluator(SelectedVariant.Variant) is { IsReady: true } && SelectedLevel.Level.NeuralNetworkRequired;
+        !IsFriendGame && _evaluators.GetEvaluator(SelectedVariant.Variant) is { IsReady: true } && SelectedLevel.Level.NeuralNetworkRequired;
 
     /// <summary>Строка версии для шторки «Подробности» (спека 22, §3).</summary>
     public string VersionText => AppVersion.Display;
@@ -422,7 +423,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public GameState Game => _game;
 
     /// <summary>Можно бросить кубики.</summary>
-    public bool CanRoll => _selector is not null && !IsAiThinking && !IsGameOver && IsHumanTurn && _game.Dice is null;
+    public bool CanRoll => (IsFriendGame || _selector is not null) && !IsAiThinking && !IsGameOver && IsHumanTurn && _game.Dice is null;
 
     /// <summary>Можно пропустить ход: кубики брошены, ходов нет.</summary>
     public bool CanPass => !IsAiThinking && !IsGameOver && IsHumanTurn && _game.Dice is not null && _game.GetLegalMoves().Count == 0;
@@ -456,7 +457,7 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>Команда клика по доске; параметр — <see cref="BoardHit"/>.</summary>
     public DelegateCommand BoardClickCommand => _boardClickCommand;
 
-    private bool IsHumanTurn => _game.CurrentPlayer == _human;
+    private bool IsHumanTurn => IsFriendGame ? !IsGameOver && !_awaitingEndTurn : _game.CurrentPlayer == _human;
 
     /// <summary>Начинает новую партию с выбранными вариантом, уровнем и цветом; если человек играет Чёрными, ИИ ходит первым.</summary>
     public void NewGame()
@@ -471,7 +472,7 @@ public sealed partial class MainViewModel : ViewModelBase
     /// </summary>
     public void Start()
     {
-        if (!IsArenaOpen || IsAiThinking || IsGameOver || _game.Dice is not null || _selector is null || _awaitingEndTurn)
+        if (!IsArenaOpen || IsAiThinking || IsGameOver || _game.Dice is not null || (!IsFriendGame && _selector is null) || _awaitingEndTurn)
         {
             return;
         }
@@ -479,6 +480,10 @@ public sealed partial class MainViewModel : ViewModelBase
         if (_openingPending)
         {
             PlayOpening();
+        }
+        else if (IsFriendGame)
+        {
+            StartFriendTurn();
         }
         else if (_game.CurrentPlayer == _ai)
         {
@@ -502,12 +507,18 @@ public sealed partial class MainViewModel : ViewModelBase
         _awaitingEndTurn = false;
         _reviewText = null;
         AppendHumanMoveLog();
-        if (_turnStart is { } start)
+        if (!IsFriendGame && _turnStart is { } start)
         {
             ReviewTurn(start);
         }
 
         _turnStart = null;
+        if (IsFriendGame)
+        {
+            StartFriendTurn();
+            return;
+        }
+
         StartAiTurn();
     }
 
@@ -517,6 +528,11 @@ public sealed partial class MainViewModel : ViewModelBase
         if (!CanRoll)
         {
             return;
+        }
+
+        if (IsFriendGame)
+        {
+            _turnActor = _game.CurrentPlayer;
         }
 
         _openingPending = false;
@@ -535,11 +551,12 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <param name="dice">Кубики этого хода.</param>
     private void BeginHumanTurn(Dice dice)
     {
+        var actor = IsFriendGame ? _turnActor : _human;
         _rollId++;
         _rollByHuman = true;
-        CountRoll(_human, dice);
+        CountRoll(actor, dice);
 
-        _turnStart = new TurnStart(_game.Board, dice, _lastMovePoints.ToArray(), _lastMoveArrows.ToArray(), _lastMover, _movesPlayed, _hitsWhite, _hitsBlack);
+        _turnStart = new TurnStart(_game.Board, dice, _lastMovePoints.ToArray(), _lastMoveArrows.ToArray(), _lastMover, _movesPlayed, _hitsWhite, _hitsBlack, actor);
         ClearSelection();
         StatusText = _game.GetLegalMoves().Count == 0
             ? "Ходов нет: нажмите «Пропустить ход»."
@@ -567,7 +584,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
 
         _awaitingEndTurn = false;
-        _game = new GameState(_game.Rules, start.Board, _human);
+        _game = new GameState(_game.Rules, start.Board, start.Actor);
         _game.Roll(start.Dice);
         _lastMovePoints.Clear();
         _lastMovePoints.AddRange(start.LastMovePoints);
@@ -579,7 +596,12 @@ public sealed partial class MainViewModel : ViewModelBase
         _hitsWhite = start.HitsWhite;
         _hitsBlack = start.HitsBlack;
         _previousBoard = start.Board;
-        _previousBarOpponent = start.Board.BarCount(_human.Opponent());
+        _previousBarOpponent = start.Board.BarCount(start.Actor.Opponent());
+        if (IsFriendGame)
+        {
+            _turnActor = start.Actor;
+        }
+
         ClearSelection();
         StatusText = "Ход отменён: выберите шашку.";
         Refresh();
@@ -607,6 +629,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
 
         ClearSelection();
+        var actor = IsFriendGame ? _turnActor : _human;
         var result = MoveResult.Failure(steps[0], "Ход не задан.");
         var passed = false;
         foreach (var move in steps)
@@ -621,10 +644,10 @@ public sealed partial class MainViewModel : ViewModelBase
             }
 
             passed = move.IsPass;
-            MarkLastMove(move, _human);
-            CountStep(_human);
+            MarkLastMove(move, actor);
+            CountStep(actor);
             RecordHumanStep(move);
-            if (_game.Status.IsFinished || _game.CurrentPlayer != _human)
+            if (_game.Status.IsFinished || _game.CurrentPlayer != actor)
             {
                 break;
             }
@@ -634,6 +657,25 @@ public sealed partial class MainViewModel : ViewModelBase
         {
             AppendHumanMoveLog();
             StatusText = FinishedText();
+        }
+        else if (IsFriendGame)
+        {
+            if (_game.CurrentPlayer != actor)
+            {
+                if (passed)
+                {
+                    AppendHumanMoveLog();
+                    StartFriendTurn();
+                    return result;
+                }
+
+                _awaitingEndTurn = true;
+                StatusText = EndTurnHintText + ".";
+            }
+            else
+            {
+                StatusText = "Выберите шашку.";
+            }
         }
         else if (_game.CurrentPlayer == _ai && passed)
         {
@@ -700,6 +742,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _openingPending = false;
         _isAiThinking = false;
         _awaitingEndTurn = false;
+        _turnActor = mover;
         ClearSelection();
         _turnStart = null;
         _lastMovePoints.Clear();
@@ -728,8 +771,9 @@ public sealed partial class MainViewModel : ViewModelBase
         LoadPosition(board, mover);
         _game.Roll(dice);
         _rollId++;
+        _turnActor = mover;
         _rollByHuman = mover == _human;
-        _turnStart = new TurnStart(_game.Board, dice, Array.Empty<int>(), Array.Empty<HintArrow>(), null, 0, 0, 0);
+        _turnStart = new TurnStart(_game.Board, dice, Array.Empty<int>(), Array.Empty<HintArrow>(), null, 0, 0, 0, mover);
         StatusText = "Выберите шашку.";
         Refresh();
     }
@@ -761,8 +805,9 @@ public sealed partial class MainViewModel : ViewModelBase
         _openingPending = _openingRoll;
         _openingDice = null;
         _openingNote = null;
-        _human = _humanColor.Color;
+        _human = _gameFriendMode ? PlayerColor.White : _humanColor.Color;
         _ai = _human.Opponent();
+        _turnActor = PlayerColor.White;
         var variant = SelectedVariant.Variant;
         var rules = _rulesFactory.Create(variant);
         _game = new GameState(rules, PlayerColor.White);
@@ -771,19 +816,28 @@ public sealed partial class MainViewModel : ViewModelBase
         _diceRandom = _randomFactory.CreateDice();
         _aiRandom = _randomFactory.Create();
 
-        try
-        {
-            _selector = AiFactory.Create(SelectedLevel.Level, _evaluators.GetEvaluator(variant), _aiRandom, rules);
-            StatusText = _openingRoll
-                ? OpeningPendingText
-                : _human == PlayerColor.White ? "Бросьте кубики." : "Белые ходят первыми: ход соперника.";
-            MainViewModelLog.GameStarted(_logger, variant.Name, SelectedLevel.Label, ColorTitles[_human]);
-        }
-        catch (DomainException ex)
+        if (_gameFriendMode)
         {
             _selector = null;
-            StatusText = ex.Message;
-            MainViewModelLog.AiCreationFailed(_logger, ex.Message);
+            StatusText = _openingRoll ? OpeningPendingText : FriendRollStatus(PlayerColor.White);
+            MainViewModelLog.GameStarted(_logger, variant.Name, FriendModeTitle, ColorTitles[_human]);
+        }
+        else
+        {
+            try
+            {
+                _selector = AiFactory.Create(SelectedLevel.Level, _evaluators.GetEvaluator(variant), _aiRandom, rules);
+                StatusText = _openingRoll
+                    ? OpeningPendingText
+                    : _human == PlayerColor.White ? "Бросьте кубики." : "Белые ходят первыми: ход соперника.";
+                MainViewModelLog.GameStarted(_logger, variant.Name, SelectedLevel.Label, ColorTitles[_human]);
+            }
+            catch (DomainException ex)
+            {
+                _selector = null;
+                StatusText = ex.Message;
+                MainViewModelLog.AiCreationFailed(_logger, ex.Message);
+            }
         }
 
         Refresh();
@@ -891,7 +945,8 @@ public sealed partial class MainViewModel : ViewModelBase
             return Array.Empty<CompositeRoute>();
         }
 
-        return CompositeMoves.FindRoutes(_game.Rules, _game.Board, _human, _game.RemainingDice, _barSelected ? null : _selectedFrom);
+        var actor = IsFriendGame ? _turnActor : _human;
+        return CompositeMoves.FindRoutes(_game.Rules, _game.Board, actor, _game.RemainingDice, _barSelected ? null : _selectedFrom);
     }
 
     private void ClearSelection()
@@ -930,6 +985,11 @@ public sealed partial class MainViewModel : ViewModelBase
 
     private void StartAiTurn(Dice? preset = null, string? statusPrefix = null)
     {
+        if (IsFriendGame)
+        {
+            return;
+        }
+
         var roll = preset is { } presetDice ? _game.Roll(presetDice) : _game.Roll(_diceRandom);
         if (roll.IsSuccess)
         {
@@ -1123,8 +1183,10 @@ public sealed partial class MainViewModel : ViewModelBase
         StatsPipText = $"Осталось пройти (пипсы): Белые {GameStatistics.PipCount(board, PlayerColor.White, variant)} · Чёрные {GameStatistics.PipCount(board, PlayerColor.Black, variant)}";
         StatsHitsText = $"Сбито шашек: Белые {_hitsWhite} · Чёрные {_hitsBlack}";
         StatsMovesText = $"Ходов сделано: {_movesPlayed}";
-        OpponentInfoText = $"Соперник: {SelectedLevel.Label} · {SelectedLevel.Level.MechanismText} · {SelectedVariant.Title} · вы: {ColorTitles[_human]}";
-        OpponentLevelText = SelectedLevel.Level.SportsRank;
+        OpponentInfoText = IsFriendGame
+            ? $"Партия с другом · {SelectedVariant.Title} · Белые и Чёрные ходят по очереди на одном устройстве"
+            : $"Соперник: {SelectedLevel.Label} · {SelectedLevel.Level.MechanismText} · {SelectedVariant.Title} · вы: {ColorTitles[_human]}";
+        OpponentLevelText = IsFriendGame ? string.Empty : SelectedLevel.Level.SportsRank;
         OnPropertyChanged(nameof(IsNeuralOpponent));
         OnPropertyChanged(nameof(ModelStatusText));
         OnPropertyChanged(nameof(HasModelStatus));
@@ -1234,7 +1296,7 @@ public sealed partial class MainViewModel : ViewModelBase
         return faces.AsReadOnly();
     }
 
-    private sealed record TurnStart(Board Board, Dice Dice, IReadOnlyList<int> LastMovePoints, IReadOnlyList<HintArrow> LastMoveArrows, PlayerColor? LastMover, int MovesPlayed, int HitsWhite, int HitsBlack);
+    private sealed record TurnStart(Board Board, Dice Dice, IReadOnlyList<int> LastMovePoints, IReadOnlyList<HintArrow> LastMoveArrows, PlayerColor? LastMover, int MovesPlayed, int HitsWhite, int HitsBlack, PlayerColor Actor);
 
     private sealed record AiTurnPlan(IReadOnlyList<Move> Moves, string? Error)
     {

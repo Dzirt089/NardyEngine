@@ -45,6 +45,11 @@ public sealed partial class MainViewModel
                 return GameOverHintText;
             }
 
+            if (IsFriendGame)
+            {
+                return FriendHintText();
+            }
+
             if (IsAiThinking)
             {
                 return AiThinkingText;
@@ -75,26 +80,54 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Подсказка относится к ходу человека: плашка рисуется акцентом.</summary>
-    public bool IsTurnHintAccent => !IsGameOver && !IsAiThinking && (IsHumanTurn || _awaitingEndTurn);
+    public bool IsTurnHintAccent => !IsGameOver && !IsAiThinking && (IsFriendGame || IsHumanTurn || _awaitingEndTurn);
 
     /// <summary>Сколько бросков, дублей и очков выпало каждой стороне в партии (спека 17, §3.4).</summary>
-    public string StatsDiceText => string.Create(
-        CultureInfo.CurrentCulture,
-        $"Кубики — вы: бросков {_humanDice.Rolls}, дублей {_humanDice.Doubles}, очков {_humanDice.Pips} · соперник: бросков {_opponentDice.Rolls}, дублей {_opponentDice.Doubles}, очков {_opponentDice.Pips}");
+    public string StatsDiceText => IsFriendGame
+        ? string.Create(
+            CultureInfo.CurrentCulture,
+            $"Кубики — Белые: бросков {_humanDice.Rolls}, дублей {_humanDice.Doubles}, очков {_humanDice.Pips} · Чёрные: бросков {_opponentDice.Rolls}, дублей {_opponentDice.Doubles}, очков {_opponentDice.Pips}")
+        : string.Create(
+            CultureInfo.CurrentCulture,
+            $"Кубики — вы: бросков {_humanDice.Rolls}, дублей {_humanDice.Doubles}, очков {_humanDice.Pips} · соперник: бросков {_opponentDice.Rolls}, дублей {_opponentDice.Doubles}, очков {_opponentDice.Pips}");
 
-    /// <summary>Заголовок карточки итога: «Победа» или «Поражение»; пусто, пока партия идёт.</summary>
-    public string ResultTitle => !IsGameOver ? string.Empty : _game.Winner == _human ? VictoryTitle : DefeatTitle;
+    /// <summary>Заголовок карточки итога: «Победа»/«Поражение» или «Победа белых»/«Победа чёрных»; пусто, пока партия идёт.</summary>
+    public string ResultTitle
+    {
+        get
+        {
+            if (!IsGameOver)
+            {
+                return string.Empty;
+            }
+
+            if (IsFriendGame)
+            {
+                return _game.Winner is { } winner
+                    ? $"Победа {(winner == PlayerColor.White ? "белых" : "чёрных")}"
+                    : "Партия окончена";
+            }
+
+            return _game.Winner == _human ? VictoryTitle : DefeatTitle;
+        }
+    }
 
     /// <summary>Подробности карточки итога: ходы и сбитые шашки.</summary>
-    public string ResultDetails => string.Create(
-        CultureInfo.CurrentCulture,
-        $"Ходов сделано: {_movesPlayed} · сбито шашек: вы {HitsBy(_human)}, соперник {HitsBy(_ai)}");
+    public string ResultDetails => IsFriendGame
+        ? string.Create(
+            CultureInfo.CurrentCulture,
+            $"Ходов сделано: {_movesPlayed} · сбито шашек: Белые {HitsBy(PlayerColor.White)}, Чёрные {HitsBy(PlayerColor.Black)}")
+        : string.Create(
+            CultureInfo.CurrentCulture,
+            $"Ходов сделано: {_movesPlayed} · сбито шашек: вы {HitsBy(_human)}, соперник {HitsBy(_ai)}");
 
     private int HitsBy(PlayerColor color) => ReferenceEquals(color, PlayerColor.White) ? _hitsWhite : _hitsBlack;
 
     private void CountRoll(PlayerColor roller, Dice dice)
     {
-        var tally = roller == _human ? _humanDice : _opponentDice;
+        var tally = IsFriendGame
+            ? (roller == PlayerColor.White ? _humanDice : _opponentDice)
+            : (roller == _human ? _humanDice : _opponentDice);
         tally.Add(dice);
     }
 

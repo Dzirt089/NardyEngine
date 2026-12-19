@@ -114,8 +114,9 @@ public sealed partial class MainViewModel
     /// <summary>Платформа умеет вибрацию: показывать переключатель «Вибрация».</summary>
     public bool HasVibrationOption => _feedback.SupportsVibration;
 
-    private IReadOnlyList<HintArrow> OpponentArrows =>
-        _lastMover == _ai ? _lastMoveArrows.ToList().AsReadOnly() : Array.Empty<HintArrow>();
+    private IReadOnlyList<HintArrow> OpponentArrows => IsFriendGame
+        ? (_lastMover is null ? Array.Empty<HintArrow>() : _lastMoveArrows.ToList().AsReadOnly())
+        : _lastMover == _ai ? _lastMoveArrows.ToList().AsReadOnly() : Array.Empty<HintArrow>();
 
     private void InitFeel(IGameFeedback feedback)
     {
@@ -195,7 +196,7 @@ public sealed partial class MainViewModel
 
         if (finished && !_cueFinished)
         {
-            Signal(_game.Winner == _human ? FeedbackCue.Victory : FeedbackCue.Defeat);
+            Signal(IsFriendGame || _game.Winner == _human ? FeedbackCue.Victory : FeedbackCue.Defeat);
         }
 
         SyncFeedback(hits, finished);
