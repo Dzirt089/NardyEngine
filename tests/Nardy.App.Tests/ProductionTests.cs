@@ -73,6 +73,31 @@ public sealed class ProductionTests
     }
 
     [Fact]
+    public void Релизный_workflow_собирает_установщик_Windows()
+    {
+        var workflow = RepoFile(".github/workflows/release.yml");
+
+        Assert.All(
+            new[] { "installer/nardy.iss", "ISCC.exe", "dist/*.exe", "NardyEngine-Setup" },
+            token => Assert.Contains(token, workflow));
+    }
+
+    [Fact]
+    public void Установщик_описывает_приложение_и_модели()
+    {
+        var script = RepoFile("installer/nardy.iss");
+
+        Assert.All(
+            new[]
+            {
+                "[Setup]", "[Files]", "MyAppExeName \"Nardy.App.Desktop.exe\"", "SourceDir", "ModelsDir",
+                "OutputBaseFilename=NardyEngine-Setup{#MySuffix}", "SetupIconFile=..\\src\\Nardy.App\\Assets\\nardy.ico",
+                "Compression=lzma2/max", "PrivilegesRequired=lowest", "AppId={{", "{#ModelsDir}\\*.onnx", "{app}\\models",
+            },
+            token => Assert.Contains(token, script));
+    }
+
+    [Fact]
     public void Манифест_объявляет_иконку()
     {
         var manifest = RepoFile("src/Nardy.App.Android/AndroidManifest.xml");

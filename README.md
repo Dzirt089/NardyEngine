@@ -21,6 +21,8 @@ wildbg (ONNX Runtime). Работает полностью офлайн: сет�
   на Android — портрет и ландшафт по датчику.
 - **Прогресс**: итоги партии с графиком пипсов и удачей кубиков, история партий, счёт против уровня.
 - **Первое знакомство**: обучение из 4 шагов при первом запуске, в лобби — кнопка «Обучение».
+- **Главный экран**: одно общее окно с выбором «Короткие нарды с ИИ», «Длинные нарды с ИИ», «Обучение нардам»,
+  «Партия с другом» (локально на одном устройстве) и «Меню» (настройки, «О программе», выход).
 
 ## Скриншоты
 
@@ -57,6 +59,15 @@ src\Nardy.App.Desktop\bin\Debug\net8.0\Nardy.App.Desktop.exe --render artifacts\
 Полная проверка: `.\check.ps1` (Windows PowerShell) или `./check.sh` (Linux/macOS) — сборка, тесты по проектам,
 `--smoke` и `--render`.
 
+Установщик Windows (`.exe`) собирается в релизном workflow (шаг «Установщик (Windows)») и прикладывается к каждому
+релизу как `NardyEngine-Setup-<тег>.exe`. Локально нужен Inno Setup 6 (`ISCC.exe`):
+
+```powershell
+dotnet publish src\Nardy.App.Desktop -c Release -r win-x64 --self-contained true -m:1 -o publish\win-x64
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyVersion=0.2-preview" "/DMySuffix=-v0.2-preview" `
+  "/DSourceDir=$PWD\publish\win-x64" "/DModelsDir=$PWD\publish\win-x64\models" installer\nardy.iss
+```
+
 Android (проект не входит в `NardyEngine.sln`):
 
 ```powershell
@@ -91,7 +102,8 @@ dotnet build src\Nardy.App.Android -c Release -m:1
   на Ubuntu и Windows; отдельно — сборка Android Release.
 - **Release** (`.github/workflows/release.yml`): каждый push/слияние в `main` выпускает новую версию
   `0.2-preview.<номер запуска>` и тег `v0.2-preview.<номер запуска>` (prerelease), а тег `vX` — стабильный релиз.
-  В GitHub Release прикладываются архивы Desktop (win-x64, linux-x64, osx-arm64, osx-x64) и подписанный Android APK.
+  В GitHub Release прикладываются архивы Desktop (win-x64, linux-x64, osx-arm64, osx-x64), установщик Windows
+  `NardyEngine-Setup-<тег>.exe` (Inno Setup 6, с моделями внутри) и подписанный Android APK.
   Подробности — `docs/release-signing.md` и `docs/05-development.md`.
 
 ## Подпись Android и ключи

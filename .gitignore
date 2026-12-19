@@ -7,6 +7,8 @@ TestResults/
 
 # Артефакты сборки и публикации
 artifacts/
+dist-installer/
+installer-build.log
 
 # Кеши и локальные рабочие файлы
 Microsoft/

@@ -48,6 +48,24 @@ publish/<rid>/Nardy.App.Desktop --smoke
 ```
 Проверено 16.12.2026: `dotnet publish -c Release -m:1` проходит (win-x64, self-contained); прежний «тихий» отказ был из-за отсутствия `-m:1` (см. `05c-finish.md`). Публикацию также проверяет CI (.github/workflows/release.yml).
 
+## Установщик Windows (этап 24)
+
+В каждом релизе на Windows вместе с zip-архивами выкладывается `NardyEngine-Setup-<тег>.exe` (Inno Setup 6,
+`installer/nardy.iss`). Внутрь входят вся публикация `win-x64` и модели `models/*.onnx`; установка идёт в профиль
+пользователя без запроса UAC, создаются ярлыки и деинсталлятор. Сборка в CI — шаг «Установщик (Windows)» в
+`.github/workflows/release.yml` (Inno Setup ставится только на агент сборки через `choco install innosetup`).
+
+Локально (нужен Inno Setup 6):
+
+```powershell
+dotnet publish src\Nardy.App.Desktop -c Release -r win-x64 --self-contained true -m:1 -o publish\win-x64
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyVersion=0.2-preview" "/DMySuffix=-v0.2-preview" `
+  "/DSourceDir=$PWD\publish\win-x64" "/DModelsDir=$PWD\publish\win-x64\models" installer\nardy.iss
+```
+
+Результат — `dist-installer\NardyEngine-Setup-<суффикс>.exe` (папка в `.gitignore`). Установщик проверяют скачиванием
+из GitHub Release, установкой, запуском установленного `Nardy.App.Desktop.exe --smoke` и удалением установки.
+
 ## Android
 
 Проект `src/Nardy.App.Android` не входит в NardyEngine.sln. Общий экран — `Nardy.App/Views/GameScreen.axaml` (его же использует Desktop MainWindow). Сборка проверена 16.12.2026 (SDK 8.0.428, workload android 34.0.154, API 34): `dotnet build src/Nardy.App.Android -c Release -m:1`; для запуска на устройстве нужна тема AppCompat для `MainActivity` (задана 16.12.2026). Подробности — ниже.
