@@ -230,6 +230,8 @@ public sealed partial class MainViewModel : ViewModelBase
             OnPropertyChanged(nameof(ModelStatusText));
             OnPropertyChanged(nameof(HasModelStatus));
             OnPropertyChanged(nameof(IsNeuralOpponent));
+            OnPropertyChanged(nameof(SetupTitle));
+            OnPropertyChanged(nameof(SetupSubtitle));
             var resolved = _levelChooser.ResolveSelection(value.Variant, _selectedLevel.Level);
             SelectedLevel = FindOption(_levels, resolved);
             SaveSettings();
@@ -469,7 +471,7 @@ public sealed partial class MainViewModel : ViewModelBase
     /// </summary>
     public void Start()
     {
-        if (IsLobbyOpen || IsAiThinking || IsGameOver || _game.Dice is not null || _selector is null || _awaitingEndTurn)
+        if (!IsArenaOpen || IsAiThinking || IsGameOver || _game.Dice is not null || _selector is null || _awaitingEndTurn)
         {
             return;
         }

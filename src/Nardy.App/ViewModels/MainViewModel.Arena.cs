@@ -13,28 +13,17 @@ public sealed partial class MainViewModel
     private const string NewGameActionText = "Новая партия";
     private const string EndTurnActionText = "Закончить ход";
 
-    private bool _isLobbyOpen;
     private bool _arenaStarted;
     private DelegateCommand? _playCommand;
     private DelegateCommand? _continueCommand;
     private DelegateCommand? _openLobbyCommand;
     private DelegateCommand? _primaryActionCommand;
 
-    /// <summary>Открыт стартовый экран (лобби). Пока лобби открыто, ИИ не начинает ход.</summary>
-    public bool IsLobbyOpen
-    {
-        get => _isLobbyOpen;
-        private set
-        {
-            if (SetProperty(ref _isLobbyOpen, value))
-            {
-                RefreshArena();
-            }
-        }
-    }
+    /// <summary>Открыт экран настройки партии (лобби). Пока он открыт, ИИ не начинает ход.</summary>
+    public bool IsLobbyOpen => _screen == AppScreen.Lobby;
 
-    /// <summary>В лобби можно вернуться к идущей партии.</summary>
-    public bool CanContinue => _isLobbyOpen && _arenaStarted && !IsGameOver;
+    /// <summary>В настройке можно вернуться к идущей партии.</summary>
+    public bool CanContinue => IsLobbyOpen && _arenaStarted && !IsGameOver;
 
     /// <summary>Команда «Играть»: новая партия с выбранными настройками, переход на арену.</summary>
     public DelegateCommand PlayCommand => _playCommand ??= new DelegateCommand(_ => Play());
@@ -75,13 +64,16 @@ public sealed partial class MainViewModel
     /// <summary>Сейчас ход соперника: его плашка подсвечена.</summary>
     public bool IsOpponentTurnActive => !IsGameOver && !IsHumanTurn && !_awaitingEndTurn;
 
-    /// <summary>Показывает лобби (при запуске приложения и по иконке «В лобби»).</summary>
-    public void OpenLobby() => IsLobbyOpen = true;
+    /// <summary>Показывает экран настройки партии для выбранного режима и варианта.</summary>
+    public void OpenLobby() => SetScreen(AppScreen.Lobby);
 
     private void Play()
     {
+        _gameFriendMode = _lobbyFriendMode;
         _arenaStarted = true;
-        IsLobbyOpen = false;
+        SetScreen(AppScreen.Arena);
+        OnPropertyChanged(nameof(IsFriendGame));
+        OnPropertyChanged(nameof(IsAiMode));
         NewGame();
     }
 
@@ -92,7 +84,7 @@ public sealed partial class MainViewModel
             return;
         }
 
-        IsLobbyOpen = false;
+        SetScreen(AppScreen.Arena);
         Start();
     }
 
