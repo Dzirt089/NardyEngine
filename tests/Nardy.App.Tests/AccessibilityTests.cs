@@ -12,7 +12,9 @@ public sealed class AccessibilityTests
     private static readonly string[] Screens =
     {
         "src/Nardy.App/Views/GameScreen.axaml",
+        "src/Nardy.App/Views/HomeView.axaml",
         "src/Nardy.App/Views/LobbyView.axaml",
+        "src/Nardy.App/Views/MenuView.axaml",
         "src/Nardy.App/Views/SettingsSheet.axaml",
         "src/Nardy.App/Views/DetailsSheet.axaml",
         "src/Nardy.App/Views/MainWindow.axaml",

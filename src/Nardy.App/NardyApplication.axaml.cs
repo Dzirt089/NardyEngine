@@ -52,8 +52,8 @@ public sealed partial class NardyApplication : Application
                 }
             };
 
-            // Спека 16, §3: приложение открывается лобби; партию (и первый ход ИИ за Белых) запускает «Играть».
-            viewModel.OpenLobby();
+            // Спека 24: приложение открывается главным экраном с выбором режима; настройку и партию открывает карточка.
+            viewModel.OpenHome();
         }
 
         base.OnFrameworkInitializationCompleted();

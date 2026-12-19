@@ -241,14 +241,20 @@
 
   <Panel x:Name="Host" Classes.reduced="{Binding ReduceMotion}">
 
-    <!-- Лобби (спека 16, §3). -->
+    <!-- Главный экран (спека 24): выбор режима крупными карточками. -->
+    <local:HomeView IsVisible="{Binding IsHomeOpen}" />
+
+    <!-- Настройка партии (спека 16, §3; спека 24): заголовок и поля зависят от выбранного режима. -->
     <local:LobbyView IsVisible="{Binding IsLobbyOpen}" />
 
+    <!-- Меню приложения (спека 24): настройки, «О программе», выход. -->
+    <local:MenuView IsVisible="{Binding IsMenuOpen}" />
+
     <!-- Экран-арена (спека 16, §4, D-021). Строки и колонки для портрета и широкого экрана задаёт GameScreen.axaml.cs. -->
-    <Grid x:Name="Arena" IsVisible="{Binding !IsLobbyOpen}" RowDefinitions="56,64,*,76" ColumnDefinitions="*,0">
+    <Grid x:Name="Arena" IsVisible="{Binding IsArenaOpen}" RowDefinitions="56,64,*,76" ColumnDefinitions="*,0">
 
       <Grid x:Name="TopBar" Grid.Row="0" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto,Auto" Margin="4,4,4,0">
-        <Button x:Name="LobbyButton" Classes="icon" Command="{Binding OpenLobbyCommand}" AutomationProperties.Name="В лобби">
+        <Button x:Name="HomeButton" Classes="icon" Command="{Binding OpenHomeCommand}" AutomationProperties.Name="На главную">
           <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource AppPrimaryTextBrush}"
                 Data="M10,20 V14 H14 V20 H19 V12 H22 L12,3 L2,12 H5 V20 Z" />
         </Button>
@@ -296,15 +302,17 @@
               <TextBlock Classes="plateTitle" Text="{Binding OpponentPlateTitle}" />
               <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding !IsAiThinking}">
                 <TextBlock Classes="plateSub" Text="{Binding OpponentPipText}" VerticalAlignment="Center" />
-                <Border Padding="6,1" CornerRadius="6" VerticalAlignment="Center"
-                        Background="{DynamicResource AppWindowBackgroundBrush}">
-                  <TextBlock Text="{Binding OpponentLevelText}" FontSize="11" FontWeight="SemiBold"
-                             Foreground="{DynamicResource AppMutedTextBrush}" />
-                </Border>
-                <Border IsVisible="{Binding IsNeuralOpponent}" Padding="6,1" CornerRadius="6"
-                        VerticalAlignment="Center" Background="{DynamicResource AppAccentBrush}">
-                  <TextBlock Text="нейро" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentTextBrush}" />
-                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsAiMode}">
+                  <Border Padding="6,1" CornerRadius="6" VerticalAlignment="Center"
+                          Background="{DynamicResource AppWindowBackgroundBrush}">
+                    <TextBlock Text="{Binding OpponentLevelText}" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{DynamicResource AppMutedTextBrush}" />
+                  </Border>
+                  <Border IsVisible="{Binding IsNeuralOpponent}" Padding="6,1" CornerRadius="6"
+                          VerticalAlignment="Center" Background="{DynamicResource AppAccentBrush}">
+                    <TextBlock Text="нейро" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentTextBrush}" />
+                  </Border>
+                </StackPanel>
               </StackPanel>
               <StackPanel IsVisible="{Binding IsAiThinking}" Spacing="2">
                 <TextBlock Classes="plateSub" Text="Соперник думает…" Foreground="{DynamicResource AppAccentBrush}" />
@@ -390,11 +398,11 @@
             <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Border Width="14" Height="3" VerticalAlignment="Center" Background="{DynamicResource AppAccentBrush}" />
-                <TextBlock Text="вы" FontSize="12" Foreground="{DynamicResource AppMutedTextBrush}" />
+                <TextBlock Text="{Binding FirstPlayerLegend}" FontSize="12" Foreground="{DynamicResource AppMutedTextBrush}" />
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Border Width="14" Height="3" VerticalAlignment="Center" Background="{DynamicResource AppMutedTextBrush}" />
-                <TextBlock Text="соперник" FontSize="12" Foreground="{DynamicResource AppMutedTextBrush}" />
+                <TextBlock Text="{Binding SecondPlayerLegend}" FontSize="12" Foreground="{DynamicResource AppMutedTextBrush}" />
               </StackPanel>
             </StackPanel>
             <TextBlock Text="{Binding DiceLuckText}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
@@ -402,7 +410,7 @@
           </StackPanel>
           <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
             <Button Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action primary" />
-            <Button Grid.Column="1" Content="В лобби" Command="{Binding OpenLobbyCommand}" Classes="action" />
+            <Button Grid.Column="1" Content="На главную" Command="{Binding OpenHomeCommand}" Classes="action" />
           </Grid>
         </StackPanel>
       </Border>

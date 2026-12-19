@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Nardy.App.Controls;
 using Nardy.App.Views;
 
@@ -12,6 +13,8 @@ public sealed class LayoutTests
     private const string Screen = "src/Nardy.App/Views/GameScreen.axaml";
     private const string ScreenCode = "src/Nardy.App/Views/GameScreen.axaml.cs";
     private const string Lobby = "src/Nardy.App/Views/LobbyView.axaml";
+    private const string Home = "src/Nardy.App/Views/HomeView.axaml";
+    private const string Menu = "src/Nardy.App/Views/MenuView.axaml";
     private const string Settings = "src/Nardy.App/Views/SettingsSheet.axaml";
     private const string Details = "src/Nardy.App/Views/DetailsSheet.axaml";
     private const double Precision = 0.001;
@@ -54,11 +57,60 @@ public sealed class LayoutTests
     }
 
     [Fact]
-    public void Лобби_и_арена_переключаются_по_модели()
+    public void Главный_экран_настройка_арена_и_меню_переключаются_по_модели()
     {
         var view = ReadRepoFile(Screen);
 
-        Assert.All(new[] { "<local:LobbyView", "IsVisible=\"{Binding IsLobbyOpen}\"", "x:Name=\"Arena\"", "IsVisible=\"{Binding !IsLobbyOpen}\"" }, token => Assert.Contains(token, view));
+        Assert.All(
+            new[]
+            {
+                "<local:HomeView", "IsVisible=\"{Binding IsHomeOpen}\"",
+                "<local:LobbyView", "IsVisible=\"{Binding IsLobbyOpen}\"",
+                "<local:MenuView", "IsVisible=\"{Binding IsMenuOpen}\"",
+                "x:Name=\"Arena\"", "IsVisible=\"{Binding IsArenaOpen}\"",
+            },
+            token => Assert.Contains(token, view));
+    }
+
+    [Fact]
+    public void Главный_экран_предлагает_пять_пунктов()
+    {
+        var home = ReadRepoFile(Home);
+
+        Assert.All(
+            new[]
+            {
+                "Короткие нарды с ИИ", "Длинные нарды с ИИ", "Обучение нардам", "Партия с другом", "Меню",
+                "OpenShortAiCommand", "OpenLongAiCommand", "OpenTutorialCommand", "OpenFriendGameCommand", "OpenMenuCommand",
+            },
+            token => Assert.Contains(token, home));
+        Assert.Equal(5, Regex.Matches(home, "AutomationProperties\\.Name=\"[^\"]+\"").Count);
+    }
+
+    [Fact]
+    public void Меню_показывает_настройки_версию_и_выход()
+    {
+        var menu = ReadRepoFile(Menu);
+
+        Assert.All(
+            new[] { "SettingsSheet", "VersionText", "ExitCommand", "OpenHomeCommand", "О программе", "CanExit" },
+            token => Assert.Contains(token, menu));
+    }
+
+    [Fact]
+    public void Настройка_партии_различает_ИИ_и_друга()
+    {
+        var lobby = ReadRepoFile(Lobby);
+
+        Assert.All(
+            new[] { "SetupTitle", "SetupSubtitle", "IsAiSetup", "IsFriendSetup", "OpenHomeCommand" },
+            token => Assert.Contains(token, lobby));
+    }
+
+    [Fact]
+    public void Настройки_в_меню_не_запускают_партию_скрытно()
+    {
+        Assert.Contains("IsVisible=\"{Binding IsArenaOpen}\"", ReadRepoFile(Settings));
     }
 
     [Fact]
@@ -158,11 +210,11 @@ public sealed class LayoutTests
     }
 
     [Fact]
-    public void Арена_ведёт_в_лобби_иконкой()
+    public void Арена_ведёт_на_главную_иконкой()
     {
         var view = ReadRepoFile(Screen);
 
-        Assert.All(new[] { "Command=\"{Binding OpenLobbyCommand}\"", "AutomationProperties.Name=\"В лобби\"" }, token => Assert.Contains(token, view));
+        Assert.All(new[] { "Command=\"{Binding OpenHomeCommand}\"", "AutomationProperties.Name=\"На главную\"" }, token => Assert.Contains(token, view));
     }
 
     [Fact]
@@ -192,9 +244,9 @@ public sealed class LayoutTests
     }
 
     [Fact]
-    public void Приложение_при_запуске_открывает_лобби()
+    public void Приложение_при_запуске_открывает_главный_экран()
     {
-        Assert.Contains("viewModel.OpenLobby();", ReadRepoFile("src/Nardy.App/NardyApplication.axaml.cs"));
+        Assert.Contains("viewModel.OpenHome();", ReadRepoFile("src/Nardy.App/NardyApplication.axaml.cs"));
     }
 
     [Fact]
@@ -295,11 +347,11 @@ public sealed class LayoutTests
     }
 
     [Fact]
-    public void Карточка_итога_предлагает_новую_партию_и_лобби()
+    public void Карточка_итога_предлагает_новую_партию_и_главную()
     {
         var view = ReadRepoFile(Screen);
 
-        Assert.All(new[] { "x:Name=\"ResultCard\"", "{Binding ResultTitle}", "{Binding OpenLobbyCommand}", "{Binding NewGameCommand}" }, token => Assert.Contains(token, view));
+        Assert.All(new[] { "x:Name=\"ResultCard\"", "{Binding ResultTitle}", "{Binding OpenHomeCommand}", "{Binding NewGameCommand}" }, token => Assert.Contains(token, view));
     }
 
     [Fact]

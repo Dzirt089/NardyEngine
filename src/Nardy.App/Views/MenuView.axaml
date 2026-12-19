@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nardy.App.ViewModels"
+             xmlns:local="using:Nardy.App.Views"
+             x:Class="Nardy.App.Views.MenuView"
+             x:DataType="vm:MainViewModel"
+             Background="{DynamicResource AppWindowBackgroundBrush}">
+  <!-- Меню приложения (спека 24, по образцу Go Engine): возврат на главную, настройки, «О программе» и выход. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.menu-title">
+      <Setter Property="FontSize" Value="28" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="Border.menu-card">
+      <Setter Property="Background" Value="{DynamicResource AppCardBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="14,12" />
+    </Style>
+    <Style Selector="TextBlock.menu-section">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.menu-note">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}" />
+    </Style>
+    <Style Selector="Button.menu-action">
+      <Setter Property="Height" Value="48" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Background" Value="{DynamicResource AppPanelBackgroundBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+    </Style>
+    <Style Selector="Button.menu-action:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppControlHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="Button.menu-action:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppControlPressedBrush}" />
+    </Style>
+    <Style Selector="Button.icon">
+      <Setter Property="Width" Value="48" />
+      <Setter Property="Height" Value="48" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppControlHoverBrush}" />
+    </Style>
+    <Style Selector="Button.icon:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppControlPressedBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel MaxWidth="640" Margin="20" Spacing="14" HorizontalAlignment="Center">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Button x:Name="MenuBackButton" Classes="icon" Command="{Binding OpenHomeCommand}" AutomationProperties.Name="Назад">
+          <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource AppPrimaryTextBrush}"
+                Data="M20,11 H7.83 L13.42,5.41 L12,4 L4,12 L12,20 L13.41,18.59 L7.83,13 H20 Z" />
+        </Button>
+        <TextBlock Grid.Column="1" Classes="menu-title" Text="Меню" VerticalAlignment="Center" Margin="6,0,0,0" />
+        <Border Grid.Column="2" Width="44" />
+      </Grid>
+
+      <!-- Настройки те же, что в шторке арены; кнопка «Новая партия» там скрыта вне арены. -->
+      <local:SettingsSheet />
+
+      <Border Classes="menu-card">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="menu-section" Text="О программе" />
+          <TextBlock Classes="menu-note" Text="Nardy Engine — короткие и длинные нарды на C# и .NET 8. Работает офлайн: сеть, аккаунт, реклама и покупки не используются." />
+          <TextBlock Classes="menu-note" Text="{Binding VersionText}" />
+          <TextBlock Classes="menu-note" Text="Лицензия MIT. Лицензии библиотек и моделей — в THIRD-PARTY-NOTICES.md." />
+        </StackPanel>
+      </Border>
+
+      <Button Content="Выход" Command="{Binding ExitCommand}" IsVisible="{Binding CanExit}" Classes="menu-action"
+              AutomationProperties.Name="Выход" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

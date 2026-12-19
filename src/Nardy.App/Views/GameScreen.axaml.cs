@@ -102,7 +102,7 @@ public sealed partial class GameScreen : UserControl
             return;
         }
 
-        if (_sheetOverlay.IsVisible || DataContext is not MainViewModel viewModel || viewModel.IsLobbyOpen)
+        if (_sheetOverlay.IsVisible || DataContext is not MainViewModel viewModel || !viewModel.IsArenaOpen)
         {
             return;
         }

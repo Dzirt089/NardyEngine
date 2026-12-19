@@ -21,16 +21,23 @@
       <TextBlock Text="{Binding Title}" />
     </DataTemplate>
   </UserControl.Resources>
-  <!-- Лобби (спека 16, §3): настройки партии и большая кнопка «Играть»; доска-превью без ввода.
-       Спека 19: итог против выбранного соперника и последние партии. -->
+  <!-- Настройка партии (спека 24): заголовок зависит от выбранного на главном экране режима; для ИИ — уровень
+       и цвет, для партии с другом — пояснение о локальной игре. Доска-превью без ввода. -->
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel MaxWidth="540" Margin="20,24,20,24" Spacing="14">
-      <StackPanel Spacing="2" HorizontalAlignment="Center">
-        <TextBlock Text="Нарды" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"
-                   Foreground="{DynamicResource AppPrimaryTextBrush}" />
-        <TextBlock Text="Короткие и длинные нарды против компьютера" FontSize="14" HorizontalAlignment="Center"
-                   TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource AppMutedTextBrush}" />
-      </StackPanel>
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Button x:Name="LobbyBackButton" Classes="icon" Command="{Binding OpenHomeCommand}" AutomationProperties.Name="Назад">
+          <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource AppPrimaryTextBrush}"
+                Data="M20,11 H7.83 L13.42,5.41 L12,4 L4,12 L12,20 L13.41,18.59 L7.83,13 H20 Z" />
+        </Button>
+        <StackPanel Grid.Column="1" Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock Text="{Binding SetupTitle}" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center"
+                     TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource AppPrimaryTextBrush}" />
+          <TextBlock Text="{Binding SetupSubtitle}" FontSize="14" HorizontalAlignment="Center"
+                     TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource AppMutedTextBrush}" />
+        </StackPanel>
+        <Border Grid.Column="2" Width="44" />
+      </Grid>
 
       <ctl:BoardView x:Name="LobbyPreview" Height="200" HorizontalAlignment="Center" Width="300"
                      Snapshot="{Binding Board}" IsDark="{Binding IsDarkTheme}" ReduceMotion="True"
@@ -42,34 +49,41 @@
           <TextBlock Text="Вариант" Classes="label" />
           <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}" HorizontalAlignment="Stretch"
                     ItemTemplate="{StaticResource VariantTemplate}" AutomationProperties.Name="Вариант" />
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="Уровень соперника" Classes="label" VerticalAlignment="Center" />
-            <Border Grid.Column="1" IsVisible="{Binding IsNeuralOpponent}" Padding="8,3" CornerRadius="8" VerticalAlignment="Center"
-                    Background="{DynamicResource AppAccentBrush}">
-              <TextBlock Text="нейро" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentTextBrush}" />
-            </Border>
-          </Grid>
-          <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}" HorizontalAlignment="Stretch"
-                    ItemTemplate="{StaticResource LevelTemplate}" AutomationProperties.Name="Уровень соперника" />
-          <TextBlock x:Name="LevelRecord" Text="{Binding LevelRecordText}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"
-                     Foreground="{DynamicResource AppPrimaryTextBrush}" />
-          <TextBlock Text="{Binding LevelMechanismText}" TextWrapping="Wrap" FontSize="12"
-                     Foreground="{DynamicResource AppMutedTextBrush}" />
-          <TextBlock Text="Разряд — ориентир сложности по шкале ЕВСК, а не официальный спортивный разряд." TextWrapping="Wrap" FontSize="11"
-                     Foreground="{DynamicResource AppMutedTextBrush}" />
-          <TextBlock Text="{Binding ModelHint}" IsVisible="{Binding HasModelHint}" TextWrapping="Wrap" FontSize="12"
-                     Foreground="{DynamicResource AppMutedTextBrush}" />
-          <TextBlock Text="{Binding ModelStatusText}" IsVisible="{Binding HasModelStatus}" TextWrapping="Wrap" FontSize="12"
-                     Foreground="{DynamicResource AppAccentBrush}" />
+          <StackPanel Spacing="8" IsVisible="{Binding IsAiSetup}">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="Уровень соперника" Classes="label" VerticalAlignment="Center" />
+              <Border Grid.Column="1" IsVisible="{Binding IsNeuralOpponent}" Padding="8,3" CornerRadius="8" VerticalAlignment="Center"
+                      Background="{DynamicResource AppAccentBrush}">
+                <TextBlock Text="нейро" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentTextBrush}" />
+              </Border>
+            </Grid>
+            <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}" HorizontalAlignment="Stretch"
+                      ItemTemplate="{StaticResource LevelTemplate}" AutomationProperties.Name="Уровень соперника" />
+            <TextBlock x:Name="LevelRecord" Text="{Binding LevelRecordText}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"
+                       Foreground="{DynamicResource AppPrimaryTextBrush}" />
+            <TextBlock Text="{Binding LevelMechanismText}" TextWrapping="Wrap" FontSize="12"
+                       Foreground="{DynamicResource AppMutedTextBrush}" />
+            <TextBlock Text="Разряд — ориентир сложности по шкале ЕВСК, а не официальный спортивный разряд." TextWrapping="Wrap" FontSize="11"
+                       Foreground="{DynamicResource AppMutedTextBrush}" />
+            <TextBlock Text="{Binding ModelHint}" IsVisible="{Binding HasModelHint}" TextWrapping="Wrap" FontSize="12"
+                       Foreground="{DynamicResource AppMutedTextBrush}" />
+            <TextBlock Text="{Binding ModelStatusText}" IsVisible="{Binding HasModelStatus}" TextWrapping="Wrap" FontSize="12"
+                       Foreground="{DynamicResource AppAccentBrush}" />
+          </StackPanel>
+          <TextBlock IsVisible="{Binding IsFriendSetup}" TextWrapping="Wrap" FontSize="13"
+                     Foreground="{DynamicResource AppMutedTextBrush}"
+                     Text="Игра на одном устройстве: Белые и Чёрные ходят по очереди без компьютера." />
         </StackPanel>
       </Border>
 
       <Border Classes="card">
         <StackPanel Spacing="8">
           <TextBlock Text="Вид" Classes="section" />
-          <TextBlock Text="Ваш цвет" Classes="label" />
-          <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding HumanColor}" HorizontalAlignment="Stretch"
-                    ItemTemplate="{StaticResource ColorTemplate}" AutomationProperties.Name="Ваш цвет" />
+          <StackPanel Spacing="8" IsVisible="{Binding IsAiSetup}">
+            <TextBlock Text="Ваш цвет" Classes="label" />
+            <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding HumanColor}" HorizontalAlignment="Stretch"
+                      ItemTemplate="{StaticResource ColorTemplate}" AutomationProperties.Name="Ваш цвет" />
+          </StackPanel>
           <TextBlock Text="Тема" Classes="label" />
           <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" HorizontalAlignment="Stretch"
                     ItemTemplate="{StaticResource ThemeTemplate}" AutomationProperties.Name="Тема" />

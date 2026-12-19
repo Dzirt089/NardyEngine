@@ -51,8 +51,8 @@
     <!-- Партия -->
     <TextBlock Text="Партия" Classes="section" Margin="0" />
     <Button x:Name="SheetNewGameButton" Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action primary"
-            AutomationProperties.Name="Новая партия" />
-    <TextBlock Text="Вариант и уровень применяются с новой партии." Classes="note" />
+            IsVisible="{Binding IsArenaOpen}" AutomationProperties.Name="Новая партия" />
+    <TextBlock Text="Вариант и уровень применяются с новой партии." Classes="note" IsVisible="{Binding IsArenaOpen}" />
     <TextBlock Text="Вариант" Classes="label" />
     <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}"
               ItemTemplate="{StaticResource VariantTemplate}" AutomationProperties.Name="Вариант" />
