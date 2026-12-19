@@ -25,6 +25,9 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Android" />
+    <!-- На Linux NuGet для android-arm64 откатывается по RID к linux-arm64 и кладёт в APK десктопную libonnxruntime.so
+         вместо Android-овской из AAR (D-030). Нативные библиотеки Android дают AAR пакета и NativeLibs. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" ExcludeAssets="native" />
   </ItemGroup>
 
   <!-- Подпись Release (спека 22, §4, docs/release-signing.md): локально — проектный отладочный ключ;

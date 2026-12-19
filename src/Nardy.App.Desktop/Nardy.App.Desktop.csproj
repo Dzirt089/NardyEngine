@@ -30,4 +30,9 @@
     <Using Include="Nardy.AI" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Модели wildbg должны лежать рядом с исполняемым файлом в опубликованной сборке (models/README.md, D-030). -->
+    <Content Include="..\..\models\*.onnx" Link="models\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
