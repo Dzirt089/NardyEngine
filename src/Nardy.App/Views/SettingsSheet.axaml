@@ -2,19 +2,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Nardy.App.ViewModels"
              xmlns:svc="using:Nardy.App.Services"
-             xmlns:ctl="using:Nardy.App.Controls"
              x:Class="Nardy.App.Views.SettingsSheet"
              x:DataType="vm:MainViewModel">
   <!-- Шаблоны пунктов списков: в ресурсах, чтобы у каждого ComboBox были только атрибуты и AutomationProperties.Name. -->
   <UserControl.Resources>
-    <DataTemplate x:Key="VariantTemplate" x:DataType="svc:VariantOption">
-      <TextBlock Text="{Binding Title}" />
-    </DataTemplate>
     <DataTemplate x:Key="LevelTemplate" x:DataType="svc:LevelOption">
       <TextBlock Text="{Binding Label}" />
-    </DataTemplate>
-    <DataTemplate x:Key="ColorTemplate" x:DataType="svc:ColorOption">
-      <TextBlock Text="{Binding Title}" />
     </DataTemplate>
     <DataTemplate x:Key="ThemeTemplate" x:DataType="svc:ThemeOption">
       <TextBlock Text="{Binding Title}" />
@@ -26,7 +19,8 @@
       <TextBlock Text="{Binding Title}" />
     </DataTemplate>
   </UserControl.Resources>
-  <!-- Шторка «Настройки» (спеки 16 и 20): четыре раздела — партия, вид, ход, анимация и звук. -->
+  <!-- Настройки (спеки 16, 20, 25): уровень, оформление (включая тему), ход, анимация и звук.
+       Вариант выбран на главном экране, цвет определяется розыгрышем цвета, обучение — отдельная карточка главного. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.section">
       <Setter Property="FontSize" Value="15" />
@@ -52,17 +46,8 @@
     <TextBlock Text="Партия" Classes="section" Margin="0" />
     <Button x:Name="SheetNewGameButton" Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action primary"
             IsVisible="{Binding IsArenaOpen}" AutomationProperties.Name="Новая партия" />
-    <TextBlock Text="Вариант и уровень применяются с новой партии." Classes="note" IsVisible="{Binding IsArenaOpen}" />
-    <TextBlock Text="Вариант" Classes="label" />
-    <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}"
-              ItemTemplate="{StaticResource VariantTemplate}" AutomationProperties.Name="Вариант" />
-    <Grid ColumnDefinitions="*,Auto">
-      <TextBlock Text="Уровень соперника" Classes="label" VerticalAlignment="Center" />
-      <Border Grid.Column="1" IsVisible="{Binding IsNeuralOpponent}" Padding="8,3" CornerRadius="8" VerticalAlignment="Center"
-              Background="{DynamicResource AppAccentBrush}">
-        <TextBlock Text="нейро" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentTextBrush}" />
-      </Border>
-    </Grid>
+    <TextBlock Text="Уровень применяется с новой партии." Classes="note" IsVisible="{Binding IsArenaOpen}" />
+    <TextBlock Text="Уровень соперника" Classes="label" />
     <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}"
               ItemTemplate="{StaticResource LevelTemplate}" AutomationProperties.Name="Уровень соперника" />
     <TextBlock Text="{Binding LevelMechanismText}" Classes="note" />
@@ -73,9 +58,6 @@
 
     <!-- Вид -->
     <TextBlock Text="Вид" Classes="section" />
-    <TextBlock Text="Ваш цвет (со следующей партии)" Classes="label" />
-    <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding HumanColor}"
-              ItemTemplate="{StaticResource ColorTemplate}" AutomationProperties.Name="Ваш цвет" />
     <TextBlock Text="Тема" Classes="label" />
     <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"
               ItemTemplate="{StaticResource ThemeTemplate}" AutomationProperties.Name="Тема" />
@@ -87,7 +69,6 @@
     <!-- Ход -->
     <TextBlock Text="Ход" Classes="section" />
     <CheckBox Content="Бросать кубики автоматически" IsChecked="{Binding AutoRoll}" AutomationProperties.Name="Бросать кубики автоматически" />
-    <CheckBox Content="Разыгрывать первый ход" IsChecked="{Binding OpeningRoll}" AutomationProperties.Name="Разыгрывать первый ход" />
 
     <!-- Анимация и звук -->
     <TextBlock Text="Анимация и звук" Classes="section" />

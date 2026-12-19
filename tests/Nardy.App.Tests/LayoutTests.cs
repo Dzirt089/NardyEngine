@@ -122,13 +122,23 @@ public sealed class LayoutTests
     }
 
     [Fact]
-    public void Лобби_показывает_вариант_уровень_ЕВСК_цвет_и_тему()
+    public void Лобби_показывает_уровень_ЕВСК_и_модель()
     {
         var lobby = ReadRepoFile(Lobby);
 
         Assert.All(
-            new[] { "Variants", "Levels", "LevelMechanismText", "ориентир сложности по шкале ЕВСК", "ModelStatusText", "ModelHint", "IsNeuralOpponent", "Colors", "Themes" },
+            new[] { "Levels", "LevelMechanismText", "ориентир сложности по шкале ЕВСК", "ModelStatusText", "ModelHint", "IsNeuralOpponent", "IsFriendSetup", "Variants" },
             token => Assert.Contains(token, lobby));
+    }
+
+    [Fact]
+    public void В_настройке_партии_нет_выбора_варианта_цвета_темы_обучения_и_последних_партий()
+    {
+        var lobby = ReadRepoFile(Lobby);
+
+        Assert.All(
+            new[] { "Themes", "SelectedTheme", "Colors", "HumanColor", "OpenTutorialCommand", "RecentGamesCard", "RecentGames", "Content=\"Обучение\"" },
+            token => Assert.DoesNotContain(token, lobby));
     }
 
     [Fact]
@@ -224,13 +234,16 @@ public sealed class LayoutTests
     }
 
     [Fact]
-    public void Шторка_настроек_содержит_все_настройки_и_новую_партию()
+    public void Шторка_настроек_содержит_настройки_и_новую_партию()
     {
         var sheet = ReadRepoFile(Settings);
 
         Assert.All(
-            new[] { "Variants", "Levels", "LevelMechanismText", "ориентир сложности по шкале ЕВСК", "ModelStatusText", "Colors", "Themes", "ReduceMotion", "Content=\"Новая партия\"", "NewGameCommand" },
+            new[] { "Levels", "LevelMechanismText", "ориентир сложности по шкале ЕВСК", "ModelStatusText", "Themes", "ReduceMotion", "Content=\"Новая партия\"", "NewGameCommand" },
             token => Assert.Contains(token, sheet));
+        Assert.All(
+            new[] { "SelectedVariant", "Colors", "HumanColor", "OpeningRoll", "Разыгрывать первый ход" },
+            token => Assert.DoesNotContain(token, sheet));
     }
 
     [Fact]

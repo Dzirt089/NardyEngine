@@ -3,7 +3,6 @@
              xmlns:vm="using:Nardy.App.ViewModels"
              xmlns:svc="using:Nardy.App.Services"
              xmlns:ctl="using:Nardy.App.Controls"
-             xmlns:sys="using:System"
              x:Class="Nardy.App.Views.LobbyView"
              x:DataType="vm:MainViewModel">
   <!-- Шаблоны пунктов списков: в ресурсах, чтобы у каждого ComboBox были только атрибуты и AutomationProperties.Name. -->
@@ -14,15 +13,9 @@
     <DataTemplate x:Key="LevelTemplate" x:DataType="svc:LevelOption">
       <TextBlock Text="{Binding Label}" />
     </DataTemplate>
-    <DataTemplate x:Key="ColorTemplate" x:DataType="svc:ColorOption">
-      <TextBlock Text="{Binding Title}" />
-    </DataTemplate>
-    <DataTemplate x:Key="ThemeTemplate" x:DataType="svc:ThemeOption">
-      <TextBlock Text="{Binding Title}" />
-    </DataTemplate>
   </UserControl.Resources>
-  <!-- Настройка партии (спека 24): заголовок зависит от выбранного на главном экране режима; для ИИ — уровень
-       и цвет, для партии с другом — пояснение о локальной игре. Доска-превью без ввода. -->
+  <!-- Настройка партии (спека 25): вариант уже выбран карточкой главного экрана; для ИИ выбирается только уровень
+       соперника. Цвет определяется розыгрышем цвета в начале партии; тема — в настройках; обучение — на главном. -->
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel MaxWidth="540" Margin="20,24,20,24" Spacing="14">
       <Grid ColumnDefinitions="Auto,*,Auto">
@@ -46,9 +39,11 @@
       <Border Classes="card">
         <StackPanel Spacing="8">
           <TextBlock Text="Партия" Classes="section" />
-          <TextBlock Text="Вариант" Classes="label" />
-          <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}" HorizontalAlignment="Stretch"
-                    ItemTemplate="{StaticResource VariantTemplate}" AutomationProperties.Name="Вариант" />
+          <StackPanel Spacing="8" IsVisible="{Binding IsFriendSetup}">
+            <TextBlock Text="Вариант" Classes="label" />
+            <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}" HorizontalAlignment="Stretch"
+                      ItemTemplate="{StaticResource VariantTemplate}" AutomationProperties.Name="Вариант" />
+          </StackPanel>
           <StackPanel Spacing="8" IsVisible="{Binding IsAiSetup}">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="Уровень соперника" Classes="label" VerticalAlignment="Center" />
@@ -76,38 +71,9 @@
         </StackPanel>
       </Border>
 
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Text="Вид" Classes="section" />
-          <StackPanel Spacing="8" IsVisible="{Binding IsAiSetup}">
-            <TextBlock Text="Ваш цвет" Classes="label" />
-            <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding HumanColor}" HorizontalAlignment="Stretch"
-                      ItemTemplate="{StaticResource ColorTemplate}" AutomationProperties.Name="Ваш цвет" />
-          </StackPanel>
-          <TextBlock Text="Тема" Classes="label" />
-          <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" HorizontalAlignment="Stretch"
-                    ItemTemplate="{StaticResource ThemeTemplate}" AutomationProperties.Name="Тема" />
-        </StackPanel>
-      </Border>
-
       <Button Content="Играть" Command="{Binding PlayCommand}" Classes="action primary hero" />
       <Button Content="Продолжить партию" Command="{Binding ContinueCommand}" IsVisible="{Binding CanContinue}"
               Classes="action" FontWeight="SemiBold" />
-      <Button Content="Обучение" Command="{Binding OpenTutorialCommand}" Classes="action" AutomationProperties.Name="Обучение" />
-
-      <Border x:Name="RecentGamesCard" Classes="card" IsVisible="{Binding HasRecentGames}">
-        <StackPanel Spacing="6">
-          <TextBlock Text="Последние партии" Classes="section" />
-          <ItemsControl ItemsSource="{Binding RecentGames}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="sys:String">
-                <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,2"
-                           Foreground="{DynamicResource AppMutedTextBrush}" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

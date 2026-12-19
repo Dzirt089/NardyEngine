@@ -8,7 +8,7 @@ namespace Nardy.App.ViewModels;
 public sealed partial class MainViewModel
 {
     private const string FriendModeTitle = "Партия с другом";
-    private const string AiSetupSubtitle = "Выберите уровень соперника и цвет, затем нажмите «Играть».";
+    private const string AiSetupSubtitle = "Выберите уровень соперника и нажмите «Играть».";
     private const string FriendSetupSubtitle = "Играйте вдвоём на одном устройстве: Белые и Чёрные ходят по очереди.";
     private const string TitleSuffix = " с ИИ";
 
