@@ -127,7 +127,8 @@ public sealed class OpeningRollTests
     private static ViewModelFixture OpeningFixture(int seed)
     {
         var store = new MemorySettingsStore();
-        store.Save(AppSettings.Default with { ManualRoll = true });
+        // Розыгрыш проверяется на «Новичке» (случайные ходы): 200 фикстур с MCTS-800 забивали бы CPU фоновыми задачами.
+        store.Save(AppSettings.Default with { ManualRoll = true, Level = DifficultyLevel.Novice.Name, TutorialSeen = true });
         return new ViewModelFixture(seed, settings: store);
     }
 

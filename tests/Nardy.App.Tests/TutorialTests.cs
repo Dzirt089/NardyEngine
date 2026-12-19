@@ -104,7 +104,8 @@ public sealed class TutorialTests
     {
         public MainViewModelScenario()
         {
-            Fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble);
+            // tutorialSeen: false — хранилище по умолчанию без отметки TutorialSeen, как при первом запуске.
+            Fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble, tutorialSeen: false);
             Fixture.ViewModel.SelectedLevel = Fixture.ViewModel.Levels[0];
             Fixture.ViewModel.NewGame();
         }

@@ -23,10 +23,11 @@ internal sealed class ViewModelFixture
         ISettingsStore? settings = null,
         IGameHistoryStore? history = null,
         TimeProvider? time = null,
-        IGameFeedback? feedback = null)
+        IGameFeedback? feedback = null,
+        bool tutorialSeen = true)
     {
         Evaluators = evaluators ?? Support.Evaluators.None();
-        Settings = settings ?? ManualRollStore();
+        Settings = settings ?? ManualRollStore(tutorialSeen);
         History = history ?? new MemoryGameHistoryStore();
         Dispatcher = new QueuedUiDispatcher();
         ViewModel = new MainViewModel(
@@ -69,10 +70,12 @@ internal sealed class ViewModelFixture
         ViewModel.EndTurn();
     }
 
-    private static MemorySettingsStore ManualRollStore()
+    private static MemorySettingsStore ManualRollStore(bool tutorialSeen)
     {
         var store = new MemorySettingsStore();
-        store.Save(AppSettings.Default with { ManualRoll = true, SkipOpeningRoll = true });
+        // Обучение в тестах модели представления не показывается по умолчанию: его проверяет TutorialTests.
+        // Настройки без сохранённого TutorialSeen по-прежнему означают «первый запуск» (спека 22, §8).
+        store.Save(AppSettings.Default with { ManualRoll = true, SkipOpeningRoll = true, TutorialSeen = tutorialSeen });
         return store;
     }
 }
