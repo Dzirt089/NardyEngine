@@ -56,10 +56,19 @@ internal static class Program
     private static int RunWindow(string[] args, string baseDirectory)
     {
         var dataDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), DataFolder);
+        var localDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), DataFolder);
         var fileLogger = new FileLoggerProvider(Path.Combine(dataDirectory, LogsFolder), TimeProvider.System, LogLevel.Information);
+        // Журнал сбоев (спека 22, §2): основной каталог — данные приложения, запасные — LocalAppData и временный.
+        var crashLog = new CrashLog(
+            new[] { dataDirectory, localDirectory, Path.Combine(Path.GetTempPath(), DataFolder) },
+            TimeProvider.System);
         using var provider = AppComposition.Build(services =>
         {
-            services.AddLogging(builder => builder.AddProvider(fileLogger));
+            services.AddLogging(builder =>
+            {
+                builder.AddProvider(fileLogger);
+                builder.AddProvider(new CrashLogLogger(crashLog));
+            });
             services.AddSingleton<ISettingsStore>(sp =>
                 new SettingsStore(Path.Combine(dataDirectory, SettingsFile), sp.GetRequiredService<ILogger<SettingsStore>>()));
             services.AddSingleton<IGameHistoryStore>(sp =>
@@ -81,8 +90,9 @@ internal static class Program
         }
         catch (Exception ex)
         {
-            // Окна нет, показать ошибку некому: она уходит в журнал, код возврата сообщает о сбое запуска.
+            // Окна нет, показать ошибку некому: она уходит в журнал и файл сбоев, код возврата сообщает о сбое запуска.
             DesktopLog.StartupFailed(logger, ex);
+            crashLog.Write(nameof(Program), ex);
             return StartupError;
         }
     }

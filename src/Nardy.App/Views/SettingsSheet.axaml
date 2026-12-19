@@ -5,6 +5,27 @@
              xmlns:ctl="using:Nardy.App.Controls"
              x:Class="Nardy.App.Views.SettingsSheet"
              x:DataType="vm:MainViewModel">
+  <!-- Шаблоны пунктов списков: в ресурсах, чтобы у каждого ComboBox были только атрибуты и AutomationProperties.Name. -->
+  <UserControl.Resources>
+    <DataTemplate x:Key="VariantTemplate" x:DataType="svc:VariantOption">
+      <TextBlock Text="{Binding Title}" />
+    </DataTemplate>
+    <DataTemplate x:Key="LevelTemplate" x:DataType="svc:LevelOption">
+      <TextBlock Text="{Binding Label}" />
+    </DataTemplate>
+    <DataTemplate x:Key="ColorTemplate" x:DataType="svc:ColorOption">
+      <TextBlock Text="{Binding Title}" />
+    </DataTemplate>
+    <DataTemplate x:Key="ThemeTemplate" x:DataType="svc:ThemeOption">
+      <TextBlock Text="{Binding Title}" />
+    </DataTemplate>
+    <DataTemplate x:Key="BoardStyleTemplate" x:DataType="svc:BoardStyleOption">
+      <TextBlock Text="{Binding Title}" />
+    </DataTemplate>
+    <DataTemplate x:Key="AnimationSpeedTemplate" x:DataType="svc:AnimationSpeedOption">
+      <TextBlock Text="{Binding Title}" />
+    </DataTemplate>
+  </UserControl.Resources>
   <!-- Шторка «Настройки» (спеки 16 и 20): четыре раздела — партия, вид, ход, анимация и звук. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.section">
@@ -33,13 +54,8 @@
             AutomationProperties.Name="Новая партия" />
     <TextBlock Text="Вариант и уровень применяются с новой партии." Classes="note" />
     <TextBlock Text="Вариант" Classes="label" />
-    <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}" AutomationProperties.Name="Вариант">
-      <ComboBox.ItemTemplate>
-        <DataTemplate x:DataType="svc:VariantOption">
-          <TextBlock Text="{Binding Title}" />
-        </DataTemplate>
-      </ComboBox.ItemTemplate>
-    </ComboBox>
+    <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}"
+              ItemTemplate="{StaticResource VariantTemplate}" AutomationProperties.Name="Вариант" />
     <Grid ColumnDefinitions="*,Auto">
       <TextBlock Text="Уровень соперника" Classes="label" VerticalAlignment="Center" />
       <Border Grid.Column="1" IsVisible="{Binding IsNeuralOpponent}" Padding="8,3" CornerRadius="8" VerticalAlignment="Center"
@@ -47,13 +63,8 @@
         <TextBlock Text="нейро" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentTextBrush}" />
       </Border>
     </Grid>
-    <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}" AutomationProperties.Name="Уровень соперника">
-      <ComboBox.ItemTemplate>
-        <DataTemplate x:DataType="svc:LevelOption">
-          <TextBlock Text="{Binding Label}" />
-        </DataTemplate>
-      </ComboBox.ItemTemplate>
-    </ComboBox>
+    <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}"
+              ItemTemplate="{StaticResource LevelTemplate}" AutomationProperties.Name="Уровень соперника" />
     <TextBlock Text="{Binding LevelMechanismText}" Classes="note" />
     <TextBlock Text="Разряд — ориентир сложности по шкале ЕВСК, а не официальный спортивный разряд." Classes="note" FontSize="11" />
     <TextBlock Text="{Binding ModelHint}" IsVisible="{Binding HasModelHint}" Classes="note" />
@@ -63,29 +74,14 @@
     <!-- Вид -->
     <TextBlock Text="Вид" Classes="section" />
     <TextBlock Text="Ваш цвет (со следующей партии)" Classes="label" />
-    <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding HumanColor}" AutomationProperties.Name="Ваш цвет">
-      <ComboBox.ItemTemplate>
-        <DataTemplate x:DataType="svc:ColorOption">
-          <TextBlock Text="{Binding Title}" />
-        </DataTemplate>
-      </ComboBox.ItemTemplate>
-    </ComboBox>
+    <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding HumanColor}"
+              ItemTemplate="{StaticResource ColorTemplate}" AutomationProperties.Name="Ваш цвет" />
     <TextBlock Text="Тема" Classes="label" />
-    <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" AutomationProperties.Name="Тема">
-      <ComboBox.ItemTemplate>
-        <DataTemplate x:DataType="svc:ThemeOption">
-          <TextBlock Text="{Binding Title}" />
-        </DataTemplate>
-      </ComboBox.ItemTemplate>
-    </ComboBox>
+    <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"
+              ItemTemplate="{StaticResource ThemeTemplate}" AutomationProperties.Name="Тема" />
     <TextBlock Text="Доска" Classes="label" />
-    <ComboBox ItemsSource="{Binding BoardStyles}" SelectedItem="{Binding SelectedBoardStyle}" AutomationProperties.Name="Доска">
-      <ComboBox.ItemTemplate>
-        <DataTemplate x:DataType="svc:BoardStyleOption">
-          <TextBlock Text="{Binding Title}" />
-        </DataTemplate>
-      </ComboBox.ItemTemplate>
-    </ComboBox>
+    <ComboBox ItemsSource="{Binding BoardStyles}" SelectedItem="{Binding SelectedBoardStyle}"
+              ItemTemplate="{StaticResource BoardStyleTemplate}" AutomationProperties.Name="Доска" />
     <CheckBox Content="Номера пунктов" IsChecked="{Binding ShowPointNumbers}" AutomationProperties.Name="Номера пунктов" />
 
     <!-- Ход -->
@@ -96,13 +92,8 @@
     <!-- Анимация и звук -->
     <TextBlock Text="Анимация и звук" Classes="section" />
     <TextBlock Text="Скорость анимаций" Classes="label" />
-    <ComboBox ItemsSource="{Binding AnimationSpeeds}" SelectedItem="{Binding SelectedAnimationSpeed}" AutomationProperties.Name="Скорость анимаций">
-      <ComboBox.ItemTemplate>
-        <DataTemplate x:DataType="svc:AnimationSpeedOption">
-          <TextBlock Text="{Binding Title}" />
-        </DataTemplate>
-      </ComboBox.ItemTemplate>
-    </ComboBox>
+    <ComboBox ItemsSource="{Binding AnimationSpeeds}" SelectedItem="{Binding SelectedAnimationSpeed}"
+              ItemTemplate="{StaticResource AnimationSpeedTemplate}" AutomationProperties.Name="Скорость анимаций" />
     <CheckBox Content="Уменьшить анимации" IsChecked="{Binding ReduceMotion}" AutomationProperties.Name="Уменьшить анимации" />
     <CheckBox Content="Звук" IsChecked="{Binding SoundEnabled}" IsVisible="{Binding HasSoundOption}" AutomationProperties.Name="Звук" />
     <CheckBox Content="Вибрация" IsChecked="{Binding VibrationEnabled}" IsVisible="{Binding HasVibrationOption}" AutomationProperties.Name="Вибрация" />

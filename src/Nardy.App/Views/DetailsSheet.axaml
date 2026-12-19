@@ -27,5 +27,6 @@
     </ItemsControl>
     <TextBlock Classes="stat" FontSize="12"
                Text="Пипсы — сколько очков осталось пройти до выброса; меньше — ближе к победе." />
+    <TextBlock Classes="stat" FontSize="12" Margin="0,6,0,0" Text="{Binding VersionText}" />
   </StackPanel>
 </UserControl>

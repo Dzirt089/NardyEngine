@@ -100,6 +100,14 @@ public static class BoardPainter
     private const float MarkerRingWidth = 1.5f;
     private const float TargetCorner = 4f;
 
+    // Плашка fps отладочной сборки (спека 22, §6): в левом верхнем углу доски, в разметку и ввод не входит.
+    private const float DebugFpsMargin = 6f;
+    private const float DebugFpsPadding = 6f;
+    private const float DebugFpsHeight = 22f;
+    private const float DebugFpsTextSize = 14f;
+    private const byte DebugFpsBackgroundAlpha = 200;
+    private const float DebugFpsBaselineShare = 0.72f;
+
     /// <summary>Рисует доску целиком.</summary>
     /// <param name="canvas">Холст; начало координат — левый верхний угол области.</param>
     /// <param name="width">Ширина области.</param>
@@ -109,6 +117,7 @@ public static class BoardPainter
     /// <param name="flight">Летящая шашка кадра анимации; <see langword="null"/> — без анимации.</param>
     /// <param name="diceThrow">Идущий бросок кубиков; <see langword="null"/> — кубики лежат.</param>
     /// <param name="dragPreview">Поднятая шашка под указателем при перетаскивании; <see langword="null"/> — без перетаскивания.</param>
+    /// <param name="debugFps">Строка fps отладочной сборки; <see langword="null"/> или пусто — без плашки.</param>
     public static void Paint(
         SKCanvas canvas,
         float width,
@@ -117,7 +126,8 @@ public static class BoardPainter
         BoardPalette? palette = null,
         CheckerFlight? flight = null,
         DiceThrowState? diceThrow = null,
-        DragPreview? dragPreview = null)
+        DragPreview? dragPreview = null,
+        string? debugFps = null)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -151,6 +161,27 @@ public static class BoardPainter
         {
             DrawDragged(canvas, layout, colors, preview);
         }
+
+        if (!string.IsNullOrEmpty(debugFps))
+        {
+            DrawDebugFps(canvas, colors, debugFps);
+        }
+    }
+
+    private static void DrawDebugFps(SKCanvas canvas, BoardPalette colors, string text)
+    {
+        using var box = new SKPaint { Color = colors.Background.WithAlpha(DebugFpsBackgroundAlpha), IsAntialias = false };
+        using var label = new SKPaint
+        {
+            Color = colors.PrimaryText,
+            IsAntialias = true,
+            TextSize = DebugFpsTextSize,
+            TextAlign = SKTextAlign.Left,
+        };
+        var width = label.MeasureText(text) + (DebugFpsPadding * 2);
+        var rect = new SKRect(DebugFpsMargin, DebugFpsMargin, DebugFpsMargin + width, DebugFpsMargin + DebugFpsHeight);
+        canvas.DrawRect(rect, box);
+        canvas.DrawText(text, DebugFpsMargin + DebugFpsPadding, DebugFpsMargin + (DebugFpsHeight * DebugFpsBaselineShare), label);
     }
 
     /// <summary>Расстояние маркера последнего хода от основания пункта (кромки у рамы).</summary>

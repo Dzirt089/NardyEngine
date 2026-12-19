@@ -43,6 +43,10 @@ public sealed class BoardView : Control
     private readonly BoardDrag _drag = new();
     private IPointer? _dragPointer;
     private long _lastTick;
+#if DEBUG
+    private readonly FrameMeter _fpsMeter = new();
+    private double _fpsSeconds;
+#endif
 
     static BoardView()
     {
@@ -93,13 +97,19 @@ public sealed class BoardView : Control
         ArgumentNullException.ThrowIfNull(context);
         var snapshot = _animator.Display;
         DragPreview? preview = _drag.IsActive ? new DragPreview((float)_drag.X, (float)_drag.Y, snapshot.HumanIsWhite) : null;
+#if DEBUG
+        var debugFps = _fpsMeter.Text;
+#else
+        const string? debugFps = null;
+#endif
         context.Custom(new BoardDrawOperation(
             new Rect(0, 0, Bounds.Width, Bounds.Height),
             snapshot,
             BoardPalette.For(IsDark, snapshot.Style),
             _animator.Flight,
             _animator.DiceThrow,
-            preview));
+            preview,
+            debugFps));
     }
 
     /// <inheritdoc />
@@ -197,6 +207,10 @@ public sealed class BoardView : Control
         var now = Time.GetTimestamp();
         var elapsed = (int)Time.GetElapsedTime(_lastTick, now).TotalMilliseconds;
         _lastTick = now;
+#if DEBUG
+        _fpsSeconds += elapsed / 1000.0;
+        _fpsMeter.Record(_fpsSeconds);
+#endif
         _animator.Advance(elapsed);
         UpdateTimer();
         InvalidateVisual();
@@ -222,6 +236,7 @@ public sealed class BoardView : Control
         private readonly CheckerFlight? _flight;
         private readonly DiceThrowState? _diceThrow;
         private readonly DragPreview? _dragPreview;
+        private readonly string? _debugFps;
 
         public BoardDrawOperation(
             Rect bounds,
@@ -229,7 +244,8 @@ public sealed class BoardView : Control
             BoardPalette palette,
             CheckerFlight? flight,
             DiceThrowState? diceThrow,
-            DragPreview? dragPreview)
+            DragPreview? dragPreview,
+            string? debugFps)
         {
             Bounds = bounds;
             _snapshot = snapshot;
@@ -237,6 +253,7 @@ public sealed class BoardView : Control
             _flight = flight;
             _diceThrow = diceThrow;
             _dragPreview = dragPreview;
+            _debugFps = debugFps;
         }
 
         public Rect Bounds { get; }
@@ -254,7 +271,7 @@ public sealed class BoardView : Control
             }
 
             using var lease = feature.Lease();
-            BoardPainter.Paint(lease.SkCanvas, (float)Bounds.Width, (float)Bounds.Height, _snapshot, _palette, _flight, _diceThrow, _dragPreview);
+            BoardPainter.Paint(lease.SkCanvas, (float)Bounds.Width, (float)Bounds.Height, _snapshot, _palette, _flight, _diceThrow, _dragPreview, _debugFps);
         }
 
         public void Dispose()

@@ -43,6 +43,12 @@ public sealed record AppSettings(string? Variant, string? Level, string? HumanCo
     /// <summary>Выключить вибрацию; по умолчанию вибрация включена.</summary>
     public bool NoVibration { get; init; }
 
+    /// <summary>
+    /// Обучение при первом запуске уже показано (спека 22, §8). По умолчанию <see langword="false"/>:
+    /// старые файлы без поля читаются как «обучение не показывалось».
+    /// </summary>
+    public bool TutorialSeen { get; init; }
+
     /// <summary>Настройки по умолчанию: короткие нарды, 10 кю, человек играет Белыми, светлая тема.</summary>
     public static AppSettings Default { get; } = new(
         NardyVariant.Short.Name,

@@ -46,9 +46,15 @@ public sealed class MainActivity : AvaloniaMainActivity
         var dataDirectory = FilesDir!.AbsolutePath;
         var settingsPath = Path.Combine(dataDirectory, SettingsFile);
         var fileLogger = new FileLoggerProvider(Path.Combine(dataDirectory, LogsFolder), TimeProvider.System, LogLevel.Information);
+        // Журнал сбоев (спека 22, §2): основной каталог — files, запасной — кэш приложения.
+        var crashLog = new CrashLog(new[] { dataDirectory, CacheDir!.AbsolutePath }, TimeProvider.System);
         var provider = AppComposition.Build(services =>
         {
-            services.AddLogging(builder => builder.AddProvider(fileLogger));
+            services.AddLogging(builder =>
+            {
+                builder.AddProvider(fileLogger);
+                builder.AddProvider(new CrashLogLogger(crashLog));
+            });
             services.AddSingleton<ISettingsStore>(sp =>
                 new SettingsStore(settingsPath, sp.GetRequiredService<ILogger<SettingsStore>>()));
             services.AddSingleton<IGameHistoryStore>(sp =>

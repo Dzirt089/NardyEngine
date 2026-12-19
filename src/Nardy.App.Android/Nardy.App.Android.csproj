@@ -9,8 +9,8 @@
     <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
     <OutputType>Exe</OutputType>
     <ApplicationId>ru.nardyengine.app</ApplicationId>
-    <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>0.2</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- Только ARM: все целевые устройства (телефоны и планшеты) на ARM; x86 лишь раздувал APK (D-026). -->
@@ -25,6 +25,17 @@
   <ItemGroup>
     <PackageReference Include="Avalonia.Android" />
   </ItemGroup>
+
+  <!-- Подпись Release (спека 22, §4, docs/release-signing.md): локально — проектный отладочный ключ;
+       постоянный ключ CI передаёт параметрами -p:AndroidKeyStore=true -p:AndroidSigningKeyStore=... (они главнее).
+       Ключи и пароли в git не хранятся: сам debug.keystore в .gitignore. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' and Exists('$(MSBuildProjectDirectory)\Xamarin\Mono for Android\debug.keystore')">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(MSBuildProjectDirectory)\Xamarin\Mono for Android\debug.keystore</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>androiddebugkey</AndroidSigningKeyAlias>
+    <AndroidSigningKeyPass>android</AndroidSigningKeyPass>
+    <AndroidSigningStorePass>android</AndroidSigningStorePass>
+  </PropertyGroup>
 
   <ItemGroup>
     <AndroidAsset Include="..\..\models\short-wildbg-contact.onnx" Link="Models\short-wildbg-contact.onnx" />

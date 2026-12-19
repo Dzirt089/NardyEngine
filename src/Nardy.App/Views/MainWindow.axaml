@@ -3,6 +3,7 @@
         xmlns:views="using:Nardy.App.Views"
         x:Class="Nardy.App.Views.MainWindow"
         Title="Нарды"
+        Icon="avares://Nardy.App/Assets/nardy.ico"
         Width="1180" Height="720" MinWidth="860" MinHeight="560">
   <views:GameScreen />
 </Window>

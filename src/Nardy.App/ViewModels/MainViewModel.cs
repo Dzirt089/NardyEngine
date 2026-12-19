@@ -167,6 +167,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _undoCommand = new DelegateCommand(_ => Undo(), _ => CanUndo);
         _boardClickCommand = new DelegateCommand(OnBoardCommand);
         _endTurnCommand = new DelegateCommand(_ => EndTurn(), _ => CanEndTurn);
+        InitTutorial();
 
         _diceRandom = _randomFactory.CreateDice();
         _aiRandom = _randomFactory.Create();
@@ -207,6 +208,9 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>Выбран нейроуровень при готовой модели — в шапке показывается бейдж «нейро».</summary>
     public bool IsNeuralOpponent =>
         _evaluators.GetEvaluator(SelectedVariant.Variant) is { IsReady: true } && SelectedLevel.Level.NeuralNetworkRequired;
+
+    /// <summary>Строка версии для шторки «Подробности» (спека 22, §3).</summary>
+    public string VersionText => AppVersion.Display;
 
     /// <summary>Выбранный вариант; смена пересчитывает список уровней, новая партия начинается командой «Новая партия».</summary>
     public VariantOption SelectedVariant
@@ -807,6 +811,8 @@ public sealed partial class MainViewModel : ViewModelBase
             _reduceMotion = stored.ReduceMotion;
             _autoRoll = !stored.ManualRoll;
             _openingRoll = !stored.SkipOpeningRoll;
+            _tutorialSeen = stored.TutorialSeen;
+            _isTutorialOpen = !stored.TutorialSeen;
             ApplyFeelSettings(stored);
         }
         finally
@@ -849,6 +855,7 @@ public sealed partial class MainViewModel : ViewModelBase
             ReduceMotion = _reduceMotion,
             ManualRoll = !_autoRoll,
             SkipOpeningRoll = !_openingRoll,
+            TutorialSeen = _tutorialSeen,
         }));
         if (saved.IsFailure)
         {

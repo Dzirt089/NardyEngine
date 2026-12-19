@@ -1,5 +1,9 @@
 <Project>
 
+  <!-- Корневой Directory.Build.props: версия продукта (спека 22, §3). Файл в src не действует на корень,
+       поэтому подключаем его явно. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\Directory.Build.props" />
+
   <!-- Общие свойства для всех проектов решения (backend.md §5, AGENTS.md §10). -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>

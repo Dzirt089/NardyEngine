@@ -47,3 +47,58 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*.zip
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Workload android
+        run: dotnet workload install android
+      - name: Восстановить ключ подписи из секретов
+        id: signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+            echo "store=$RUNNER_TEMP/release.keystore" >> "$GITHUB_OUTPUT"
+            echo "::notice::Android подписывается постоянным ключом из секретов"
+          else
+            echo "store=" >> "$GITHUB_OUTPUT"
+            echo "::warning::Секреты подписи не заданы: APK подписан отладочным ключом, годится только для проверки"
+          fi
+      - name: Сборка Android Release
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SIGNING_STORE: ${{ steps.signing.outputs.store }}
+        run: |
+          if [ -n "$SIGNING_STORE" ]; then
+            dotnet build src/Nardy.App.Android -c Release -m:1 \
+              -p:AndroidKeyStore=true \
+              -p:AndroidSigningKeyStore="$SIGNING_STORE" \
+              -p:AndroidSigningKeyAlias="$ANDROID_KEY_ALIAS" \
+              -p:AndroidSigningKeyPass="$ANDROID_KEY_PASSWORD" \
+              -p:AndroidSigningStorePass="$ANDROID_KEYSTORE_PASSWORD"
+          else
+            dotnet build src/Nardy.App.Android -c Release -m:1
+          fi
+      - name: Архив APK
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp src/Nardy.App.Android/bin/Release/net8.0-android34.0/ru.nardyengine.app-Signed.apk \
+             "dist/NardyEngine-${{ github.ref_name }}-android.apk"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/NardyEngine-*-android.apk

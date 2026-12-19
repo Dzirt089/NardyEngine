@@ -322,7 +322,8 @@
                        Snapshot="{Binding Board}"
                        IsDark="{Binding IsDarkTheme}"
                        ReduceMotion="{Binding ReduceMotion}"
-                       LocationCommand="{Binding BoardClickCommand}" />
+                       LocationCommand="{Binding BoardClickCommand}"
+                       AutomationProperties.Name="Доска" />
       </Border>
 
       <!-- Полоса действий (спека 16, §4.4) и журнал ходов широкой раскладки (спека 21, §2): строки и колонки задаёт код. -->
@@ -358,7 +359,8 @@
                      FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="220" Margin="6,0"
                      VerticalAlignment="Center" Foreground="{DynamicResource AppPrimaryTextBrush}" />
           <Button Content="{Binding PrimaryActionText}" Command="{Binding PrimaryActionCommand}"
-                  IsVisible="{Binding HasPrimaryAction}" Classes="action primary" MinWidth="200" FontSize="17" />
+                  IsVisible="{Binding HasPrimaryAction}" Classes="action primary" MinWidth="200" FontSize="17"
+                  AutomationProperties.Name="{Binding PrimaryActionText}" />
           <Button Content="Подсказка" Command="{Binding HintCommand}" IsVisible="{Binding CanHint}"
                   Classes="action" MinWidth="150" AutomationProperties.Name="Подсказка" />
           <Button Content="Пропустить ход" Command="{Binding PassCommand}" IsVisible="{Binding CanPass}"
@@ -405,6 +407,30 @@
         </StackPanel>
       </Border>
     </Grid>
+
+    <!-- Обучение при первом запуске (спека 22, §8): затемнённая карточка поверх лобби; «Понятно» и «Пропустить» сохраняют отметку. -->
+    <Border x:Name="TutorialOverlay" IsVisible="{Binding IsTutorialOpen}" Background="#99000000">
+      <Border x:Name="TutorialCard" Classes="floating" MaxWidth="400" Margin="20" Padding="20,16"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{Binding TutorialCounterText}" FontSize="12" FontWeight="SemiBold"
+                     Foreground="{DynamicResource AppMutedTextBrush}" />
+          <TextBlock Text="{Binding TutorialTitle}" FontSize="22" FontWeight="Bold" TextWrapping="Wrap"
+                     Foreground="{DynamicResource AppPrimaryTextBrush}" />
+          <TextBlock Text="{Binding TutorialBody}" FontSize="15" TextWrapping="Wrap" LineHeight="21"
+                     Foreground="{DynamicResource AppPrimaryTextBrush}" />
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="0,6,0,0">
+            <Button Content="Назад" Command="{Binding PrevTutorialCommand}" IsVisible="{Binding CanGoBackTutorial}"
+                    Classes="action" MinWidth="96" />
+            <Button Grid.Column="2" Content="Далее" Command="{Binding NextTutorialCommand}"
+                    IsVisible="{Binding !IsLastTutorialStep}" Classes="action primary" MinWidth="120" />
+            <Button Grid.Column="2" Content="Понятно" Command="{Binding CloseTutorialCommand}"
+                    IsVisible="{Binding IsLastTutorialStep}" Classes="action primary" MinWidth="120" />
+          </Grid>
+          <Button Content="Пропустить" Command="{Binding CloseTutorialCommand}" Classes="action" />
+        </StackPanel>
+      </Border>
+    </Border>
 
     <!-- Шторки «Настройки» и «Подробности»: затемнение, карточка снизу (портрет) или справа (широкий экран). -->
     <Border x:Name="SheetOverlay" IsVisible="False" Background="#99000000">

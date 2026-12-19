@@ -1,0 +1,130 @@
+using Nardy.App.Services;
+using Nardy.App.Tests.Support;
+
+namespace Nardy.App.Tests;
+
+/// <summary>Продакшен-инженерия (спека 22): версия, измеритель fps, подписи, иконки и материалы магазина.</summary>
+public sealed class ProductionTests
+{
+    private static string RepoRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "NardyEngine.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        Assert.NotNull(directory);
+        return directory.FullName;
+    }
+
+    private static string RepoFile(string relativePath) => File.ReadAllText(Path.Combine(RepoRoot(), relativePath));
+
+    private static bool RepoExists(string relativePath) => File.Exists(Path.Combine(RepoRoot(), relativePath));
+
+    [Fact]
+    public void Версия_приложения_берётся_из_сборки()
+    {
+        Assert.Equal("Версия 0.2-preview", AppVersion.Display);
+    }
+
+    [Fact]
+    public void Модель_отдаёт_версию_для_подробностей()
+    {
+        var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble);
+
+        Assert.Equal(AppVersion.Display, fixture.ViewModel.VersionText);
+    }
+
+    [Fact]
+    public void Подробности_показывают_версию()
+    {
+        Assert.Contains("{Binding VersionText}", RepoFile("src/Nardy.App/Views/DetailsSheet.axaml"));
+    }
+
+    [Fact]
+    public void Доска_измеряет_fps_в_отладочной_сборке()
+    {
+        var code = RepoFile("src/Nardy.App/Controls/BoardView.cs");
+
+        Assert.All(new[] { "#if DEBUG", "FrameMeter" }, token => Assert.Contains(token, code));
+    }
+
+    [Fact]
+    public void Проект_Android_подписывается_проектным_ключом()
+    {
+        var project = RepoFile("src/Nardy.App.Android/Nardy.App.Android.csproj");
+
+        Assert.All(new[] { "AndroidKeyStore", "AndroidSigningKeyStore" }, token => Assert.Contains(token, project));
+    }
+
+    [Fact]
+    public void Релизный_workflow_собирает_подписанный_Android()
+    {
+        var workflow = RepoFile(".github/workflows/release.yml");
+
+        Assert.All(new[] { "Nardy.App.Android", "AndroidSigningKeyStore", "ANDROID_KEYSTORE_BASE64" }, token => Assert.Contains(token, workflow));
+    }
+
+    [Fact]
+    public void Документ_подписи_описывает_секреты()
+    {
+        Assert.Contains("ANDROID_KEYSTORE_BASE64", RepoFile("docs/release-signing.md"));
+    }
+
+    [Fact]
+    public void Манифест_объявляет_иконку()
+    {
+        var manifest = RepoFile("src/Nardy.App.Android/AndroidManifest.xml");
+
+        Assert.All(
+            new[] { "android:icon=\"@mipmap/ic_launcher\"", "android:roundIcon=\"@mipmap/ic_launcher_round\"" },
+            token => Assert.Contains(token, manifest));
+    }
+
+    [Fact]
+    public void Файлы_иконок_на_месте()
+    {
+        var icons = new[]
+        {
+            "src/Nardy.App.Android/Resources/mipmap-mdpi/ic_launcher.png",
+            "src/Nardy.App.Android/Resources/mipmap-xxxhdpi/ic_launcher.png",
+            "src/Nardy.App.Android/Resources/mipmap-xxxhdpi/ic_launcher_round.png",
+            "store/icon-512.png",
+            "store/icon-192.png",
+            "src/Nardy.App/Assets/nardy.ico",
+        };
+
+        Assert.All(icons, icon => Assert.True(RepoExists(icon), icon));
+    }
+
+    [Fact]
+    public void Материалы_магазина_содержат_описание()
+    {
+        var listing = RepoFile("store/listing.md");
+
+        Assert.All(new[] { "Краткое описание", "Полное описание", "Нарды" }, token => Assert.Contains(token, listing));
+    }
+
+    [Fact]
+    public void Короткое_описание_не_длиннее_80_знаков()
+    {
+        var listing = RepoFile("store/listing.md");
+        var line = listing.Split('\n').Select(row => row.Trim()).First(row => row.StartsWith("Краткое описание:", StringComparison.Ordinal));
+        var text = line["Краткое описание:".Length..].Trim();
+
+        Assert.True(text.Length is > 0 and <= 80, $"«{text}» — {text.Length} знаков");
+    }
+
+    [Fact]
+    public void Версия_в_Android_совпадает_с_версией_продукта()
+    {
+        var project = RepoFile("src/Nardy.App.Android/Nardy.App.Android.csproj");
+        var manifest = RepoFile("src/Nardy.App.Android/AndroidManifest.xml");
+
+        Assert.All(
+            new[] { "<ApplicationDisplayVersion>0.2</ApplicationDisplayVersion>", "<ApplicationVersion>2</ApplicationVersion>" },
+            token => Assert.Contains(token, project));
+        Assert.Contains("android:versionName=\"0.2\"", manifest);
+    }
+}
