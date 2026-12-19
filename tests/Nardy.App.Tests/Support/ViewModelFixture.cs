@@ -14,10 +14,18 @@ internal sealed class ViewModelFixture
     /// режим и старт Белыми, оба остаются в продукте (спека 17, §5; D-023). Автобросок проверяют <c>TurnFlowTests</c>,
     /// розыгрыш — <c>OpeningRollTests</c>.
     /// </param>
-    public ViewModelFixture(int seed, IEvaluatorProvider? evaluators = null, ISettingsStore? settings = null)
+    /// <param name="history">История партий; по умолчанию — в памяти.</param>
+    /// <param name="time">Часы; по умолчанию — системные.</param>
+    public ViewModelFixture(
+        int seed,
+        IEvaluatorProvider? evaluators = null,
+        ISettingsStore? settings = null,
+        IGameHistoryStore? history = null,
+        TimeProvider? time = null)
     {
         Evaluators = evaluators ?? Support.Evaluators.None();
         Settings = settings ?? ManualRollStore();
+        History = history ?? new MemoryGameHistoryStore();
         Dispatcher = new QueuedUiDispatcher();
         ViewModel = new MainViewModel(
             new LevelChooser(Evaluators),
@@ -26,12 +34,16 @@ internal sealed class ViewModelFixture
             new FixedRandomFactory(seed),
             Dispatcher,
             Settings,
+            History,
+            time ?? TimeProvider.System,
             NullLogger<MainViewModel>.Instance);
     }
 
     public IEvaluatorProvider Evaluators { get; }
 
     public ISettingsStore Settings { get; }
+
+    public IGameHistoryStore History { get; }
 
     public QueuedUiDispatcher Dispatcher { get; }
 

@@ -31,6 +31,14 @@ public sealed class SolutionLayoutTests
     }
 
     [Fact]
+    public void Android_голова_вкладывает_нативный_ONNX_Runtime()
+    {
+        var project = File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "Nardy.App.Android", "Nardy.App.Android.csproj"));
+
+        Assert.Contains("libonnxruntime.so", project);
+    }
+
+    [Fact]
     public void Android_голова_ссылается_на_общий_Nardy_App()
     {
         var project = File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "Nardy.App.Android", "Nardy.App.Android.csproj"));

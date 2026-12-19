@@ -21,6 +21,7 @@ internal static class Program
     private const string DataFolder = "NardyEngine";
     private const string LogsFolder = "logs";
     private const string SettingsFile = "settings.json";
+    private const string HistoryFile = "history.json";
     private const int UsageError = 2;
     private const int StartupError = 1;
 
@@ -59,6 +60,8 @@ internal static class Program
             services.AddLogging(builder => builder.AddProvider(fileLogger));
             services.AddSingleton<ISettingsStore>(sp =>
                 new SettingsStore(Path.Combine(dataDirectory, SettingsFile), sp.GetRequiredService<ILogger<SettingsStore>>()));
+            services.AddSingleton<IGameHistoryStore>(sp =>
+                new GameHistoryStore(Path.Combine(dataDirectory, HistoryFile), sp.GetRequiredService<ILogger<GameHistoryStore>>()));
             services.AddSingleton<IEvaluatorProvider>(sp =>
                 EvaluatorSetup.Create(baseDirectory, TextWriter.Null, sp.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(EvaluatorSetup))));
         });

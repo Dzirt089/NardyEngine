@@ -13,6 +13,8 @@
     <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Только ARM: все целевые устройства (телефоны и планшеты) на ARM; x86 лишь раздувал APK (D-026). -->
+    <RuntimeIdentifiers>android-arm64;android-arm</RuntimeIdentifiers>
   </PropertyGroup>
 
   <ItemGroup>
@@ -28,6 +30,14 @@
     <AndroidAsset Include="..\..\models\short-wildbg-contact.onnx" Link="Models\short-wildbg-contact.onnx" />
     <AndroidAsset Include="..\..\models\short-wildbg-race.onnx" Link="Models\short-wildbg-race.onnx" />
     <AndroidAsset Include="..\..\models\short-wildbg.onnx" Link="Models\short-wildbg.onnx" />
+  </ItemGroup>
+
+  <!-- Нативный ONNX Runtime для Android (D-026): libonnxruntime.so из onnxruntime.aar полного пакета
+       Microsoft.ML.OnnxRuntime 1.23.2. В офлайн-кэше пакет урезан до win-x64, поэтому библиотеки лежат в NativeLibs
+       (не в git, 33 МБ). Без них игра работает, но нейросетевые уровни скрыты. -->
+  <ItemGroup>
+    <AndroidNativeLibrary Include="NativeLibs\arm64-v8a\libonnxruntime.so" Abi="arm64-v8a" Condition="Exists('NativeLibs\arm64-v8a\libonnxruntime.so')" />
+    <AndroidNativeLibrary Include="NativeLibs\armeabi-v7a\libonnxruntime.so" Abi="armeabi-v7a" Condition="Exists('NativeLibs\armeabi-v7a\libonnxruntime.so')" />
   </ItemGroup>
 
 </Project>

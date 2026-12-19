@@ -24,6 +24,8 @@ public static class AppComposition
         services.AddLogging();
         services.TryAddSingleton<IEvaluatorProvider>(new EvaluatorProvider(new Dictionary<NardyVariant, IPositionEvaluator>()));
         services.TryAddSingleton<ISettingsStore, MemorySettingsStore>();
+        services.TryAddSingleton<IGameHistoryStore, MemoryGameHistoryStore>();
+        services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IRandomFactory, SystemRandomFactory>();
         services.TryAddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
         services.TryAddSingleton<GameRulesFactory>();

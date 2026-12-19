@@ -357,6 +357,25 @@
                      Foreground="{DynamicResource AppMutedTextBrush}" />
           <TextBlock Text="{Binding MentorSummaryText}" FontSize="14" TextWrapping="Wrap" TextAlignment="Center"
                      Foreground="{DynamicResource AppMutedTextBrush}" />
+          <!-- Итоги (спека 19): пипсы по ходам и удача кубиков. -->
+          <StackPanel Spacing="4">
+            <TextBlock Text="Пипсы по ходам" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppMutedTextBrush}" />
+            <ctl:PipChart x:Name="ResultPipChart" Height="84" Samples="{Binding PipHistory}"
+                          HumanBrush="{DynamicResource AppAccentBrush}" OpponentBrush="{DynamicResource AppMutedTextBrush}"
+                          AxisBrush="{DynamicResource AppPanelBorderBrush}" AutomationProperties.Name="График пипсов по ходам" />
+            <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border Width="14" Height="3" VerticalAlignment="Center" Background="{DynamicResource AppAccentBrush}" />
+                <TextBlock Text="вы" FontSize="12" Foreground="{DynamicResource AppMutedTextBrush}" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border Width="14" Height="3" VerticalAlignment="Center" Background="{DynamicResource AppMutedTextBrush}" />
+                <TextBlock Text="соперник" FontSize="12" Foreground="{DynamicResource AppMutedTextBrush}" />
+              </StackPanel>
+            </StackPanel>
+            <TextBlock Text="{Binding DiceLuckText}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                       Foreground="{DynamicResource AppMutedTextBrush}" />
+          </StackPanel>
           <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
             <Button Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action primary" />
             <Button Grid.Column="1" Content="В лобби" Command="{Binding OpenLobbyCommand}" Classes="action" />

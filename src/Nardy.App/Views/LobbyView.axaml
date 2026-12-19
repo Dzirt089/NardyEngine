@@ -3,9 +3,11 @@
              xmlns:vm="using:Nardy.App.ViewModels"
              xmlns:svc="using:Nardy.App.Services"
              xmlns:ctl="using:Nardy.App.Controls"
+             xmlns:sys="using:System"
              x:Class="Nardy.App.Views.LobbyView"
              x:DataType="vm:MainViewModel">
-  <!-- Лобби (спека 16, §3): настройки партии и большая кнопка «Играть»; доска-превью без ввода. -->
+  <!-- Лобби (спека 16, §3): настройки партии и большая кнопка «Играть»; доска-превью без ввода.
+       Спека 19: итог против выбранного соперника и последние партии. -->
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel MaxWidth="540" Margin="20,24,20,24" Spacing="14">
       <StackPanel Spacing="2" HorizontalAlignment="Center">
@@ -23,35 +25,39 @@
         <StackPanel Spacing="8">
           <TextBlock Text="Партия" Classes="section" />
           <TextBlock Text="Вариант" Classes="label" />
-          <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}" HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="svc:VariantOption">
-              <TextBlock Text="{Binding Title}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
+          <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Вариант">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="svc:VariantOption">
+                <TextBlock Text="{Binding Title}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="Уровень соперника" Classes="label" VerticalAlignment="Center" />
             <Border Grid.Column="1" IsVisible="{Binding IsNeuralOpponent}" Padding="8,3" CornerRadius="8" VerticalAlignment="Center"
-                  Background="{DynamicResource AppAccentBrush}">
-            <TextBlock Text="нейро" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentTextBrush}" />
-          </Border>
+                    Background="{DynamicResource AppAccentBrush}">
+              <TextBlock Text="нейро" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentTextBrush}" />
+            </Border>
           </Grid>
-          <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}" HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="svc:LevelOption">
-              <TextBlock Text="{Binding Label}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
+          <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Уровень соперника">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="svc:LevelOption">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <TextBlock x:Name="LevelRecord" Text="{Binding LevelRecordText}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"
+                     Foreground="{DynamicResource AppPrimaryTextBrush}" />
           <TextBlock Text="{Binding LevelMechanismText}" TextWrapping="Wrap" FontSize="12"
-                   Foreground="{DynamicResource AppMutedTextBrush}" />
-        <TextBlock Text="Разряд — ориентир сложности по шкале ЕВСК, а не официальный спортивный разряд." TextWrapping="Wrap" FontSize="11"
-                   Foreground="{DynamicResource AppMutedTextBrush}" />
-        <TextBlock Text="{Binding ModelHint}" IsVisible="{Binding HasModelHint}" TextWrapping="Wrap" FontSize="12"
-                   Foreground="{DynamicResource AppMutedTextBrush}" />
-        <TextBlock Text="{Binding ModelStatusText}" IsVisible="{Binding HasModelStatus}" TextWrapping="Wrap" FontSize="12"
-                   Foreground="{DynamicResource AppAccentBrush}" />
+                     Foreground="{DynamicResource AppMutedTextBrush}" />
+          <TextBlock Text="Разряд — ориентир сложности по шкале ЕВСК, а не официальный спортивный разряд." TextWrapping="Wrap" FontSize="11"
+                     Foreground="{DynamicResource AppMutedTextBrush}" />
+          <TextBlock Text="{Binding ModelHint}" IsVisible="{Binding HasModelHint}" TextWrapping="Wrap" FontSize="12"
+                     Foreground="{DynamicResource AppMutedTextBrush}" />
+          <TextBlock Text="{Binding ModelStatusText}" IsVisible="{Binding HasModelStatus}" TextWrapping="Wrap" FontSize="12"
+                     Foreground="{DynamicResource AppAccentBrush}" />
         </StackPanel>
       </Border>
 
@@ -59,27 +65,43 @@
         <StackPanel Spacing="8">
           <TextBlock Text="Вид" Classes="section" />
           <TextBlock Text="Ваш цвет" Classes="label" />
-          <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding HumanColor}" HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="svc:ColorOption">
-              <TextBlock Text="{Binding Title}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
+          <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding HumanColor}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Ваш цвет">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="svc:ColorOption">
+                <TextBlock Text="{Binding Title}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
           <TextBlock Text="Тема" Classes="label" />
-          <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="svc:ThemeOption">
-              <TextBlock Text="{Binding Title}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
+          <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Тема">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="svc:ThemeOption">
+                <TextBlock Text="{Binding Title}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
         </StackPanel>
       </Border>
 
       <Button Content="Играть" Command="{Binding PlayCommand}" Classes="action primary hero" />
       <Button Content="Продолжить партию" Command="{Binding ContinueCommand}" IsVisible="{Binding CanContinue}"
               Classes="action" FontWeight="SemiBold" />
+
+      <Border x:Name="RecentGamesCard" Classes="card" IsVisible="{Binding HasRecentGames}">
+        <StackPanel Spacing="6">
+          <TextBlock Text="Последние партии" Classes="section" />
+          <ItemsControl ItemsSource="{Binding RecentGames}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="sys:String">
+                <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,2"
+                           Foreground="{DynamicResource AppMutedTextBrush}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

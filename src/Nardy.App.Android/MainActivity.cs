@@ -25,6 +25,7 @@ namespace Nardy.App.Android;
 public sealed class MainActivity : AvaloniaMainActivity
 {
     private const string SettingsFile = "settings.json";
+    private const string HistoryFile = "history.json";
     private const string LogsFolder = "logs";
 
     /// <summary>
@@ -50,6 +51,8 @@ public sealed class MainActivity : AvaloniaMainActivity
             services.AddLogging(builder => builder.AddProvider(fileLogger));
             services.AddSingleton<ISettingsStore>(sp =>
                 new SettingsStore(settingsPath, sp.GetRequiredService<ILogger<SettingsStore>>()));
+            services.AddSingleton<IGameHistoryStore>(sp =>
+                new GameHistoryStore(Path.Combine(dataDirectory, HistoryFile), sp.GetRequiredService<ILogger<GameHistoryStore>>()));
             services.AddSingleton<IEvaluatorProvider>(sp =>
                 AndroidEvaluatorSetup.Create(OpenAsset, sp.GetRequiredService<ILoggerFactory>().CreateLogger("EvaluatorSetup")));
         });

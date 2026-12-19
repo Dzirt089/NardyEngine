@@ -34,4 +34,7 @@ internal static partial class MainViewModelLog
 
     [LoggerMessage(EventId = 10, Level = LogLevel.Warning, Message = "Наставник не смог разобрать ход.")]
     public static partial void MentorFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 11, Level = LogLevel.Warning, Message = "Не удалось сохранить историю партий: {Reason}")]
+    public static partial void HistorySaveFailed(ILogger logger, string reason);
 }

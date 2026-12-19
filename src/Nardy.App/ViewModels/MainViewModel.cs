@@ -49,6 +49,8 @@ public sealed partial class MainViewModel : ViewModelBase
     private readonly List<int> _lastMovePoints = new();
 
     private PlayerColor _human = PlayerColor.White;
+    private readonly IGameHistoryStore _history;
+    private readonly TimeProvider _time;
     private PlayerColor _ai = PlayerColor.Black;
     private PlayerColor? _lastMover;
     private GameState _game;
@@ -101,6 +103,8 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <param name="randomFactory">Источник генераторов случайных чисел.</param>
     /// <param name="dispatcher">Публикация на UI-поток.</param>
     /// <param name="settings">Хранилище настроек.</param>
+    /// <param name="history">История партий.</param>
+    /// <param name="time">Часы приложения (время записи партий).</param>
     /// <param name="logger">Журнал.</param>
     public MainViewModel(
         LevelChooser levelChooser,
@@ -109,8 +113,14 @@ public sealed partial class MainViewModel : ViewModelBase
         IRandomFactory randomFactory,
         IUiDispatcher dispatcher,
         ISettingsStore settings,
+        IGameHistoryStore history,
+        TimeProvider time,
         ILogger<MainViewModel> logger)
     {
+        ArgumentNullException.ThrowIfNull(history);
+        ArgumentNullException.ThrowIfNull(time);
+        _history = history;
+        _time = time;
         ArgumentNullException.ThrowIfNull(levelChooser);
         ArgumentNullException.ThrowIfNull(rulesFactory);
         ArgumentNullException.ThrowIfNull(evaluators);
@@ -126,6 +136,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _dispatcher = dispatcher;
         _settings = settings;
         _logger = logger;
+        LoadHistory();
 
         Variants = Enumeration.GetAll<NardyVariant>()
             .Select(variant => new VariantOption(variant, VariantTitles[variant]))
@@ -229,6 +240,7 @@ public sealed partial class MainViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IsNeuralOpponent));
                 OnPropertyChanged(nameof(LevelMechanismText));
                 OnPropertyChanged(nameof(OpponentLevelText));
+                OnPropertyChanged(nameof(LevelRecordText));
                 SaveSettings();
             }
         }
@@ -681,6 +693,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _hitsBlack = 0;
         ResetDiceStats();
         ResetMentor();
+        ResetProgress();
         _game = new GameState(_game.Rules, board, mover);
         _previousBoard = _game.Board;
         _previousBarOpponent = _game.Board.BarCount(mover.Opponent());
@@ -717,6 +730,7 @@ public sealed partial class MainViewModel : ViewModelBase
         ClearSelection();
         ResetDiceStats();
         ResetMentor();
+        ResetProgress();
         _turnStart = null;
         _lastMovePoints.Clear();
         _lastMover = null;
@@ -1101,6 +1115,7 @@ public sealed partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanUndo));
         RefreshArena();
         RefreshMentor();
+        RefreshProgress();
     }
 
     private BoardSnapshot BuildSnapshot()
