@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="2" android:versionName="0.2" package="ru.nardyengine.app">
+<!-- android:versionCode и android:versionName не задаются здесь: их подставляет сборка из ApplicationVersion/ApplicationDisplayVersion (D-012). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ru.nardyengine.app">
   <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
   <uses-permission android:name="android.permission.VIBRATE" />
   <application android:label="Нарды" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="true" />

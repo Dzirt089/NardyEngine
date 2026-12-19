@@ -121,10 +121,17 @@ public sealed class ProductionTests
     {
         var project = RepoFile("src/Nardy.App.Android/Nardy.App.Android.csproj");
         var manifest = RepoFile("src/Nardy.App.Android/AndroidManifest.xml");
+        var workflow = RepoFile(".github/workflows/release.yml");
 
         Assert.All(
-            new[] { "<ApplicationDisplayVersion>0.2</ApplicationDisplayVersion>", "<ApplicationVersion>2</ApplicationVersion>" },
+            new[] { ">0.2</ApplicationDisplayVersion>", ">2</ApplicationVersion>" },
             token => Assert.Contains(token, project));
-        Assert.Contains("android:versionName=\"0.2\"", manifest);
+        // В манифесте версии не заданы: их подставляет сборка из ApplicationVersion/ApplicationDisplayVersion,
+        // а CI переопределяет их параметрами -p: (иначе жёсткие атрибуты манифеста перекрывали бы параметры).
+        Assert.DoesNotContain("android:versionName=", manifest);
+        Assert.DoesNotContain("android:versionCode=", manifest);
+        Assert.All(
+            new[] { "-p:ApplicationDisplayVersion=", "-p:ApplicationVersion=" },
+            token => Assert.Contains(token, workflow));
     }
 }

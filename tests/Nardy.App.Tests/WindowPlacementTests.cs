@@ -166,6 +166,17 @@ public sealed class WindowPlacementStoreTests : IDisposable
     }
 
     [Fact]
+    public void Занятый_файл_не_перезаписывается()
+    {
+        Directory.CreateDirectory(_directory);
+        using var lockedFile = new FileStream(FilePath, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+
+        CreateStore().Save(Sample);
+
+        Assert.Equal(0, lockedFile.Length);
+    }
+
+    [Fact]
     public void Память_возвращает_сохранённое()
     {
         var store = new MemoryWindowPlacementStore();

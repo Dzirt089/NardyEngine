@@ -69,6 +69,13 @@ public sealed class WindowPlacementStore : IWindowPlacementStore
                 Directory.CreateDirectory(directory);
             }
 
+            // На Unix rename поверх открытого файла не замечает блокировку (flock — советующий): пробное открытие
+            // даёт одинаковый отказ «файл занят» на Windows и Unix, как и обещает контракт хранилища.
+            if (File.Exists(_filePath))
+            {
+                using var probe = new FileStream(_filePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            }
+
             // Сначала временный файл: оборванная запись не портит прежнее положение окна.
             var temporary = _filePath + ".tmp";
             File.WriteAllText(temporary, JsonSerializer.Serialize(placement, JsonOptions));
