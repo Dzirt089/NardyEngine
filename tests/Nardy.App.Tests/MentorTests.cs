@@ -110,11 +110,11 @@ public sealed class MentorTests
     }
 
     [Fact]
-    public void Подсказка_недоступна_до_броска()
+    public void Подсказка_недоступна_пока_кубики_не_брошены()
     {
         var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble);
         fixture.ViewModel.SelectedLevel = fixture.ViewModel.Levels[0];
-        fixture.ViewModel.NewGame();
+        fixture.ViewModel.LoadPosition(fixture.ViewModel.Game.Board, PlayerColor.White);
 
         Assert.False(fixture.ViewModel.CanHint);
     }

@@ -197,7 +197,9 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>Сообщение о загруженной нейросети для меню; пусто, если модель недоступна.</summary>
     public string ModelStatusText =>
         _evaluators.GetEvaluator(SelectedVariant.Variant) is { IsReady: true }
-            ? "Модель wildbg загружена: доступны нейро-уровни (ориентир КМС)."
+            ? SelectedVariant.Variant == NardyVariant.Long
+                ? "Модель длинных нард загружена: доступны нейро-уровни (ориентир КМС)."
+                : "Модель wildbg загружена: доступны нейро-уровни (ориентир КМС)."
             : string.Empty;
 
     /// <summary>Механика выбранного уровня: чем играет соперник (случайные ходы, эвристика, MCTS, нейро-MCTS).</summary>
@@ -423,7 +425,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public GameState Game => _game;
 
     /// <summary>Можно бросить кубики.</summary>
-    public bool CanRoll => (IsFriendGame || _selector is not null) && !IsAiThinking && !IsGameOver && IsHumanTurn && _game.Dice is null;
+    public bool CanRoll => !IsColorDrawOpen && (IsFriendGame || _selector is not null) && !IsAiThinking && !IsGameOver && IsHumanTurn && _game.Dice is null;
 
     /// <summary>Можно пропустить ход: кубики брошены, ходов нет.</summary>
     public bool CanPass => !IsAiThinking && !IsGameOver && IsHumanTurn && _game.Dice is not null && _game.GetLegalMoves().Count == 0;
@@ -472,7 +474,7 @@ public sealed partial class MainViewModel : ViewModelBase
     /// </summary>
     public void Start()
     {
-        if (!IsArenaOpen || IsAiThinking || IsGameOver || _game.Dice is not null || (!IsFriendGame && _selector is null) || _awaitingEndTurn)
+        if (IsColorDrawOpen || !IsArenaOpen || IsAiThinking || IsGameOver || _game.Dice is not null || (!IsFriendGame && _selector is null) || _awaitingEndTurn)
         {
             return;
         }
@@ -802,11 +804,12 @@ public sealed partial class MainViewModel : ViewModelBase
         _hitsWhite = 0;
         _hitsBlack = 0;
 
-        _openingPending = _openingRoll;
+        _openingPending = false;
         _openingDice = null;
         _openingNote = null;
-        _human = _gameFriendMode ? PlayerColor.White : _humanColor.Color;
-        _ai = _human.Opponent();
+        ResetColorDraw();
+        _human = PlayerColor.White;
+        _ai = PlayerColor.Black;
         _turnActor = PlayerColor.White;
         var variant = SelectedVariant.Variant;
         var rules = _rulesFactory.Create(variant);
@@ -819,6 +822,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (_gameFriendMode)
         {
             _selector = null;
+            _openingPending = _openingRoll;
             StatusText = _openingRoll ? OpeningPendingText : FriendRollStatus(PlayerColor.White);
             MainViewModelLog.GameStarted(_logger, variant.Name, FriendModeTitle, ColorTitles[_human]);
         }
@@ -826,21 +830,22 @@ public sealed partial class MainViewModel : ViewModelBase
         {
             try
             {
+                // Сначала жребий: от его исхода зависит, за кого играет человек и кто начинает партию.
+                BeginColorDraw();
                 _selector = AiFactory.Create(SelectedLevel.Level, _evaluators.GetEvaluator(variant), _aiRandom, rules);
-                StatusText = _openingRoll
-                    ? OpeningPendingText
-                    : _human == PlayerColor.White ? "Бросьте кубики." : "Белые ходят первыми: ход соперника.";
                 MainViewModelLog.GameStarted(_logger, variant.Name, SelectedLevel.Label, ColorTitles[_human]);
             }
             catch (DomainException ex)
             {
                 _selector = null;
+                ResetColorDraw();
                 StatusText = ex.Message;
                 MainViewModelLog.AiCreationFailed(_logger, ex.Message);
             }
         }
 
         Refresh();
+        RaiseColorDrawChanged();
     }
 
     private void ApplyLoadedSettings()

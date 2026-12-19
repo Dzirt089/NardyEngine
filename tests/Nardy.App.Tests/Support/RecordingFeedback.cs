@@ -16,4 +16,6 @@ internal sealed class RecordingFeedback : IGameFeedback
     public IReadOnlyList<FeedbackCue> Cues => _played.Select(item => item.Cue).ToList();
 
     public void Play(FeedbackCue cue, bool sound, bool vibrate) => _played.Add((cue, sound, vibrate));
+
+    public void Clear() => _played.Clear();
 }

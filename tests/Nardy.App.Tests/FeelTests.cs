@@ -205,10 +205,16 @@ public sealed class FeelTests
     }
 
     [Fact]
-    public void Новая_партия_не_даёт_сигналов()
+    public void Новая_партия_не_даёт_сигналов_пока_не_розыгран_цвет()
     {
         var feedback = new RecordingFeedback();
-        Fixture(feedback);
+        var fixture = new ViewModelFixture(
+            ViewModelFixture.SeedWithoutDouble,
+            settings: ManualStore(),
+            feedback: feedback,
+            autoColorDraw: false);
+        fixture.ViewModel.SelectedLevel = fixture.ViewModel.Levels[0];
+        fixture.ViewModel.NewGame();
 
         Assert.Empty(feedback.Cues);
     }
@@ -233,6 +239,8 @@ public sealed class FeelTests
         var viewModel = Fixture(feedback).ViewModel;
         viewModel.SoundEnabled = false;
         viewModel.VibrationEnabled = false;
+        feedback.Clear();
+        viewModel.LoadPosition(viewModel.Game.Board, PlayerColor.White);
         viewModel.Roll();
 
         Assert.Empty(feedback.Cues);
@@ -244,6 +252,8 @@ public sealed class FeelTests
         var feedback = new RecordingFeedback();
         var viewModel = Fixture(feedback).ViewModel;
         viewModel.SoundEnabled = false;
+        feedback.Clear();
+        viewModel.LoadPosition(viewModel.Game.Board, PlayerColor.White);
         viewModel.Roll();
 
         Assert.Equal((FeedbackCue.Dice, false, true), feedback.Played[0]);

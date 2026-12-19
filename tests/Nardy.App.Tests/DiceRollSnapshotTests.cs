@@ -15,6 +15,7 @@ public sealed class DiceRollSnapshotTests
     public void Бросок_человека_увеличивает_номер_броска()
     {
         var fixture = Fixture();
+        fixture.ViewModel.LoadPosition(fixture.ViewModel.Game.Board, PlayerColor.White);
         var before = fixture.ViewModel.Board.RollId;
 
         fixture.ViewModel.Roll();

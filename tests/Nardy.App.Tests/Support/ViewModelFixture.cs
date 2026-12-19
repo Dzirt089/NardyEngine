@@ -24,7 +24,9 @@ internal sealed class ViewModelFixture
         IGameHistoryStore? history = null,
         TimeProvider? time = null,
         IGameFeedback? feedback = null,
-        bool tutorialSeen = true)
+        bool tutorialSeen = true,
+        bool autoColorDraw = true,
+        PlayerColor? forceHumanColor = null)
     {
         Evaluators = evaluators ?? Support.Evaluators.None();
         Settings = settings ?? ManualRollStore(tutorialSeen);
@@ -41,6 +43,21 @@ internal sealed class ViewModelFixture
             time ?? TimeProvider.System,
             feedback ?? new NullGameFeedback(),
             NullLogger<MainViewModel>.Instance);
+        ViewModel.PropertyChanged += (_, args) =>
+        {
+            if (autoColorDraw && args.PropertyName == nameof(MainViewModel.IsColorDrawOpen) && ViewModel.IsColorDrawOpen)
+            {
+                DrainColorDraw();
+            }
+        };
+        if (forceHumanColor is { } forced)
+        {
+            ForceHumanColor(forced);
+        }
+        else if (autoColorDraw && ViewModel.IsColorDrawOpen)
+        {
+            DrainColorDraw();
+        }
     }
 
     public IEvaluatorProvider Evaluators { get; }
@@ -56,6 +73,24 @@ internal sealed class ViewModelFixture
     /// <summary>Первый seed, при котором бросок — не дубль: после первого шага остаётся ещё один кубик.</summary>
     public static int SeedWithoutDouble { get; } =
         Enumerable.Range(0, 1000).First(seed => !Dice.Roll(new Random(seed)).IsDouble);
+
+    /// <summary>Задаёт исход розыгрыша цвета и начинает новую партию; жребий пролистывается автоматически.</summary>
+    /// <param name="color">Цвет, которым должен играть человек.</param>
+    public void ForceHumanColor(PlayerColor color)
+    {
+        ViewModel.ForcedHumanColorForTests = color;
+        ViewModel.NewGame();
+    }
+
+    /// <summary>Пролистывает розыгрыш цвета до начала партии.</summary>
+    public void DrainColorDraw()
+    {
+        var guard = 0;
+        while (ViewModel.IsColorDrawOpen && guard++ < 10)
+        {
+            ViewModel.AdvanceColorDraw();
+        }
+    }
 
     /// <summary>Играет шаги человека (первый легальный ход) и подтверждает ход «Закончить ход», пока очередь не перейдёт к ИИ.</summary>
     public void PlayHumanTurn()

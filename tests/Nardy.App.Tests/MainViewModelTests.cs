@@ -68,6 +68,7 @@ public sealed class MainViewModelTests
     public void Бросок_уведомляет_об_изменении_текста_кубиков()
     {
         var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble);
+        fixture.ViewModel.LoadPosition(fixture.ViewModel.Game.Board, PlayerColor.White);
         var changed = new List<string?>();
         fixture.ViewModel.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
 

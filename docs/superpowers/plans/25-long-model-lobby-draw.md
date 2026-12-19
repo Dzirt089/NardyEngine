@@ -32,46 +32,46 @@
 
 **Files:** `src/Nardy.AI.Onnx/LongPositionEncoder.cs`, `OnnxEvaluator.cs`, `OnnxShortModelLoader.cs`, `src/Nardy.AI/IShortModelLoader.cs`, `src/Nardy.App/Services/EvaluatorCatalog.cs`, `LevelChooser.cs`, `EvaluatorSetup.cs` (Desktop), `AndroidEvaluatorSetup.cs`, Android `.csproj`.
 
-- [ ] Шаг 1: тесты `OnnxEvaluatorTests`/`EvaluatorCatalogTests`/`LevelChooserTests`: длинный кодировщик использует `LongRules.OwnNumber`, модель Long загружается отдельно, отсутствие long не ломает short, подсказка называет `models/long.onnx`, `LevelChooser` открывает нейроуровни Long при готовом оценщике.
-- [ ] Шаг 2: падение тестов.
-- [ ] Шаг 3: `LongPositionEncoder` (198 входов, свои номера через `LongRules.OwnNumber` для ходящего и соперника), `OnnxEvaluator(NardyVariant variant = Short)` + выбор кодировщика, `IShortModelLoader.LoadLong(byte[]?)`, `EvaluatorCatalog.Build(..., byte[]? longModel = null)`, `LevelChooser.LongModelPath`, Desktop/Android загрузка `long.onnx` (Android-ассет в csproj).
-- [ ] Шаг 4: тесты зелёные; commit.
+- [x] Шаг 1: тесты `OnnxEvaluatorTests`/`EvaluatorCatalogTests`/`LevelChooserTests`: длинный кодировщик использует `LongRules.OwnNumber`, модель Long загружается отдельно, отсутствие long не ломает short, подсказка называет `models/long.onnx`, `LevelChooser` открывает нейроуровни Long при готовом оценщике.
+- [x] Шаг 2: падение тестов.
+- [x] Шаг 3: `LongPositionEncoder` (198 входов, свои номера через `LongRules.OwnNumber` для ходящего и соперника), `OnnxEvaluator(NardyVariant variant = Short)` + выбор кодировщика, `IShortModelLoader.LoadLong(byte[]?)`, `EvaluatorCatalog.Build(..., byte[]? longModel = null)`, `LevelChooser.LongModelPath`, Desktop/Android загрузка `long.onnx` (Android-ассет в csproj).
+- [x] Шаг 4: тесты зелёные; commit.
 
 ### Task 2: Обучение `models/long.onnx`
 
 **Files:** `tools/train-long/` (генератор данных на C#, `train_long.py`, README), `models/long.onnx`, `models/README.md`.
 
-- [ ] Шаг 1: C#-генератор: партии длинных нард (LongHeuristic/LongMcts), позиции начала хода, `LongPositionEncoder`, метка победы ходящего; CSV/бинарный датасет.
-- [ ] Шаг 2: `pip install numpy onnx` (вне проекта), скрипт обучает MLP 198→64→32→1 (ReLU/сигмоида), валидация точности, экспорт ONNX `[N,198] → [N,1]`.
-- [ ] Шаг 3: положить `models/long.onnx`, добавить `ModelFact`-тест загрузки/диапазона/детерминизма, обновить `models/README.md` (источник, SHA-256, размер, методика).
-- [ ] Шаг 4: тесты зелёные; commit.
+- [x] Шаг 1: C#-генератор: партии длинных нард (LongHeuristic/LongMcts), позиции начала хода, `LongPositionEncoder`, метка победы ходящего; CSV/бинарный датасет.
+- [x] Шаг 2: `pip install numpy onnx` (вне проекта), скрипт обучает MLP 198→64→32→1 (ReLU/сигмоида), валидация точности, экспорт ONNX `[N,198] → [N,1]`.
+- [x] Шаг 3: положить `models/long.onnx`, добавить `ModelFact`-тест загрузки/диапазона/детерминизма, обновить `models/README.md` (источник, SHA-256, размер, методика).
+- [x] Шаг 4: тесты зелёные; commit.
 
 ### Task 3: Настройка партии, меню, настройки
 
 **Files:** `LobbyView.axaml`, `SettingsSheet.axaml`, `MainViewModel.Home.cs`, `MainViewModel.cs` (SetupSubtitle), `LayoutTests.cs`, `AccessibilityTests.cs`.
 
-- [ ] Шаг 1: обновить/написать тесты разметки: в настройке ИИ нет `Variants`-ComboBox, `Colors`, `Themes`, `OpenTutorialCommand`-кнопки и `RecentGamesCard`; уровень, `Играть`, `Продолжить`, `Назад` остаются; в `SettingsSheet` нет выбора варианта/цвета и галочки «Разыгрывать первый ход», тема есть; у «Партии с другом» выбор варианта остаётся.
-- [ ] Шаг 2: падение тестов.
-- [ ] Шаг 3: правки XAML и `MainViewModel.Home.cs` (`SetupSubtitle`, `SetupTitle`); убрать блоки из `LobbyView`/`SettingsSheet`; обновить подписи и `SetupSubtitle`.
-- [ ] Шаг 4: тесты зелёные; commit.
+- [x] Шаг 1: обновить/написать тесты разметки: в настройке ИИ нет `Variants`-ComboBox, `Colors`, `Themes`, `OpenTutorialCommand`-кнопки и `RecentGamesCard`; уровень, `Играть`, `Продолжить`, `Назад` остаются; в `SettingsSheet` нет выбора варианта/цвета и галочки «Разыгрывать первый ход», тема есть; у «Партии с другом» выбор варианта остаётся.
+- [x] Шаг 2: падение тестов.
+- [x] Шаг 3: правки XAML и `MainViewModel.Home.cs` (`SetupSubtitle`, `SetupTitle`); убрать блоки из `LobbyView`/`SettingsSheet`; обновить подписи и `SetupSubtitle`.
+- [x] Шаг 4: тесты зелёные; commit.
 
 ### Task 4: Розыгрыш цвета в модели
 
 **Files:** `src/Nardy.App/ViewModels/MainViewModel.ColorDraw.cs`, `MainViewModel.cs`, `MainViewModel.Opening.cs`, `MainViewModel.Arena.cs`, `tests/Nardy.App.Tests/ColorDrawTests.cs`, `Support/ViewModelFixture.cs`, обновление `OpeningRollTests`/`MainViewModelColorTests`/`ArenaViewModelTests`.
 
-- [ ] Шаг 1: тесты `ColorDrawTests`: после `NewGame()` открыт розыгрыш, партия не начата; этапы `OpponentRoll→HumanRoll→Result→закрыт`; при победе человека он Белые и ходит первым числами розыгрыша; при победе соперника человек Чёрные и ИИ сразу думает; равенство перебрасывается; авто-пролистывание в фикстуре.
-- [ ] Шаг 2: падение тестов.
-- [ ] Шаг 3: `ColorDraw` state machine, свойства для оверлея, `PrepareGame`/`Start`/`AdvanceColorDraw`, отказ от выбора цвета в ИИ-режиме, сохранение `ForcedHumanColorForTests` и `OpeningDice`, обновление фикстуры и старых тестов.
-- [ ] Шаг 4: тесты зелёные; commit.
+- [x] Шаг 1: тесты `ColorDrawTests`: после `NewGame()` открыт розыгрыш, партия не начата; этапы `OpponentRoll→HumanRoll→Result→закрыт`; при победе человека он Белые и ходит первым числами розыгрыша; при победе соперника человек Чёрные и ИИ сразу думает; равенство перебрасывается; авто-пролистывание в фикстуре.
+- [x] Шаг 2: падение тестов.
+- [x] Шаг 3: `ColorDraw` state machine, свойства для оверлея, `PrepareGame`/`Start`/`AdvanceColorDraw`, отказ от выбора цвета в ИИ-режиме, сохранение `ForcedHumanColorForTests` и `OpeningDice`, обновление фикстуры и старых тестов.
+- [x] Шаг 4: тесты зелёные; commit.
 
 ### Task 5: Оверлей и анимация розыгрыша цвета
 
 **Files:** `GameScreen.axaml`, `GameScreen.axaml.cs`, `LayoutTests.cs`, `AccessibilityTests.cs`.
 
-- [ ] Шаг 1: тесты разметки: `ColorDrawOverlay`, `IsVisible="{Binding IsColorDrawOpen}"`, `ColorDrawTitle`, карточки кубиков соперника и человека; доступные имена.
-- [ ] Шаг 2: падение тестов.
-- [ ] Шаг 3: разметка оверлея и таймер в `GameScreen.axaml.cs`, вызывающий `AdvanceColorDraw()`; короткий интервал при `ReduceMotion`; простая анимация появления/поворота кубиков.
-- [ ] Шаг 4: тесты зелёные; живой прогон Desktop; commit.
+- [x] Шаг 1: тесты разметки: `ColorDrawOverlay`, `IsVisible="{Binding IsColorDrawOpen}"`, `ColorDrawTitle`, карточки кубиков соперника и человека; доступные имена.
+- [x] Шаг 2: падение тестов.
+- [x] Шаг 3: разметка оверлея и таймер в `GameScreen.axaml.cs`, вызывающий `AdvanceColorDraw()`; короткий интервал при `ReduceMotion`; пульсация кубика во время броска и показ этапов по таймеру (при `ReduceMotion` без пульсации и с коротким интервалом).
+- [x] Шаг 4: тесты зелёные; живой прогон Desktop; commit.
 
 ### Task 6: Полная проверка и релиз
 

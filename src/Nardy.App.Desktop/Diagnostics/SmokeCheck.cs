@@ -51,24 +51,32 @@ internal static class SmokeCheck
         viewModel.SelectedLevel = viewModel.Levels[0];
         viewModel.NewGame();
         output.WriteLine($"Новая партия: {viewModel.SelectedVariant.Title}, уровень {viewModel.SelectedLevel.Label}");
+        var drawStages = 0;
+        while (viewModel.IsColorDrawOpen && drawStages++ < 10)
+        {
+            viewModel.AdvanceColorDraw();
+        }
+
+        Check(failures, drawStages > 0 && !viewModel.IsColorDrawOpen, "розыгрыш цвета завершён");
+        Check(failures, viewModel.OpeningDice is not null, "кости розыгрыша цвета заданы");
         output.WriteLine(viewModel.StatusText);
 
-        // D-023: если розыгрыш первого хода выиграл соперник, он ходит первым — ждём его ход.
+        // D-023: если розыгрыш цвета выиграл соперник, он ходит первым — ждём его ход.
         // Ответ ИИ приходит с фонового потока, а сброс партии тоже меняет IsAiThinking — ждём само условие, а не событие.
         var openingDone = SpinWait.SpinUntil(
-            () => viewModel.IsGameOver || (viewModel.Game.CurrentPlayer == PlayerColor.White && !viewModel.IsAiThinking),
+            () => viewModel.IsGameOver || (viewModel.Game.CurrentPlayer == viewModel.HumanPlayer && !viewModel.IsAiThinking && viewModel.Game.Dice is not null),
             AiTimeout);
         Check(failures, openingDone, "первый ход соперника после розыгрыша сделан вовремя");
         output.WriteLine(viewModel.StatusText);
 
         viewModel.Roll();
-        Check(failures, viewModel.Game.CurrentPlayer == PlayerColor.White, "очередь у человека");
+        Check(failures, viewModel.Game.CurrentPlayer == viewModel.HumanPlayer, "очередь у человека");
         Check(failures, viewModel.Game.Dice is not null, "кубики брошены");
         output.WriteLine(viewModel.DiceText);
 
         var steps = 0;
         viewModel.PropertyChanged += handler;
-        while (viewModel.Game.CurrentPlayer == PlayerColor.White && !viewModel.IsGameOver)
+        while (viewModel.Game.CurrentPlayer == viewModel.HumanPlayer && !viewModel.IsGameOver)
         {
             var legal = viewModel.Game.GetLegalMoves();
             var result = viewModel.PlayMove(legal.Count == 0 ? Move.Pass() : legal[0]);
@@ -90,7 +98,7 @@ internal static class SmokeCheck
         viewModel.PropertyChanged -= handler;
         Check(failures, aiDone, "ИИ ответил вовремя");
         Check(failures, !viewModel.IsAiThinking, "ИИ не считает");
-        Check(failures, viewModel.IsGameOver || viewModel.Game.CurrentPlayer == PlayerColor.White, "очередь вернулась человеку");
+        Check(failures, viewModel.IsGameOver || viewModel.Game.CurrentPlayer == viewModel.HumanPlayer, "очередь вернулась человеку");
         output.WriteLine(viewModel.StatusText);
         output.WriteLine(viewModel.ScoreText);
 

@@ -51,11 +51,12 @@ public sealed class TurnFlowTests
     }
 
     [Fact]
-    public void В_ручном_режиме_кубики_ждут_нажатия()
+    public void В_ручном_режиме_первый_ход_идёт_кубиками_розыгрыша_цвета()
     {
         var fixture = ManualFixture();
 
-        Assert.Null(fixture.ViewModel.Game.Dice);
+        Assert.NotNull(fixture.ViewModel.Game.Dice);
+        Assert.Equal(fixture.ViewModel.OpeningDice, fixture.ViewModel.Game.Dice);
     }
 
     [Fact]

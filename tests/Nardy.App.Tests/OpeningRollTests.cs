@@ -3,16 +3,26 @@ using Nardy.App.Tests.Support;
 
 namespace Nardy.App.Tests;
 
-/// <summary>Розыгрыш первого хода (D-023): каждый бросает одну кость, больше — ходит первым и играет оба числа.</summary>
+/// <summary>
+/// Розыгрыш первого хода (D-023): каждый бросает одну кость, больше — ходит первым и играет оба числа.
+/// В партии с ИИ розыгрыш цвета теперь идёт через баннер (<c>ColorDrawTests</c>); здесь — старая механика партии с другом.
+/// </summary>
 public sealed class OpeningRollTests
 {
-    private const int SeedCount = 200;
-    private static readonly TimeSpan AiWait = TimeSpan.FromSeconds(60);
+    private const int SeedCount = 60;
 
-    [Fact]
-    public void По_умолчанию_первый_ход_разыгрывается()
+    private static MemorySettingsStore Settings(bool skipOpeningRoll)
     {
-        Assert.False(AppSettings.Default.SkipOpeningRoll);
+        var store = new MemorySettingsStore();
+        // «Новичок»: 60 фикстур с MCTS-800 забивали бы CPU фоновыми задачами.
+        store.Save(AppSettings.Default with
+        {
+            ManualRoll = true,
+            SkipOpeningRoll = skipOpeningRoll,
+            Level = DifficultyLevel.Novice.Name,
+            TutorialSeen = true,
+        });
+        return store;
     }
 
     [Fact]
@@ -24,7 +34,7 @@ public sealed class OpeningRollTests
     }
 
     [Fact]
-    public void Первым_ходит_тот_у_кого_больше_очков()
+    public void Первыми_ходят_те_у_кого_больше_очков()
     {
         var wrong = Openings().Count(opening =>
             opening.First != (opening.Dice.First > opening.Dice.Second ? PlayerColor.White : PlayerColor.Black));
@@ -41,19 +51,11 @@ public sealed class OpeningRollTests
     }
 
     [Fact]
-    public void Начинать_может_и_человек_и_соперник()
+    public void Начинать_может_и_Белый_и_Чёрный()
     {
         var starters = Openings().Select(opening => opening.First).Distinct().Count();
 
         Assert.Equal(2, starters);
-    }
-
-    [Fact]
-    public void Если_выиграл_соперник_он_сразу_начинает_думать()
-    {
-        var idle = Openings().Count(opening => opening.First == PlayerColor.Black && !opening.AiThinking);
-
-        Assert.Equal(0, idle);
     }
 
     [Fact]
@@ -67,11 +69,7 @@ public sealed class OpeningRollTests
     [Fact]
     public void Без_розыгрыша_первыми_ходят_Белые()
     {
-        var store = new MemorySettingsStore();
-        store.Save(AppSettings.Default with { SkipOpeningRoll = true });
-        var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble, settings: store);
-
-        fixture.ViewModel.Start();
+        var fixture = FriendFixture(ViewModelFixture.SeedWithoutDouble, skipOpeningRoll: true);
 
         Assert.Equal(PlayerColor.White, fixture.ViewModel.Game.CurrentPlayer);
     }
@@ -79,11 +77,7 @@ public sealed class OpeningRollTests
     [Fact]
     public void Без_розыгрыша_число_розыгрыша_не_задано()
     {
-        var store = new MemorySettingsStore();
-        store.Save(AppSettings.Default with { SkipOpeningRoll = true });
-        var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble, settings: store);
-
-        fixture.ViewModel.Start();
+        var fixture = FriendFixture(ViewModelFixture.SeedWithoutDouble, skipOpeningRoll: true);
 
         Assert.Null(fixture.ViewModel.OpeningDice);
     }
@@ -91,7 +85,7 @@ public sealed class OpeningRollTests
     [Fact]
     public void Выключение_розыгрыша_сохраняется_в_настройках()
     {
-        var store = new MemorySettingsStore();
+        var store = Settings(skipOpeningRoll: false);
         var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble, settings: store);
 
         fixture.ViewModel.OpeningRoll = false;
@@ -100,46 +94,32 @@ public sealed class OpeningRollTests
     }
 
     [Fact]
-    public void Ручной_бросок_после_старта_не_перебрасывает_кубики_розыгрыша()
+    public void В_партии_с_ИИ_устаревшая_настройка_пропуска_не_отменяет_розыгрыш_цвета()
     {
-        var opening = Openings().First(item => item.First == PlayerColor.White);
-        var fixture = OpeningFixture(opening.Seed);
-        fixture.ViewModel.Start();
+        var fixture = new ViewModelFixture(
+            ViewModelFixture.SeedWithoutDouble,
+            settings: Settings(skipOpeningRoll: true),
+            autoColorDraw: false);
 
-        fixture.ViewModel.Roll();
-
-        Assert.Equal(opening.Dice, fixture.ViewModel.Game.Dice);
+        Assert.True(fixture.ViewModel.IsColorDrawOpen);
     }
 
-    [Fact]
-    public async Task Итог_розыгрыша_остаётся_после_первого_хода_соперника()
+    private static ViewModelFixture FriendFixture(int seed, bool skipOpeningRoll)
     {
-        var opening = Openings().First(item => item.First == PlayerColor.Black);
-        var fixture = OpeningFixture(opening.Seed);
-        fixture.ViewModel.Start();
-
-        await fixture.Dispatcher.WaitForPostAsync(AiWait);
-        fixture.Dispatcher.RunAll();
-
-        Assert.StartsWith("Розыгрыш первого хода", fixture.ViewModel.StatusText, StringComparison.Ordinal);
-    }
-
-    private static ViewModelFixture OpeningFixture(int seed)
-    {
-        var store = new MemorySettingsStore();
-        // Розыгрыш проверяется на «Новичке» (случайные ходы): 200 фикстур с MCTS-800 забивали бы CPU фоновыми задачами.
-        store.Save(AppSettings.Default with { ManualRoll = true, Level = DifficultyLevel.Novice.Name, TutorialSeen = true });
-        return new ViewModelFixture(seed, settings: store);
+        var fixture = new ViewModelFixture(seed, settings: Settings(skipOpeningRoll));
+        fixture.ViewModel.OpenFriendGameCommand.Execute(null);
+        fixture.ViewModel.PlayCommand.Execute(null);
+        return fixture;
     }
 
     private static IReadOnlyList<Opening> Openings() =>
         Enumerable.Range(0, SeedCount).Select(seed =>
         {
-            var fixture = OpeningFixture(seed);
-            fixture.ViewModel.Start();
+            var fixture = FriendFixture(seed, skipOpeningRoll: false);
             var vm = fixture.ViewModel;
-            return new Opening(seed, vm.OpeningDice ?? default, vm.Game.CurrentPlayer, vm.Game.Dice ?? default, vm.IsAiThinking, vm.StatusText);
+
+            return new Opening(seed, vm.OpeningDice ?? default, vm.Game.CurrentPlayer, vm.Game.Dice ?? default, vm.StatusText);
         }).ToList();
 
-    private sealed record Opening(int Seed, Dice Dice, PlayerColor First, Dice Played, bool AiThinking, string Status);
+    private sealed record Opening(int Seed, Dice Dice, PlayerColor First, Dice Played, string Status);
 }

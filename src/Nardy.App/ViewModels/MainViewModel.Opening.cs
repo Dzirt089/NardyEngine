@@ -8,7 +8,6 @@ namespace Nardy.App.ViewModels;
 public sealed partial class MainViewModel
 {
     private const string OpeningPendingText = "Первый ход разыгрывается: каждый бросает по кости.";
-    private const string OpeningPrefix = "Розыгрыш первого хода";
 
     /// <summary>Разыгрывать первый ход кубиками (по умолчанию включено); выключено — партию начинают Белые.</summary>
     public bool OpeningRoll
@@ -43,42 +42,18 @@ public sealed partial class MainViewModel
         _openingDice = dice;
         var first = dice.First > dice.Second ? PlayerColor.White : PlayerColor.Black;
         _game = new GameState(_game.Rules, _game.Board, first);
-        if (IsFriendGame)
+        _turnActor = first;
+        var friendSummary = FriendOpeningSummary(dice, first);
+        var friendRolled = _game.Roll(dice);
+        if (friendRolled.IsFailure)
         {
-            _turnActor = first;
-            var friendSummary = FriendOpeningSummary(dice, first);
-            var friendRolled = _game.Roll(dice);
-            if (friendRolled.IsFailure)
-            {
-                StatusText = friendRolled.Error;
-                Refresh();
-                return;
-            }
-
-            BeginHumanTurn(dice);
-            StatusText = $"{friendSummary} {StatusText}";
-            return;
-        }
-
-        var summary = OpeningSummary(dice, first);
-        if (first == _ai)
-        {
-            // Итог розыгрыша ставится до запуска ИИ: ответ ИИ может прийти раньше, чем вернётся StartAiTurn.
-            _openingNote = summary;
-            StartAiTurn(dice, summary);
-            return;
-        }
-
-        var rolled = _game.Roll(dice);
-        if (rolled.IsFailure)
-        {
-            StatusText = rolled.Error;
+            StatusText = friendRolled.Error;
             Refresh();
             return;
         }
 
         BeginHumanTurn(dice);
-        StatusText = $"{summary} {StatusText}";
+        StatusText = $"{friendSummary} {StatusText}";
     }
 
     /// <summary>Итог розыгрыша для строки после первого хода соперника: показывается один раз, затем забывается.</summary>
@@ -89,11 +64,4 @@ public sealed partial class MainViewModel
         return note;
     }
 
-    private string OpeningSummary(Dice dice, PlayerColor first)
-    {
-        var humanDie = _human == PlayerColor.White ? dice.First : dice.Second;
-        var opponentDie = _human == PlayerColor.White ? dice.Second : dice.First;
-        var starter = first == _human ? "начинаете вы" : "начинает соперник";
-        return $"{OpeningPrefix}: у вас {humanDie}, у соперника {opponentDie} — {starter}.";
-    }
 }

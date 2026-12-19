@@ -247,6 +247,24 @@ public sealed class LayoutTests
     }
 
     [Fact]
+    public void Баннер_розыгрыша_цвета_есть_на_арене_и_показывает_этапы()
+    {
+        var view = ReadRepoFile(Screen);
+
+        Assert.All(
+            new[]
+            {
+                "x:Name=\"ColorDrawOverlay\"", "IsVisible=\"{Binding IsColorDrawOpen}\"", "Text=\"{Binding ColorDrawTitle}\"",
+                "Text=\"{Binding ColorDrawText}\"", "Text=\"{Binding ColorDrawOpponentDieText}\"",
+                "Text=\"{Binding ColorDrawHumanDieText}\"", "Command=\"{Binding AdvanceColorDrawCommand}\"",
+                "Classes.rolling=\"{Binding IsColorDrawOpponentRolling}\"", "Classes.rolling=\"{Binding IsColorDrawHumanRolling}\"",
+            },
+            token => Assert.Contains(token, view));
+        Assert.Contains("IsColorDrawOpen", ReadRepoFile(ScreenCode));
+        Assert.Contains("AdvanceColorDraw", ReadRepoFile(ScreenCode));
+    }
+
+    [Fact]
     public void Шторка_подробностей_показывает_статистику()
     {
         var sheet = ReadRepoFile(Details);

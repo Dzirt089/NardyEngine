@@ -237,6 +237,50 @@
       <Setter Property="FontSize" Value="19" />
       <Setter Property="CornerRadius" Value="14" />
     </Style>
+
+    <!-- Баннер розыгрыша цвета: кубик соперника тёмный, кубик человека светлый; пока идёт бросок — пульсирует. -->
+    <Style Selector="Border.colorDie">
+      <Setter Property="Width" Value="76" />
+      <Setter Property="Height" Value="76" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="BoxShadow" Value="0 4 12 0 #33000000" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.colorDie.opponent">
+      <Setter Property="Background" Value="{DynamicResource AppBlackCheckerBrush}" />
+    </Style>
+    <Style Selector="Border.colorDie.opponent TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AppWhiteCheckerBrush}" />
+    </Style>
+    <Style Selector="Border.colorDie.human">
+      <Setter Property="Background" Value="{DynamicResource AppWhiteCheckerBrush}" />
+    </Style>
+    <Style Selector="Border.colorDie.human TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AppBlackCheckerBrush}" />
+    </Style>
+    <Style Selector="Border.colorDie TextBlock">
+      <Setter Property="FontSize" Value="42" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Panel#Host:not(.reduced) Border.colorDie.rolling">
+      <Style.Animations>
+        <Animation Duration="0:0:0.35" IterationCount="Infinite" Easing="CubicEaseOut">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="1" />
+          </KeyFrame>
+          <KeyFrame Cue="50%">
+            <Setter Property="Opacity" Value="0.35" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="1" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
   </UserControl.Styles>
 
   <Panel x:Name="Host" Classes.reduced="{Binding ReduceMotion}">
@@ -413,6 +457,42 @@
             <Button Grid.Column="1" Content="На главную" Command="{Binding OpenHomeCommand}" Classes="action" />
           </Grid>
         </StackPanel>
+      </Border>
+
+      <!-- Розыгрыш цвета перед партией: соперник и человек бросают по кости, победитель играет белыми и ходит первым. -->
+      <Border x:Name="ColorDrawOverlay" Grid.Row="0" Grid.RowSpan="4" Grid.Column="0" Grid.ColumnSpan="2"
+              IsVisible="{Binding IsColorDrawOpen}" Background="#99000000"
+              AutomationProperties.Name="Розыгрыш цвета">
+        <Border x:Name="ColorDrawCard" Classes="floating" MaxWidth="420" Margin="20" Padding="22,18"
+                HorizontalAlignment="Center" VerticalAlignment="Center">
+          <StackPanel Spacing="12">
+            <TextBlock Text="{Binding ColorDrawTitle}" FontSize="24" FontWeight="Bold" TextWrapping="Wrap"
+                       TextAlignment="Center" Foreground="{DynamicResource AppPrimaryTextBrush}" />
+            <TextBlock Text="Каждый бросает по одной кости: у кого больше — тот играет белыми и ходит первым."
+                       FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
+                       Foreground="{DynamicResource AppMutedTextBrush}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="0,4,0,0">
+              <Border Classes="colorDie opponent" Classes.rolling="{Binding IsColorDrawOpponentRolling}">
+                <TextBlock Text="{Binding ColorDrawOpponentDieText}" />
+              </Border>
+              <Border Grid.Column="1" Classes="colorDie human" Classes.rolling="{Binding IsColorDrawHumanRolling}">
+                <TextBlock Text="{Binding ColorDrawHumanDieText}" />
+              </Border>
+            </Grid>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <TextBlock Text="Соперник" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"
+                         Foreground="{DynamicResource AppMutedTextBrush}" />
+              <TextBlock Grid.Column="1" Text="Вы" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"
+                         Foreground="{DynamicResource AppMutedTextBrush}" />
+            </Grid>
+            <TextBlock x:Name="ColorDrawText" Text="{Binding ColorDrawText}" FontSize="15" TextWrapping="Wrap"
+                       TextAlignment="Center" MinHeight="44" VerticalAlignment="Center"
+                       Foreground="{DynamicResource AppPrimaryTextBrush}" />
+            <Button x:Name="ColorDrawNextButton" Content="{Binding ColorDrawActionText}"
+                    Command="{Binding AdvanceColorDrawCommand}" Classes="action primary"
+                    AutomationProperties.Name="{Binding ColorDrawActionText}" />
+          </StackPanel>
+        </Border>
       </Border>
     </Grid>
 

@@ -1,4 +1,5 @@
 using Nardy.App.Controls;
+using Nardy.App.Services;
 using Nardy.App.Tests.Support;
 using Nardy.App.ViewModels;
 
@@ -7,12 +8,24 @@ namespace Nardy.App.Tests;
 /// <summary>Лобби и экран-арена в модели представления: переходы, плашки игроков, кнопка по ситуации, бросок тапом (спека 16, §3–4).</summary>
 public sealed class ArenaViewModelTests
 {
-    private static MainViewModel Model() => new ViewModelFixture(ViewModelFixture.SeedWithoutDouble).ViewModel;
+    private static ViewModelFixture Fixture() => new(ViewModelFixture.SeedWithoutDouble, settings: NoviceSettings());
 
-    private static MainViewModel BlackHuman()
+    private static MemorySettingsStore NoviceSettings()
+    {
+        var store = new MemorySettingsStore();
+        store.Save(AppSettings.Default with { ManualRoll = true, Level = DifficultyLevel.Novice.Name, TutorialSeen = true });
+        return store;
+    }
+
+    private static MainViewModel Model() => Fixture().ViewModel;
+
+    private static MainViewModel BlackHuman() =>
+        new ViewModelFixture(ViewModelFixture.SeedWithoutDouble, settings: NoviceSettings(), forceHumanColor: PlayerColor.Black).ViewModel;
+
+    private static MainViewModel WithoutDice()
     {
         var viewModel = Model();
-        viewModel.HumanColor = viewModel.Colors.First(option => option.Color == PlayerColor.Black);
+        viewModel.LoadPosition(viewModel.Game.Board, PlayerColor.White);
         return viewModel;
     }
 
@@ -44,7 +57,7 @@ public sealed class ArenaViewModelTests
     }
 
     [Fact]
-    public void Команда_играть_начинает_партию_выбранным_цветом()
+    public void Команда_играть_начинает_партию_после_розыгрыша_цвета()
     {
         var viewModel = BlackHuman();
         viewModel.OpenLobby();
@@ -57,12 +70,17 @@ public sealed class ArenaViewModelTests
     [Fact]
     public void Пока_открыто_лобби_ИИ_не_начинает_ход()
     {
-        var viewModel = Model();
-        viewModel.HumanColor = viewModel.Colors.First(option => option.Color == PlayerColor.Black);
-        viewModel.OpenLobby();
-        viewModel.NewGame();
+        var fixture = new ViewModelFixture(
+            ViewModelFixture.SeedWithoutDouble,
+            settings: NoviceSettings(),
+            autoColorDraw: false,
+            forceHumanColor: PlayerColor.Black);
+        fixture.ViewModel.OpenLobby();
 
-        Assert.False(viewModel.IsAiThinking);
+        fixture.ViewModel.NewGame();
+
+        Assert.False(fixture.ViewModel.IsAiThinking);
+        Assert.True(fixture.ViewModel.IsColorDrawOpen);
     }
 
     [Fact]
@@ -194,19 +212,19 @@ public sealed class ArenaViewModelTests
     [Fact]
     public void Главная_кнопка_до_броска_бросает_кубики()
     {
-        Assert.Equal("Бросить кубики", Model().PrimaryActionText);
+        Assert.Equal("Бросить кубики", WithoutDice().PrimaryActionText);
     }
 
     [Fact]
     public void Главная_кнопка_до_броска_доступна()
     {
-        Assert.True(Model().HasPrimaryAction);
+        Assert.True(WithoutDice().HasPrimaryAction);
     }
 
     [Fact]
     public void Главная_кнопка_бросает_кубики()
     {
-        var viewModel = Model();
+        var viewModel = WithoutDice();
 
         viewModel.PrimaryActionCommand.Execute(null);
 
@@ -216,9 +234,9 @@ public sealed class ArenaViewModelTests
     [Fact]
     public void После_броска_главной_кнопки_нет()
     {
-        var viewModel = Model();
+        var viewModel = WithoutDice();
 
-        viewModel.Roll();
+        viewModel.PrimaryActionCommand.Execute(null);
 
         Assert.False(viewModel.HasPrimaryAction);
     }
@@ -226,7 +244,7 @@ public sealed class ArenaViewModelTests
     [Fact]
     public void Тап_по_доске_до_броска_бросает_кубики()
     {
-        var viewModel = Model();
+        var viewModel = WithoutDice();
 
         viewModel.OnBoardClick(BoardHit.OfPoint(1));
 

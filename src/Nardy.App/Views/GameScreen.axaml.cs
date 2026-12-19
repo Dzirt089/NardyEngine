@@ -1,9 +1,11 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Nardy.App.Controls;
 using Nardy.App.ViewModels;
 
@@ -31,6 +33,10 @@ public sealed partial class GameScreen : UserControl
     private const double ActionBottomMargin = 10;
     private const string SettingsTitle = "Настройки";
     private const string DetailsTitle = "Подробности";
+    private const int ColorDrawRollMs = 1300;
+    private const int ColorDrawResultMs = 2200;
+    private const int ColorDrawReducedRollMs = 450;
+    private const int ColorDrawReducedResultMs = 900;
 
     private readonly Grid _arena;
     private readonly Grid _plates;
@@ -49,6 +55,8 @@ public sealed partial class GameScreen : UserControl
     private readonly Control _settingsSheet;
     private readonly Control _detailsSheet;
     private readonly BoardView _board;
+    private readonly DispatcherTimer _colorDrawTimer;
+    private MainViewModel? _colorDrawViewModel;
     private bool? _wide;
     private Size _hostSize;
 
@@ -75,6 +83,9 @@ public sealed partial class GameScreen : UserControl
         _settingsSheet.FindControl<Button>("SheetNewGameButton")!.Click += OnSheetCloseClick;
         SizeChanged += OnGameScreenSizeChanged;
         _boardHost.SizeChanged += OnBoardHostSizeChanged;
+        _colorDrawTimer = new DispatcherTimer();
+        _colorDrawTimer.Tick += OnColorDrawTick;
+        DataContextChanged += OnColorDrawDataContextChanged;
     }
 
     /// <inheritdoc />
@@ -83,6 +94,7 @@ public sealed partial class GameScreen : UserControl
         base.OnAttachedToVisualTree(e);
         _keyboardSource = TopLevel.GetTopLevel(this);
         _keyboardSource?.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        BindColorDrawTimer(DataContext as MainViewModel);
     }
 
     /// <inheritdoc />
@@ -90,7 +102,69 @@ public sealed partial class GameScreen : UserControl
     {
         _keyboardSource?.RemoveHandler(KeyDownEvent, OnKeyDown);
         _keyboardSource = null;
+        BindColorDrawTimer(null);
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnColorDrawDataContextChanged(object? sender, EventArgs e) => BindColorDrawTimer(DataContext as MainViewModel);
+
+    private void BindColorDrawTimer(MainViewModel? viewModel)
+    {
+        if (ReferenceEquals(_colorDrawViewModel, viewModel))
+        {
+            return;
+        }
+
+        if (_colorDrawViewModel is not null)
+        {
+            _colorDrawViewModel.PropertyChanged -= OnColorDrawPropertyChanged;
+        }
+
+        _colorDrawViewModel = viewModel;
+        if (_colorDrawViewModel is not null)
+        {
+            _colorDrawViewModel.PropertyChanged += OnColorDrawPropertyChanged;
+        }
+
+        UpdateColorDrawTimer();
+    }
+
+    private void OnColorDrawPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainViewModel.IsColorDrawOpen) or nameof(MainViewModel.ColorDrawStage) or nameof(MainViewModel.IsArenaOpen))
+        {
+            UpdateColorDrawTimer();
+        }
+    }
+
+    private void UpdateColorDrawTimer()
+    {
+        _colorDrawTimer.Stop();
+        if (_colorDrawViewModel is not { IsColorDrawOpen: true, IsArenaOpen: true } viewModel)
+        {
+            return;
+        }
+
+        // Каждый этап баннера показывается отдельно: бросок соперника, бросок человека, итог.
+        var result = viewModel.ColorDrawStage == ColorDrawStage.Result;
+        var reduce = viewModel.ReduceMotion;
+        _colorDrawTimer.Interval = TimeSpan.FromMilliseconds(
+            result
+                ? reduce ? ColorDrawReducedResultMs : ColorDrawResultMs
+                : reduce ? ColorDrawReducedRollMs : ColorDrawRollMs);
+        _colorDrawTimer.Start();
+    }
+
+    private void OnColorDrawTick(object? sender, EventArgs e)
+    {
+        if (_colorDrawViewModel is { IsColorDrawOpen: true, IsArenaOpen: true } viewModel)
+        {
+            viewModel.AdvanceColorDraw();
+        }
+        else
+        {
+            _colorDrawTimer.Stop();
+        }
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
@@ -104,6 +178,17 @@ public sealed partial class GameScreen : UserControl
 
         if (_sheetOverlay.IsVisible || DataContext is not MainViewModel viewModel || !viewModel.IsArenaOpen)
         {
+            return;
+        }
+
+        if (viewModel.IsColorDrawOpen)
+        {
+            if (e.Key is Key.Space or Key.Enter)
+            {
+                viewModel.AdvanceColorDraw();
+                e.Handled = true;
+            }
+
             return;
         }
 

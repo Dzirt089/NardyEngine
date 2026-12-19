@@ -146,6 +146,15 @@ public sealed class EvaluatorCatalogTests
     }
 
     [Fact]
+    public void Состояние_длинной_модели_не_называет_её_wildbg()
+    {
+        var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble, Evaluators.For(NardyVariant.Long, isReady: true));
+        fixture.ViewModel.SelectedVariant = fixture.ViewModel.Variants.First(option => option.Variant == NardyVariant.Long);
+
+        Assert.Equal("Модель длинных нард загружена: доступны нейро-уровни (ориентир КМС).", fixture.ViewModel.ModelStatusText);
+    }
+
+    [Fact]
     public void Без_модели_состояние_пустое()
     {
         var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble);
