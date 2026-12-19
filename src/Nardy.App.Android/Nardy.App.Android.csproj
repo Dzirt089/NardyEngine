@@ -45,6 +45,7 @@
     <AndroidAsset Include="..\..\models\short-wildbg-contact.onnx" Link="Models\short-wildbg-contact.onnx" />
     <AndroidAsset Include="..\..\models\short-wildbg-race.onnx" Link="Models\short-wildbg-race.onnx" />
     <AndroidAsset Include="..\..\models\short-wildbg.onnx" Link="Models\short-wildbg.onnx" />
+    <AndroidAsset Include="..\..\models\long.onnx" Link="Models\long.onnx" />
   </ItemGroup>
 
   <!-- Нативный ONNX Runtime для Android (D-026): libonnxruntime.so из onnxruntime.aar полного пакета

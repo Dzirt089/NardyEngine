@@ -7,24 +7,27 @@ using Nardy.App.Services;
 namespace Nardy.App.Desktop;
 
 /// <summary>
-/// Регистрация оценщика коротких нард (D-003, D-009, D-017): если в models/ найдены сети wildbg (пара contact + race или единая
-/// short-wildbg.onnx), нейроуровни становятся доступны. Резервный путь — прежняя модель short.onnx по контракту 03.
+/// Регистрация оценщиков (D-003, D-009, D-017, спека 25): короткие нарды — сети wildbg или прежняя модель short.onnx,
+/// длинные — собственная обученная модель models/long.onnx. Ошибка одной модели не отключает другую.
 /// </summary>
 internal static class EvaluatorSetup
 {
     private const string ModelsFolder = "models";
 
-    /// <summary>Ищет каталог models с моделью коротких нард рядом с программой и выше по дереву каталогов.</summary>
+    /// <summary>Ищет каталог models с файлами моделей рядом с программой и выше по дереву каталогов.</summary>
     /// <param name="startDirectory">Каталог, с которого начинается поиск.</param>
     /// <returns>Путь к каталогу models или <see langword="null"/>.</returns>
     public static string? FindModelsDirectory(string startDirectory)
     {
-        var legacyFile = ModelProfile.ForVariant(NardyVariant.Short).FileName;
+        var legacyShort = ModelProfile.ForVariant(NardyVariant.Short).FileName;
+        var longFile = ModelProfile.ForVariant(NardyVariant.Long).FileName;
         for (var directory = new DirectoryInfo(startDirectory); directory is not null; directory = directory.Parent)
         {
             var candidate = Path.Combine(directory.FullName, ModelsFolder);
             if (Directory.Exists(candidate)
-                && (WildbgOnnxEvaluator.HasModelFiles(candidate) || File.Exists(Path.Combine(candidate, legacyFile))))
+                && (WildbgOnnxEvaluator.HasModelFiles(candidate)
+                    || File.Exists(Path.Combine(candidate, legacyShort))
+                    || File.Exists(Path.Combine(candidate, longFile))))
             {
                 return candidate;
             }
@@ -33,9 +36,9 @@ internal static class EvaluatorSetup
         return null;
     }
 
-    /// <summary>Создаёт таблицу оценщиков; для длинных нард модели нет (D-007). Ошибки загрузки логируются и приложение не роняют.</summary>
+    /// <summary>Создаёт таблицу оценщиков из найденных моделей; ошибки загрузки логируются и приложение не роняют.</summary>
     /// <param name="startDirectory">Каталог, с которого начинается поиск models.</param>
-    /// <param name="output">Куда сообщать о найденной или не найденной модели.</param>
+    /// <param name="output">Куда сообщать о найденных или не найденных моделях.</param>
     /// <param name="logger">Журнал; без него сообщения не пишутся.</param>
     /// <returns>Источник оценщиков для App.</returns>
     public static IEvaluatorProvider Create(string startDirectory, TextWriter output, ILogger? logger = null)
@@ -44,36 +47,61 @@ internal static class EvaluatorSetup
         var modelsDirectory = FindModelsDirectory(startDirectory);
         if (modelsDirectory is null)
         {
-            output.WriteLine("Модель коротких нард не найдена (models/short-wildbg.onnx): нейросетевые уровни скрыты.");
+            output.WriteLine("Модели не найдены (models/short-wildbg.onnx и models/long.onnx): нейросетевые уровни скрыты.");
             DesktopLog.ModelNotFound(log);
             return EmptyProvider();
         }
 
+        var evaluators = new Dictionary<NardyVariant, IPositionEvaluator>();
         try
         {
+            var loader = new OnnxShortModelLoader();
             var contact = ReadIfExists(Path.Combine(modelsDirectory, ModelProfile.ShortWildbgContact.FileName));
             var race = ReadIfExists(Path.Combine(modelsDirectory, ModelProfile.ShortWildbgRace.FileName));
             var unified = ReadIfExists(Path.Combine(modelsDirectory, ModelProfile.ShortWildbg.FileName));
             var legacy = ReadIfExists(Path.Combine(modelsDirectory, ModelProfile.ForVariant(NardyVariant.Short).FileName));
-            var loaded = EvaluatorCatalog.Build(new OnnxShortModelLoader(), contact, race, unified, legacy);
-            if (loaded.IsSuccess)
+            var loadedShort = EvaluatorCatalog.Build(loader, contact, race, unified, legacy);
+            if (loadedShort.IsSuccess)
             {
+                evaluators[NardyVariant.Short] = loadedShort.Value.GetEvaluator(NardyVariant.Short)!;
                 output.WriteLine($"Модель коротких нард загружена: {modelsDirectory}");
                 DesktopLog.ModelLoaded(log, modelsDirectory);
-                return loaded.Value;
+            }
+            else
+            {
+                output.WriteLine($"Модель коротких нард не загружена ({loadedShort.Error}): нейросетевые уровни коротких нард скрыты.");
+                DesktopLog.ModelLoadFailed(log, loadedShort.Error);
             }
 
-            output.WriteLine($"Модель коротких нард не загружена ({loaded.Error}): нейросетевые уровни скрыты.");
-            DesktopLog.ModelLoadFailed(log, loaded.Error);
+            var longBytes = ReadIfExists(Path.Combine(modelsDirectory, ModelProfile.ForVariant(NardyVariant.Long).FileName));
+            if (longBytes is not null)
+            {
+                var loadedLong = EvaluatorCatalog.BuildLong(loader, longBytes);
+                if (loadedLong.IsSuccess)
+                {
+                    evaluators[NardyVariant.Long] = loadedLong.Value;
+                    output.WriteLine($"Модель длинных нард загружена: {modelsDirectory}");
+                }
+                else
+                {
+                    output.WriteLine($"Модель длинных нард не загружена ({loadedLong.Error}): нейросетевые уровни длинных нард скрыты.");
+                    DesktopLog.ModelLoadFailed(log, loadedLong.Error);
+                }
+            }
+            else
+            {
+                output.WriteLine("Модель длинных нард не найдена (models/long.onnx): нейросетевые уровни длинных нард скрыты.");
+            }
         }
         catch (Exception ex)
         {
             // Родная библиотека ONNX Runtime может не загрузиться на конкретной системе; это не повод ронять игру.
             output.WriteLine("Не удалось загрузить ONNX Runtime: нейросетевые уровни скрыты.");
             DesktopLog.ModelRuntimeFailed(log, ex);
+            return EmptyProvider();
         }
 
-        return EmptyProvider();
+        return evaluators.Count == 0 ? EmptyProvider() : new EvaluatorProvider(evaluators);
     }
 
     private static byte[]? ReadIfExists(string path) => File.Exists(path) ? File.ReadAllBytes(path) : null;

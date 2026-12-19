@@ -30,6 +30,25 @@ public sealed class OnnxShortModelLoader : IShortModelLoader
         return Result<IPositionEvaluator>.Fail("Модель коротких нард не задана.");
     }
 
+    /// <inheritdoc />
+    public Result<IPositionEvaluator> LoadLong(byte[]? model)
+    {
+        if (model is not { Length: > 0 })
+        {
+            return Result<IPositionEvaluator>.Fail("Модель длинных нард не задана.");
+        }
+
+        var evaluator = new OnnxEvaluator(NardyVariant.Long);
+        var loaded = evaluator.LoadModel(model);
+        if (loaded.IsFailure)
+        {
+            evaluator.Dispose();
+            return Result<IPositionEvaluator>.Fail(loaded.Error);
+        }
+
+        return Result<IPositionEvaluator>.Ok(evaluator);
+    }
+
     private static Result<IPositionEvaluator> LoadWildbg(byte[] contact, byte[]? race)
     {
         var evaluator = new WildbgOnnxEvaluator();

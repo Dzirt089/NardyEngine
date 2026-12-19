@@ -12,8 +12,23 @@ public sealed class OnnxEvaluator : IPositionEvaluator, IDisposable
 {
     private const int OutputSize = 1;
 
+    private readonly NardyVariant _variant;
     private InferenceSession? _session;
     private string _inputName = string.Empty;
+
+    /// <summary>Создаёт оценщик коротких нард (кодировщик <see cref="PositionEncoder"/>).</summary>
+    public OnnxEvaluator()
+        : this(NardyVariant.Short)
+    {
+    }
+
+    /// <summary>Создаёт оценщик с кодировщиком выбранного варианта.</summary>
+    /// <param name="variant">Вариант нард: короткие — <see cref="PositionEncoder"/>, длинные — <see cref="LongPositionEncoder"/>.</param>
+    public OnnxEvaluator(NardyVariant variant)
+    {
+        ArgumentNullException.ThrowIfNull(variant);
+        _variant = variant;
+    }
 
     /// <inheritdoc />
     public bool IsReady => _session is not null;
@@ -121,7 +136,10 @@ public sealed class OnnxEvaluator : IPositionEvaluator, IDisposable
 
         var session = _session ?? throw new DomainException("Модель не загружена: вызовите LoadModel.");
         var mover = player.Opponent();
-        var tensor = new DenseTensor<float>(PositionEncoder.Encode(board, mover), new[] { 1, PositionEncoder.InputSize });
+        var input = ReferenceEquals(_variant, NardyVariant.Long)
+            ? LongPositionEncoder.Encode(board, mover)
+            : PositionEncoder.Encode(board, mover);
+        var tensor = new DenseTensor<float>(input, new[] { 1, PositionEncoder.InputSize });
         using var results = session.Run(new[] { NamedOnnxValue.CreateFromTensor(_inputName, tensor) });
         var moverWins = results[0].AsTensor<float>()[0, 0];
         if (float.IsNaN(moverWins))

@@ -9,6 +9,9 @@ public sealed class LevelChooser
     /// <summary>Относительный путь к модели коротких нард, который показывается пользователю.</summary>
     public const string ShortModelPath = "models/short-wildbg.onnx";
 
+    /// <summary>Относительный путь к модели длинных нард, который показывается пользователю.</summary>
+    public const string LongModelPath = "models/long.onnx";
+
     private readonly IEvaluatorProvider _evaluators;
 
     /// <summary>Создаёт сервис.</summary>
@@ -52,8 +55,7 @@ public sealed class LevelChooser
 
     /// <summary>
     /// Подсказка, почему часть уровней скрыта. Есть, только если у варианта бывают нейросетевые уровни, а оценщик не готов.
-    /// Для коротких нард называет файл модели; для длинных честно говорит, что модели пока нет (она кодирует геометрию
-    /// коротких нард, D-007), и не отправляет пользователя искать файл, который не поможет.
+    /// Для коротких нард называет models/short-wildbg.onnx, для длинных — models/long.onnx.
     /// </summary>
     /// <param name="variant">Вариант нард.</param>
     /// <returns>Текст подсказки или <see langword="null"/>, если скрытых уровней нет.</returns>
@@ -74,9 +76,8 @@ public sealed class LevelChooser
             return null;
         }
 
-        return variant == NardyVariant.Short
-            ? $"Уровни от «{weakestHidden.DisplayLabel}» и выше требуют файл {ShortModelPath} в папке models."
-            : $"Уровни от «{weakestHidden.DisplayLabel}» и выше для длинных нард пока недоступны: готовой модели нет.";
+        var path = variant == NardyVariant.Short ? ShortModelPath : LongModelPath;
+        return $"Уровни от «{weakestHidden.DisplayLabel}» и выше требуют файл {path} в папке models.";
     }
 
     private bool IsNeuralAvailable(NardyVariant variant) => _evaluators.GetEvaluator(variant) is { IsReady: true };

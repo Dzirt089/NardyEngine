@@ -14,6 +14,7 @@ internal static class AndroidEvaluatorSetup
     private const string RaceFile = "short-wildbg-race.onnx";
     private const string UnifiedFile = "short-wildbg.onnx";
     private const string LegacyFile = "short.onnx";
+    private const string LongFile = "long.onnx";
 
     /// <summary>Собирает источник оценщиков из ассетов; при любой ошибке возвращает пустой источник, а не роняет игру.</summary>
     /// <param name="openAsset">Открывает ассет по имени (в приложении — <c>Android.Content.Res.AssetManager.Open</c>).</param>
@@ -23,31 +24,51 @@ internal static class AndroidEvaluatorSetup
     {
         ArgumentNullException.ThrowIfNull(openAsset);
         ArgumentNullException.ThrowIfNull(logger);
+        var evaluators = new Dictionary<NardyVariant, IPositionEvaluator>();
         try
         {
+            var loader = new OnnxShortModelLoader();
             var contact = Read(openAsset, ContactFile);
             var race = Read(openAsset, RaceFile);
             var unified = Read(openAsset, UnifiedFile);
             var legacy = Read(openAsset, LegacyFile);
-            var loaded = EvaluatorCatalog.Build(new OnnxShortModelLoader(), contact, race, unified, legacy);
-            if (loaded.IsSuccess)
+            var loadedShort = EvaluatorCatalog.Build(loader, contact, race, unified, legacy);
+            if (loadedShort.IsSuccess)
             {
+                evaluators[NardyVariant.Short] = loadedShort.Value.GetEvaluator(NardyVariant.Short)!;
                 var files = string.Join(", ", new[] { (ContactFile, contact), (RaceFile, race), (UnifiedFile, unified), (LegacyFile, legacy) }
                     .Where(item => item.Item2 is not null)
                     .Select(item => item.Item1));
                 AndroidLog.ModelLoaded(logger, files);
-                return loaded.Value;
+            }
+            else
+            {
+                AndroidLog.ModelLoadFailed(logger, loadedShort.Error);
             }
 
-            AndroidLog.ModelLoadFailed(logger, loaded.Error);
+            var longBytes = Read(openAsset, LongFile);
+            if (longBytes is not null)
+            {
+                var loadedLong = EvaluatorCatalog.BuildLong(loader, longBytes);
+                if (loadedLong.IsSuccess)
+                {
+                    evaluators[NardyVariant.Long] = loadedLong.Value;
+                    AndroidLog.ModelLoaded(logger, LongFile);
+                }
+                else
+                {
+                    AndroidLog.ModelLoadFailed(logger, loadedLong.Error);
+                }
+            }
         }
         catch (Exception ex)
         {
             // Родная библиотека ONNX Runtime может не загрузиться на конкретном устройстве; игра должна работать на 30–10 кю.
             AndroidLog.RuntimeFailed(logger, ex.Message);
+            return new EvaluatorProvider(new Dictionary<NardyVariant, IPositionEvaluator>());
         }
 
-        return new EvaluatorProvider(new Dictionary<NardyVariant, IPositionEvaluator>());
+        return new EvaluatorProvider(evaluators);
     }
 
     private static byte[]? Read(Func<string, Stream?> openAsset, string file)

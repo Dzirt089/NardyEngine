@@ -328,8 +328,10 @@ public sealed class LayoutTests
         Assert.Contains("short-wildbg-contact.onnx", project);
         Assert.Contains("short-wildbg-race.onnx", project);
         Assert.Contains("short-wildbg.onnx", project);
+        Assert.Contains("long.onnx", project);
         Assert.Contains("AndroidEvaluatorSetup.Create", activity);
         Assert.Contains("OnnxShortModelLoader", setup);
+        Assert.Contains("BuildLong", setup);
     }
 
     [Fact]

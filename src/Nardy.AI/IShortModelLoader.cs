@@ -13,4 +13,9 @@ public interface IShortModelLoader
     /// <param name="legacy">Байты прежней модели контракта 03 (198 → 1); <see langword="null"/>, если её нет.</param>
     /// <returns>Готовый оценщик или причина отказа на русском.</returns>
     Result<IPositionEvaluator> LoadShort(byte[]? contact, byte[]? race, byte[]? unified, byte[]? legacy);
+
+    /// <summary>Загружает оценщик длинных нард из байтов модели long.onnx (контракт 03, вход 198, выход 1).</summary>
+    /// <param name="model">Байты модели длинных нард; <see langword="null"/>, если её нет.</param>
+    /// <returns>Готовый оценщик или причина отказа на русском.</returns>
+    Result<IPositionEvaluator> LoadLong(byte[]? model);
 }

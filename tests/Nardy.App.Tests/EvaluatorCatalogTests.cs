@@ -58,6 +58,43 @@ public sealed class EvaluatorCatalogTests
     }
 
     [Fact]
+    public void Отдельная_модель_длинных_нард_передаётся_загрузчику()
+    {
+        var loader = new RecordingLoader();
+
+        var result = EvaluatorCatalog.BuildLong(loader, Bytes(7));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(Bytes(7), loader.Long);
+        Assert.IsType<LongHeuristicEvaluator>(result.Value);
+    }
+
+    [Fact]
+    public void Пустая_модель_длинных_нард_даёт_отказ()
+    {
+        var result = EvaluatorCatalog.BuildLong(new RecordingLoader(), null);
+
+        Assert.True(result.IsFailure);
+    }
+
+    [Fact]
+    public void Готовая_модель_длинных_нард_открывает_им_нейроуровни()
+    {
+        var chooser = new LevelChooser(Evaluators.For(NardyVariant.Long, isReady: true));
+
+        Assert.Contains(chooser.GetAvailableLevels(NardyVariant.Long), option => option.Level == DifficultyLevel.Master);
+        Assert.Null(chooser.GetModelHint(NardyVariant.Long));
+    }
+
+    [Fact]
+    public void Подсказка_без_модели_длинных_нард_называет_long_onnx()
+    {
+        var chooser = new LevelChooser(Evaluators.None());
+
+        Assert.Contains("models/long.onnx", chooser.GetModelHint(NardyVariant.Long)!, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Готовый_оценщик_открывает_нейроуровни_и_убирает_подсказку()
     {
         var provider = new EvaluatorProvider(new Dictionary<NardyVariant, IPositionEvaluator>
@@ -128,6 +165,8 @@ public sealed class EvaluatorCatalogTests
 
         public byte[]? Legacy { get; private set; }
 
+        public byte[]? Long { get; private set; }
+
         public Result<IPositionEvaluator> LoadShort(byte[]? contact, byte[]? race, byte[]? unified, byte[]? legacy)
         {
             Contact = contact;
@@ -137,6 +176,14 @@ public sealed class EvaluatorCatalogTests
             return Failure is not null
                 ? Result<IPositionEvaluator>.Fail(Failure)
                 : Result<IPositionEvaluator>.Ok(new StubEvaluator(true));
+        }
+
+        public Result<IPositionEvaluator> LoadLong(byte[]? model)
+        {
+            Long = model;
+            return Failure is not null
+                ? Result<IPositionEvaluator>.Fail(Failure)
+                : Result<IPositionEvaluator>.Ok(new LongHeuristicEvaluator());
         }
     }
 }

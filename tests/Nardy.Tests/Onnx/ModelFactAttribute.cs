@@ -10,12 +10,16 @@ public sealed class ModelFactAttribute : FactAttribute
     /// <summary>Имя файла модели коротких нард.</summary>
     public const string ShortModelFile = "short.onnx";
 
+    /// <summary>Имя файла модели длинных нард.</summary>
+    public const string LongModelFile = "long.onnx";
+
     /// <summary>Создаёт атрибут и пропускает тест, если модели нет.</summary>
-    public ModelFactAttribute()
+    /// <param name="fileName">Имя файла модели в models/.</param>
+    public ModelFactAttribute(string fileName = ShortModelFile)
     {
-        if (FindModel(ShortModelFile) is null)
+        if (FindModel(fileName) is null)
         {
-            Skip = "Файл models/short.onnx не найден: обученной модели в репозитории пока нет.";
+            Skip = $"Файл models/{fileName} не найден.";
         }
     }
 

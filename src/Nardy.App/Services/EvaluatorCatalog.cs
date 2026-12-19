@@ -46,4 +46,19 @@ public static class EvaluatorCatalog
         };
         return Result<EvaluatorProvider>.Ok(new EvaluatorProvider(evaluators));
     }
+
+    /// <summary>Загружает отдельный оценщик длинных нард из байтов long.onnx; пустые байты или ошибка — отказ.</summary>
+    /// <param name="loader">Загрузчик оценщика (реализуется в <c>Nardy.AI.Onnx</c>).</param>
+    /// <param name="longModel">Байты модели длинных нард; может быть <see langword="null"/>.</param>
+    /// <returns>Оценщик длинных нард или отказ с причиной.</returns>
+    public static Result<IPositionEvaluator> BuildLong(IShortModelLoader loader, byte[]? longModel)
+    {
+        ArgumentNullException.ThrowIfNull(loader);
+        if (longModel is not { Length: > 0 })
+        {
+            return Result<IPositionEvaluator>.Fail("Модель длинных нард не найдена: нейросетевые уровни скрыты.");
+        }
+
+        return loader.LoadLong(longModel);
+    }
 }

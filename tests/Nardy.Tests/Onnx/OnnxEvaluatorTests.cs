@@ -207,6 +207,47 @@ public sealed class OnnxEvaluatorTests
         Assert.Contains("198", result.Error);
     }
 
+    [Fact]
+    public void Длинный_кодировщик_ставит_шашки_чёрных_по_длинной_нумерации()
+    {
+        var board = new LongRules().CreateInitialBoard();
+
+        var input = LongPositionEncoder.Encode(board, Pos.White);
+
+        // У Чёрных голова — пункт 12, это собственный номер 24: блок соперника начинается со 96 + 4*23 = 188.
+        Assert.Equal(new[] { 1f, 1f, 1f, 6f }, input[188..192]);
+        Assert.Equal(0f, input[96 + (4 * 12)]);
+    }
+
+    [Fact]
+    public void Длинный_кодировщик_симметричен_для_обоих_цветов()
+    {
+        var board = new LongRules().CreateInitialBoard();
+
+        Assert.Equal(LongPositionEncoder.Encode(board, Pos.White), LongPositionEncoder.Encode(board, Pos.Black));
+    }
+
+    [Fact]
+    public void Оценщик_длинных_нард_использует_длинный_кодировщик()
+    {
+        var board = new LongRules().CreateInitialBoard();
+        using var shortEvaluator = Fixtures.LoadedEvaluator();
+        using var longEvaluator = new OnnxEvaluator(NardyVariant.Long);
+        Assert.True(longEvaluator.LoadModel(Fixtures.Linear).IsSuccess);
+
+        Assert.NotEqual(shortEvaluator.Evaluate(board, Pos.White), longEvaluator.Evaluate(board, Pos.White));
+    }
+
+    [ModelFact(ModelFactAttribute.LongModelFile)]
+    public void Настоящая_модель_long_onnx_загружается_и_даёт_оценку_длинных_нард()
+    {
+        using var evaluator = new OnnxEvaluator(NardyVariant.Long);
+        var result = evaluator.LoadModel(ModelFactAttribute.FindModel(ModelFactAttribute.LongModelFile)!);
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.InRange(evaluator.Evaluate(new LongRules().CreateInitialBoard(), Pos.White), 0f, 1f);
+    }
+
     [ModelFact]
     public void Настоящая_модель_short_onnx_даёт_оценку_в_диапазоне()
     {
