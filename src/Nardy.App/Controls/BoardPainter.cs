@@ -84,6 +84,9 @@ public static class BoardPainter
     /// <summary>На сколько шашка крупнее в верхней точке дуги полёта (доля радиуса).</summary>
     private const float FlightGrowth = 0.1f;
 
+    /// <summary>На сколько поднятая шашка крупнее в покое перетаскивания (доля радиуса, спека 21, §3).</summary>
+    private const float DraggedGrowth = 0.06f;
+
     // Маркер последнего хода: точка у острия пункта (у основания стоят шашки и закрыли бы её).
     private const float LastMoveMarkerPosition = 0.88f;
     private const float LastMoveMarkerRadius = 0.14f;
@@ -105,6 +108,7 @@ public static class BoardPainter
     /// <param name="palette">Цвета; по умолчанию светлая палитра.</param>
     /// <param name="flight">Летящая шашка кадра анимации; <see langword="null"/> — без анимации.</param>
     /// <param name="diceThrow">Идущий бросок кубиков; <see langword="null"/> — кубики лежат.</param>
+    /// <param name="dragPreview">Поднятая шашка под указателем при перетаскивании; <see langword="null"/> — без перетаскивания.</param>
     public static void Paint(
         SKCanvas canvas,
         float width,
@@ -112,7 +116,8 @@ public static class BoardPainter
         BoardSnapshot snapshot,
         BoardPalette? palette = null,
         CheckerFlight? flight = null,
-        DiceThrowState? diceThrow = null)
+        DiceThrowState? diceThrow = null,
+        DragPreview? dragPreview = null)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -140,6 +145,11 @@ public static class BoardPainter
         if (flight is not null)
         {
             DrawFlight(canvas, layout, colors, flight);
+        }
+
+        if (dragPreview is { } preview)
+        {
+            DrawDragged(canvas, layout, colors, preview);
         }
     }
 
@@ -336,6 +346,13 @@ public static class BoardPainter
             StrokeWidth = PointEdgeWidth,
         };
         canvas.DrawPath(path, edge);
+    }
+
+    private static void DrawDragged(SKCanvas canvas, BoardLayout layout, BoardPalette colors, DragPreview preview)
+    {
+        // Спека 21, §3: поднятая шашка чуть крупнее и с тем же подъёмом, что в верхней точке полёта.
+        var radius = layout.CheckerRadius * (1f + DraggedGrowth);
+        DrawChecker(canvas, colors, preview.X, preview.Y, radius, preview.IsWhite ? colors.WhiteChecker : colors.BlackChecker, FlightLift);
     }
 
     private static void DrawFlight(SKCanvas canvas, BoardLayout layout, BoardPalette colors, CheckerFlight flight)

@@ -321,4 +321,30 @@ public sealed class LayoutTests
     {
         Assert.Contains("{Binding StatsDiceText}", ReadRepoFile("src/Nardy.App/Views/DetailsSheet.axaml"));
     }
+
+    [Fact]
+    public void Широкая_раскладка_показывает_журнал_ходов()
+    {
+        var view = ReadRepoFile(Screen);
+        var code = ReadRepoFile(ScreenCode);
+
+        Assert.All(
+            new[]
+            {
+                "x:Name=\"Rail\"", "x:Name=\"MoveLogCard\"", "Text=\"Ходы\"", "ItemsSource=\"{Binding MoveLog}\"",
+                "IsVisible=\"{Binding !HasMoveLog}\"", "Text=\"Ходов пока нет.\"",
+            },
+            token => Assert.Contains(token, view));
+        Assert.All(new[] { "_moveLogCard.IsVisible = true", "_moveLogCard.IsVisible = false" }, token => Assert.Contains(token, code));
+    }
+
+    [Fact]
+    public void Доска_понимает_перетаскивание_указателем()
+    {
+        var view = ReadRepoFile("src/Nardy.App/Controls/BoardView.cs");
+
+        Assert.All(
+            new[] { "PointerMoved", "PointerReleased", "PointerCaptureLost", "BoardDrag", "Capture(" },
+            token => Assert.Contains(token, view));
+    }
 }

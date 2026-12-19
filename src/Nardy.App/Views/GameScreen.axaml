@@ -325,10 +325,31 @@
                        LocationCommand="{Binding BoardClickCommand}" />
       </Border>
 
-      <!-- Плавающая панель управления: одна главная кнопка по ситуации; пропуск и отмена — только когда доступны. -->
-      <Border x:Name="ActionBar" Classes="floating" Grid.Row="3" Grid.ColumnSpan="2"
-              HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,0,12,10">
-        <StackPanel x:Name="ActionStack" Orientation="Horizontal" Spacing="8">
+      <!-- Полоса действий (спека 16, §4.4) и журнал ходов широкой раскладки (спека 21, §2): строки и колонки задаёт код. -->
+      <Grid x:Name="Rail" Grid.Row="3" Grid.ColumnSpan="2" RowDefinitions="0,Auto"
+            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,0,12,10">
+        <Border x:Name="MoveLogCard" Classes="card" Grid.Row="0" IsVisible="False" Margin="0,0,0,8">
+          <Grid RowDefinitions="Auto,*">
+            <TextBlock Text="Ходы" Classes="section" />
+            <ScrollViewer Grid.Row="1" Margin="0,6,0,0" VerticalScrollBarVisibility="Auto">
+              <StackPanel>
+                <ItemsControl x:Name="MoveLogList" ItemsSource="{Binding MoveLog}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,2"
+                                 Foreground="{DynamicResource AppPrimaryTextBrush}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Ходов пока нет." Classes="stat" IsVisible="{Binding !HasMoveLog}" />
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+
+        <!-- Плавающая панель управления: одна главная кнопка по ситуации; пропуск и отмена — только когда доступны. -->
+        <Border x:Name="ActionBar" Classes="floating" Grid.Row="1">
+          <StackPanel x:Name="ActionStack" Orientation="Horizontal" Spacing="8">
           <Border x:Name="RailHint" Classes="hint" Classes.accent="{Binding IsTurnHintAccent}" IsVisible="False"
                   HorizontalAlignment="Stretch">
             <TextBlock Text="{Binding TurnHintText}" TextWrapping="Wrap" />
@@ -344,8 +365,9 @@
                   Classes="action" MinWidth="150" />
           <Button Content="Отмена хода" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}"
                   Classes="action undo" MinWidth="150" AutomationProperties.Name="Отмена хода" />
-        </StackPanel>
-      </Border>
+          </StackPanel>
+        </Border>
+      </Grid>
 
       <!-- Итог партии (спека 17, §3.5): карточка поверх доски. -->
       <Border x:Name="ResultCard" Classes="floating" Grid.Row="2" Grid.ColumnSpan="2" IsVisible="{Binding IsGameOver}"

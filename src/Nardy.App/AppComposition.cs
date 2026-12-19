@@ -27,6 +27,7 @@ public static class AppComposition
         services.TryAddSingleton<IGameHistoryStore, MemoryGameHistoryStore>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IGameFeedback, NullGameFeedback>();
+        services.TryAddSingleton<IWindowPlacementStore, MemoryWindowPlacementStore>();
         services.TryAddSingleton<IRandomFactory, SystemRandomFactory>();
         services.TryAddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
         services.TryAddSingleton<GameRulesFactory>();
@@ -46,6 +47,7 @@ public static class AppComposition
     {
         ArgumentNullException.ThrowIfNull(provider);
         var viewModel = provider.GetRequiredService<MainViewModel>();
-        return AppBuilder.Configure(() => new NardyApplication { MainViewModel = viewModel });
+        var windowPlacement = provider.GetRequiredService<IWindowPlacementStore>();
+        return AppBuilder.Configure(() => new NardyApplication { MainViewModel = viewModel, WindowPlacementStore = windowPlacement });
     }
 }

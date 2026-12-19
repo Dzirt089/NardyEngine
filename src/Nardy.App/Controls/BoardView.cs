@@ -40,6 +40,8 @@ public sealed class BoardView : Control
 
     private readonly DispatcherTimer _timer;
     private readonly BoardAnimator _animator = new();
+    private readonly BoardDrag _drag = new();
+    private IPointer? _dragPointer;
     private long _lastTick;
 
     static BoardView()
@@ -89,12 +91,15 @@ public sealed class BoardView : Control
     public override void Render(DrawingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        var snapshot = _animator.Display;
+        DragPreview? preview = _drag.IsActive ? new DragPreview((float)_drag.X, (float)_drag.Y, snapshot.HumanIsWhite) : null;
         context.Custom(new BoardDrawOperation(
             new Rect(0, 0, Bounds.Width, Bounds.Height),
-            _animator.Display,
-            BoardPalette.For(IsDark, _animator.Display.Style),
+            snapshot,
+            BoardPalette.For(IsDark, snapshot.Style),
             _animator.Flight,
-            _animator.DiceThrow));
+            _animator.DiceThrow,
+            preview));
     }
 
     /// <inheritdoc />
@@ -102,11 +107,56 @@ public sealed class BoardView : Control
     {
         base.OnPointerPressed(e);
         var position = e.GetPosition(this);
-        var hit = new BoardLayout((float)Bounds.Width, (float)Bounds.Height).HitTest((float)position.X, (float)position.Y);
+        var layout = new BoardLayout((float)Bounds.Width, (float)Bounds.Height);
+        var hit = layout.HitTest((float)position.X, (float)position.Y);
         if (hit is { } value && LocationCommand?.CanExecute(value) == true)
         {
             LocationCommand.Execute(value);
         }
+
+        // Спека 21, §3: клик мог выбрать шашку или бар — снимок уже обновлён, теперь можно ждать сдвига указателя.
+        if (hit is { } source && _drag.Press(source, position.X, position.Y, Snapshot ?? BoardSnapshot.Empty))
+        {
+            _dragPointer = e.Pointer;
+            e.Pointer.Capture(this);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        var position = e.GetPosition(this);
+        if (_drag.Move(position.X, position.Y))
+        {
+            InvalidateVisual();
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        var position = e.GetPosition(this);
+        var layout = new BoardLayout((float)Bounds.Width, (float)Bounds.Height);
+        var target = _drag.Release(position.X, position.Y, layout);
+        _dragPointer?.Capture(null);
+        _dragPointer = null;
+        if (target is { } hit && LocationCommand?.CanExecute(hit) == true)
+        {
+            LocationCommand.Execute(hit);
+        }
+
+        InvalidateVisual();
+    }
+
+    /// <inheritdoc />
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        _dragPointer = null;
+        _drag.Reset();
+        InvalidateVisual();
     }
 
     /// <inheritdoc />
@@ -137,6 +187,8 @@ public sealed class BoardView : Control
         // Вид пересоздаётся при повороте и сворачивании: недоигранная анимация не должна «зависнуть» в таймере.
         _animator.Settle();
         _timer.Stop();
+        _drag.Reset();
+        _dragPointer = null;
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -169,14 +221,22 @@ public sealed class BoardView : Control
         private readonly BoardPalette _palette;
         private readonly CheckerFlight? _flight;
         private readonly DiceThrowState? _diceThrow;
+        private readonly DragPreview? _dragPreview;
 
-        public BoardDrawOperation(Rect bounds, BoardSnapshot snapshot, BoardPalette palette, CheckerFlight? flight, DiceThrowState? diceThrow)
+        public BoardDrawOperation(
+            Rect bounds,
+            BoardSnapshot snapshot,
+            BoardPalette palette,
+            CheckerFlight? flight,
+            DiceThrowState? diceThrow,
+            DragPreview? dragPreview)
         {
             Bounds = bounds;
             _snapshot = snapshot;
             _palette = palette;
             _flight = flight;
             _diceThrow = diceThrow;
+            _dragPreview = dragPreview;
         }
 
         public Rect Bounds { get; }
@@ -194,7 +254,7 @@ public sealed class BoardView : Control
             }
 
             using var lease = feature.Lease();
-            BoardPainter.Paint(lease.SkCanvas, (float)Bounds.Width, (float)Bounds.Height, _snapshot, _palette, _flight, _diceThrow);
+            BoardPainter.Paint(lease.SkCanvas, (float)Bounds.Width, (float)Bounds.Height, _snapshot, _palette, _flight, _diceThrow, _dragPreview);
         }
 
         public void Dispose()

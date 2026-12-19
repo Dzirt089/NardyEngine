@@ -23,6 +23,7 @@ internal static class Program
     private const string LogsFolder = "logs";
     private const string SettingsFile = "settings.json";
     private const string HistoryFile = "history.json";
+    private const string WindowFile = "window.json";
     private const int UsageError = 2;
     private const int StartupError = 1;
 
@@ -66,6 +67,8 @@ internal static class Program
             services.AddSingleton<IEvaluatorProvider>(sp =>
                 EvaluatorSetup.Create(baseDirectory, TextWriter.Null, sp.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(EvaluatorSetup))));
             services.AddSingleton<IGameFeedback, WindowsSoundFeedback>();
+            services.AddSingleton<IWindowPlacementStore>(sp =>
+                new WindowPlacementStore(Path.Combine(dataDirectory, WindowFile), sp.GetRequiredService<ILogger<WindowPlacementStore>>()));
         });
 
         var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(Program));

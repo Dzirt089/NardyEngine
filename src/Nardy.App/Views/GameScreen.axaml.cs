@@ -35,6 +35,8 @@ public sealed partial class GameScreen : UserControl
     private readonly Grid _arena;
     private readonly Grid _plates;
     private readonly Border _boardHost;
+    private readonly Grid _rail;
+    private readonly Border _moveLogCard;
     private readonly Border _actionBar;
     private readonly StackPanel _actionStack;
     private readonly Control _arenaTitle;
@@ -57,6 +59,8 @@ public sealed partial class GameScreen : UserControl
         _arena = this.FindControl<Grid>("Arena")!;
         _plates = this.FindControl<Grid>("Plates")!;
         _boardHost = this.FindControl<Border>("BoardHost")!;
+        _rail = this.FindControl<Grid>("Rail")!;
+        _moveLogCard = this.FindControl<Border>("MoveLogCard")!;
         _actionBar = this.FindControl<Border>("ActionBar")!;
         _actionStack = this.FindControl<StackPanel>("ActionStack")!;
         _arenaTitle = this.FindControl<Border>("ArenaTitle")!;
@@ -173,10 +177,15 @@ public sealed partial class GameScreen : UserControl
         _plates.HorizontalAlignment = HorizontalAlignment.Stretch;
 
         Place(_boardHost, row: 2, column: 0, columnSpan: 2);
-        Place(_actionBar, row: 3, column: 0, columnSpan: 2);
+        Place(_rail, row: 3, column: 0, columnSpan: 2);
+        _rail.RowDefinitions = new RowDefinitions("0,Auto");
+        _rail.HorizontalAlignment = HorizontalAlignment.Center;
+        _rail.VerticalAlignment = VerticalAlignment.Center;
+        _rail.Margin = new Thickness(ActionEdgeMargin, 0, ActionEdgeMargin, ActionBottomMargin);
+        _moveLogCard.IsVisible = false;
         _actionBar.HorizontalAlignment = HorizontalAlignment.Center;
         _actionBar.VerticalAlignment = VerticalAlignment.Center;
-        _actionBar.Margin = new Thickness(ActionEdgeMargin, 0, ActionEdgeMargin, ActionBottomMargin);
+        _actionBar.Margin = new Thickness(0);
         _actionStack.Orientation = Orientation.Horizontal;
     }
 
@@ -195,7 +204,13 @@ public sealed partial class GameScreen : UserControl
         _plates.HorizontalAlignment = HorizontalAlignment.Center;
 
         Place(_boardHost, row: 1, column: 0, columnSpan: 1);
-        Place(_actionBar, row: 1, column: 1, columnSpan: 1);
+        Place(_rail, row: 1, column: 1, columnSpan: 1);
+        _rail.RowDefinitions = new RowDefinitions("*,Auto");
+        _rail.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _rail.VerticalAlignment = VerticalAlignment.Stretch;
+        _rail.Margin = new Thickness(0);
+        _moveLogCard.IsVisible = true;
+        _moveLogCard.Margin = new Thickness(8, 8, 12, 8);
         _actionBar.HorizontalAlignment = HorizontalAlignment.Stretch;
         _actionBar.VerticalAlignment = VerticalAlignment.Bottom;
         _actionBar.Margin = new Thickness(0, 0, ActionEdgeMargin, ActionEdgeMargin);

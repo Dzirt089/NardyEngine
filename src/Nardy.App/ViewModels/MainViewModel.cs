@@ -495,6 +495,7 @@ public sealed partial class MainViewModel : ViewModelBase
 
         _awaitingEndTurn = false;
         _reviewText = null;
+        AppendHumanMoveLog();
         if (_turnStart is { } start)
         {
             ReviewTurn(start);
@@ -566,6 +567,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _lastMovePoints.AddRange(start.LastMovePoints);
         _lastMoveArrows.Clear();
         _lastMoveArrows.AddRange(start.LastMoveArrows);
+        _pendingHumanMoves.Clear();
         _lastMover = start.LastMover;
         _movesPlayed = start.MovesPlayed;
         _hitsWhite = start.HitsWhite;
@@ -615,6 +617,7 @@ public sealed partial class MainViewModel : ViewModelBase
             passed = move.IsPass;
             MarkLastMove(move, _human);
             CountStep(_human);
+            RecordHumanStep(move);
             if (_game.Status.IsFinished || _game.CurrentPlayer != _human)
             {
                 break;
@@ -623,10 +626,12 @@ public sealed partial class MainViewModel : ViewModelBase
 
         if (_game.Status.IsFinished)
         {
+            AppendHumanMoveLog();
             StatusText = FinishedText();
         }
         else if (_game.CurrentPlayer == _ai && passed)
         {
+            AppendHumanMoveLog();
             StartAiTurn();
             return result;
         }
@@ -693,6 +698,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _turnStart = null;
         _lastMovePoints.Clear();
         _lastMoveArrows.Clear();
+        ResetMoveLog();
         _lastMover = null;
         _movesPlayed = 0;
         _hitsWhite = 0;
@@ -740,6 +746,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _turnStart = null;
         _lastMovePoints.Clear();
         _lastMoveArrows.Clear();
+        ResetMoveLog();
         _lastMover = null;
         _movesPlayed = 0;
         _hitsWhite = 0;
@@ -1023,6 +1030,7 @@ public sealed partial class MainViewModel : ViewModelBase
             played.Add(move.ToString());
         }
 
+        AppendAiMoveLog(played);
         _isAiThinking = false;
         OnPropertyChanged(nameof(IsAiThinking));
         MainViewModelLog.AiTurnApplied(_logger, played.Count);
