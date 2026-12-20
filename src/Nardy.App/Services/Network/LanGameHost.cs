@@ -10,6 +10,7 @@ public sealed class LanGameHost : IAsyncDisposable
 {
     private readonly string _variant;
     private readonly string _hostName;
+    private readonly string? _hostAddress;
     private readonly TimeProvider _time;
     private readonly ILogger<LanGameHost> _logger;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
@@ -35,17 +36,20 @@ public sealed class LanGameHost : IAsyncDisposable
     /// <param name="roomCode">Код комнаты; по умолчанию случаен.</param>
     /// <param name="time">Часы.</param>
     /// <param name="logger">Журнал.</param>
+    /// <param name="hostAddress">Адрес ведущего для объявления в локальной сети.</param>
     public LanGameHost(
         string variant,
         string hostName,
         string? roomCode = null,
         TimeProvider? time = null,
-        ILogger<LanGameHost>? logger = null)
+        ILogger<LanGameHost>? logger = null,
+        string? hostAddress = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(variant);
         ArgumentException.ThrowIfNullOrWhiteSpace(hostName);
         _variant = variant;
         _hostName = hostName;
+        _hostAddress = hostAddress;
         _roomCode = roomCode ?? NetworkOptions.GenerateRoomCode(Random.Shared);
         _time = time ?? TimeProvider.System;
         _logger = logger ?? NullLogger<LanGameHost>.Instance;
@@ -133,6 +137,7 @@ public sealed class LanGameHost : IAsyncDisposable
                     Variant = _variant,
                     RoomCode = _roomCode,
                     HostName = _hostName,
+                    HostAddress = _hostAddress,
                     TcpPort = TcpPort,
                 },
                 logger: null);

@@ -144,13 +144,39 @@ public sealed class NetworkLayerTests
     [Fact]
     public void Объявление_комнаты_проверяет_магию_и_версию()
     {
-        var bytes = RoomDiscoveryProtocol.Encode(new RoomAnnouncement { RoomCode = "1234", TcpPort = 47820, HostName = "Хост" });
+        var bytes = RoomDiscoveryProtocol.Encode(new RoomAnnouncement { RoomCode = "1234", TcpPort = 47820, HostName = "Хост", HostAddress = "192.168.3.77" });
         var decoded = RoomDiscoveryProtocol.Decode(bytes);
         var invalid = RoomDiscoveryProtocol.Decode(Encoding.UTF8.GetBytes("{\"magic\":\"other\"}"));
 
         Assert.True(decoded.IsSuccess);
         Assert.Equal("1234", decoded.Value.RoomCode);
+        Assert.Equal("192.168.3.77", decoded.Value.HostAddress);
         Assert.True(invalid.IsFailure);
+    }
+
+    [Fact]
+    public async Task Наблюдатель_берёт_адрес_ведущего_из_объявления()
+    {
+        await using var watcher = new RoomWatcher(0, TimeProvider.System);
+        var found = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        watcher.RoomsChanged += () =>
+        {
+            if (watcher.Rooms.Count > 0)
+            {
+                found.TrySetResult(true);
+            }
+        };
+        watcher.Start();
+        await using var announcer = new RoomAnnouncer(
+            new RoomAnnouncement { RoomCode = "4322", TcpPort = 47820, HostName = "Хост", HostAddress = "192.168.3.77", Variant = NardyVariant.Short.Name },
+            new[] { System.Net.IPAddress.Loopback },
+            watcher.LocalPort,
+            TimeSpan.FromMilliseconds(50));
+        announcer.Start();
+
+        await found.Task.WaitAsync(Wait);
+
+        Assert.Contains(watcher.Rooms, room => room.RoomCode == "4322" && room.Address == "192.168.3.77");
     }
 
     [Fact]

@@ -213,7 +213,7 @@ public sealed class LanGameService : ILanGameService, IDisposable
                 return Result.Fail("Комната уже создана.");
             }
 
-            var host = new LanGameHost(variant, hostName, time: _time);
+            var host = new LanGameHost(variant, hostName, time: _time, hostAddress: _localAddresses.GetLocalAddress());
             host.JoinRequested += OnJoinRequested;
             host.MoveRequested += OnMoveRequested;
             host.EndTurnRequested += OnEndTurnRequested;

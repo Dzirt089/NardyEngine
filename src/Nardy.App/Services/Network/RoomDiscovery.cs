@@ -25,6 +25,9 @@ public sealed class RoomAnnouncement
     /// <summary>Имя ведущего.</summary>
     public string HostName { get; set; } = string.Empty;
 
+    /// <summary>Адрес ведущего в локальной сети (необязателен для старых версий).</summary>
+    public string? HostAddress { get; set; }
+
     /// <summary>TCP-порт ведущего.</summary>
     public int TcpPort { get; set; }
 }

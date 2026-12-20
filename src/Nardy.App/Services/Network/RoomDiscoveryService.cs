@@ -231,6 +231,14 @@ public sealed class RoomWatcher : IAsyncDisposable
 
                 var announcement = decoded.Value;
                 var address = result.RemoteEndPoint.Address;
+                if (!string.IsNullOrWhiteSpace(announcement.HostAddress)
+                    && IPAddress.TryParse(announcement.HostAddress, out var advertised)
+                    && !IPAddress.IsLoopback(advertised)
+                    && !advertised.Equals(IPAddress.Any))
+                {
+                    address = advertised;
+                }
+
                 var room = new RoomInfo(
                     announcement.RoomCode,
                     announcement.Variant,
