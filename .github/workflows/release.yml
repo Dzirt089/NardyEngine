@@ -92,6 +92,23 @@ jobs:
           dotnet publish src/Nardy.App.Desktop -c Release -r ${{ matrix.rid }} --self-contained true \
             -p:Version=${{ needs.version.outputs.version }} \
             -o publish/${{ matrix.rid }}
+      - name: Подписать Desktop (Windows)
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        env:
+          CERT_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if (-not $env:CERT_BASE64 -or -not $env:CERT_PASSWORD) { throw 'Не заданы секреты подписи Windows' }
+          $pfx = Join-Path $env:RUNNER_TEMP 'nardy-codesign.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERT_BASE64.Trim()))
+          $signtool = (Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' | Sort-Object FullName -Descending | Select-Object -First 1).FullName
+          if (-not $signtool) { throw 'signtool.exe не найден' }
+          & $signtool sign /fd SHA256 /f $pfx /p $env:CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 publish/win-x64/Nardy.App.Desktop.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Не удалось подписать Nardy.App.Desktop.exe' }
+          $sig = Get-AuthenticodeSignature publish/win-x64/Nardy.App.Desktop.exe
+          if (-not $sig.SignerCertificate) { throw 'У Nardy.App.Desktop.exe нет подписи' }
+          Write-Host "Подпись exe: $($sig.SignerCertificate.Subject)"
       - name: Проверка --smoke на опубликованной сборке
         if: matrix.smoke
         shell: bash
@@ -106,6 +123,9 @@ jobs:
       - name: Установщик (Windows)
         if: matrix.rid == 'win-x64'
         shell: pwsh
+        env:
+          CERT_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
           choco install innosetup -y --no-progress
           $iscc = (Get-ChildItem 'C:\Program Files (x86)\Inno Setup*\ISCC.exe' -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
@@ -131,7 +151,16 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $target = "dist/NardyEngine-Setup$suffix.exe"
           Move-Item $setup.FullName $target
-          Write-Host "установщик: $target — $([math]::Round((Get-Item $target).Length / 1MB, 1)) МБ"
+          if (-not $env:CERT_BASE64 -or -not $env:CERT_PASSWORD) { throw 'Не заданы секреты подписи Windows' }
+          $pfx = Join-Path $env:RUNNER_TEMP 'nardy-codesign.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERT_BASE64.Trim()))
+          $signtool = (Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' | Sort-Object FullName -Descending | Select-Object -First 1).FullName
+          if (-not $signtool) { throw 'signtool.exe не найден' }
+          & $signtool sign /fd SHA256 /f $pfx /p $env:CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $target
+          if ($LASTEXITCODE -ne 0) { throw 'Не удалось подписать установщик' }
+          $sig = Get-AuthenticodeSignature $target
+          if (-not $sig.SignerCertificate) { throw 'У установщика нет подписи' }
+          Write-Host "установщик: $target — $([math]::Round((Get-Item $target).Length / 1MB, 1)) МБ; подпись: $($sig.SignerCertificate.Subject)"
       - name: Архив
         shell: bash
         env:
@@ -168,6 +197,9 @@ jobs:
           </plist>
           EOF
             chmod +x "$app/Contents/MacOS/Nardy.App.Desktop"
+            # Ad-hoc подпись .app: без Apple Developer ID нотаризация невозможна, но целостность бандла проверяема.
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict --verbose=2 "$app"
             ditto -c -k --keepParent "$app" "dist/NardyEngine-${TAG}-${{ matrix.rid }}.zip"
           else
             (cd publish/${{ matrix.rid }} && zip -r "../../dist/NardyEngine-${TAG}-${{ matrix.rid }}.zip" .)
@@ -278,6 +310,31 @@ jobs:
       - name: Проверить список файлов релиза
         shell: bash
         run: ls -lh dist
+      - name: Подписать релизные файлы (GPG)
+        shell: bash
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GPG_PRIVATE_KEY" ] || [ -z "$GPG_PASSPHRASE" ]; then
+            echo "::error::Не заданы секреты GPG_PRIVATE_KEY/GPG_PASSPHRASE"
+            exit 1
+          fi
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+          passfile="$RUNNER_TEMP/nardy-gpg-passphrase"
+          printf '%s' "$GPG_PASSPHRASE" > "$passfile"
+          chmod 600 "$passfile"
+          (cd dist && sha256sum NardyEngine-* > SHA256SUMS.txt)
+          for file in dist/NardyEngine-*; do
+            gpg --batch --yes --pinentry-mode loopback --passphrase-file "$passfile" \
+              --detach-sign --armor --output "$file.asc" "$file"
+          done
+          gpg --batch --yes --pinentry-mode loopback --passphrase-file "$passfile" \
+            --detach-sign --armor --output dist/SHA256SUMS.txt.asc dist/SHA256SUMS.txt
+          rm -f "$passfile"
+          cp packaging/nardy-release-key.asc dist/nardy-release-key.asc
+          gpg --verify dist/SHA256SUMS.txt.asc dist/SHA256SUMS.txt
       - name: Создать или обновить GitHub Release
         shell: bash
         env:

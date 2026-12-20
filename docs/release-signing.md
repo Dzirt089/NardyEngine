@@ -39,9 +39,33 @@ dotnet build src\Nardy.App.Android -c Release -m:1 `
 
 ## 1. Desktop
 
-Desktop-сборки (Windows/macOS/Linux) подписи кода не требуют: публикация self-contained, архивы прикладываются
-к релизу `.github/workflows/release.yml` (джоб `publish`). Подписание установщика/executable — отдельная задача,
-которая потребует сертификата и не входит в этап 22.
+Все Desktop-артефакты подписываются в `.github/workflows/release.yml` (джоб `publish` и финальный джоб `release`).
+
+- **Windows.** `Nardy.App.Desktop.exe` в публикации и установщик `NardyEngine-Setup-<тег>.exe` подписываются Authenticode
+  (`signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256`) самоподписанным сертификатом кода
+  `CN=Nardy Engine, O=Nardy Engine, C=RU` (RSA 3072, SHA-256, срок 10 лет). PFX лежит вне git:
+  `D:\Harness\Work\NardyEngine-keys\windows\nardy-codesign.pfx`, base64 и пароль загружены в секреты
+  `WINDOWS_CERT_PFX_BASE64` и `WINDOWS_CERT_PASSWORD`; публичный сертификат — `packaging/windows/nardy-codesign.cer`
+  (SHA-1 отпечаток `F67DDBF60A8811FCB08C0B3B9FA5D80952C8B007`). Проверка: `Get-AuthenticodeSignature <файл>` должен
+  показать `SignerCertificate` с этим субъектом и штамп времени; `Status` будет `UnknownError`, пока сертификат
+  не добавлен в доверенные (это ожидаемо для самоподписанного сертификата, SmartScreen тоже предупредит).
+  Для замены на сертификат удостоверяющего центра достаточно обновить те же два секрета — workflow менять не нужно.
+- **macOS.** В шаге «Архив» собирается `Nardy Engine.app`, затем выполняется ad-hoc подпись
+  `codesign --force --deep --sign - "Nardy Engine.app"` и проверка `codesign --verify --deep --strict --verbose=2`.
+  Сертификата Apple Developer ID и нотаризации нет: Gatekeeper предупредит при первом запуске, но подпись бандла
+  целостна и проверяема. При появлении Developer ID подпись заменяется на него без изменения структуры релиза.
+- **Linux.** В финальном джобе `release` для всех `NardyEngine-*` создаются detached-подписи GPG `.asc`,
+  а также `SHA256SUMS.txt` и `SHA256SUMS.txt.asc`. Ключ подписи — Ed25519
+  `D3AA130DB087B1C467BAFC60023341CF29F8BC1D` («Nardy Engine Release Signing <release@nardyengine.local>»),
+  публичная часть — `packaging/nardy-release-key.asc`, приватная и пароль — в секретах `GPG_PRIVATE_KEY` и
+  `GPG_PASSPHRASE` (резервная копия в `D:\Harness\Work\NardyEngine-keys\gpg\`). Проверка:
+  `gpg --import packaging/nardy-release-key.asc`, затем `gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt`
+  и `gpg --verify <файл>.asc <файл>`; хэши — `sha256sum -c SHA256SUMS.txt`.
+
+**Брандмауэр Windows и Wi-Fi-игра.** Установщик ставится в профиль пользователя без UAC, поэтому правило
+брандмауэра не добавляет. На обычной Windows при первом создании комнаты система показывает запрос
+«Разрешить доступ» — нужно отметить частную сеть. Если запросы отключены, добавьте правило от имени администратора:
+`New-NetFirewallRule -DisplayName "Nardy Engine (Wi-Fi)" -Direction Inbound -Program "$env:LOCALAPPDATA\Programs\Nardy Engine\Nardy.App.Desktop.exe" -Action Allow -Profile Private`. Без этого Android-гость увидит комнату по UDP, но TCP-подключение завершится таймаутом.
 
 ## 2. Android: два уровня ключей
 

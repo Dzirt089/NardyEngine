@@ -99,7 +99,7 @@ dotnet build src\Nardy.App.Android -c Release -m:1
 | `models/` | модели wildbg (CC0 1.0) |
 | `tools/`, `store/` | иконки (`make-icons.ps1`), материалы для магазинов |
 | `docs/` | спеки, планы, `docs/05-development.md`, `docs/release-signing.md` |
-| `DECISIONS.md` | принятые решения D-001…D-030 |
+| `DECISIONS.md` | принятые решения D-001…D-035 |
 
 ## Релизы и CI/CD
 
@@ -108,17 +108,29 @@ dotnet build src\Nardy.App.Android -c Release -m:1
 - **Release** (`.github/workflows/release.yml`): каждый push/слияние в `main` выпускает новую версию
   `0.2-preview.<номер запуска>` и тег `v0.2-preview.<номер запуска>` (prerelease), а тег `vX` — стабильный релиз.
   В GitHub Release прикладываются архивы Desktop (win-x64, linux-x64, osx-arm64, osx-x64), установщик Windows
-  `NardyEngine-Setup-<тег>.exe` (Inno Setup 6, с моделями внутри) и подписанный Android APK.
-  Подробности — `docs/release-signing.md` и `docs/05-development.md`.
+  `NardyEngine-Setup-<тег>.exe` (Inno Setup 6, с моделями внутри), подписанный Android APK, GPG-подписи `.asc`
+  всех файлов и `SHA256SUMS.txt` с подписью. Подробности — `docs/release-signing.md` и `docs/05-development.md`.
 
-## Подпись Android и ключи
+## Подпись релизов и ключи
 
-- Release-APK из CI подписывается постоянным релизным ключом из секретов репозитория
-  (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).
-- Ключи и пароли в git не хранятся. Резервная копия ключа владельца лежит рядом с папкой проекта вне репозитория
-  (например, `D:\Harness\Work\NardyEngine-keys\`) — как создавать и ротировать ключ, см. `docs/release-signing.md`.
-- Локальная Release-сборка без переменных подписывается проектным отладочным ключом
-  `src/Nardy.App.Android/Xamarin/Mono for Android/debug.keystore` (в `.gitignore`).
+- **Android:** Release-APK подписывается постоянным ключом из секретов (`ANDROID_KEYSTORE_BASE64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); локально без секретов — проектным
+  отладочным ключом из `.gitignore`.
+- **Windows:** `Nardy.App.Desktop.exe` и установщик подписываются Authenticode самоподписанным сертификатом
+  (секреты `WINDOWS_CERT_PFX_BASE64`, `WINDOWS_CERT_PASSWORD`; публичный сертификат —
+  `packaging/windows/nardy-codesign.cer`). SmartScreen предупреждает о неизвестном издателе, пока сертификат
+  не установлен в доверенные.
+- **macOS:** `.app` подписывается ad-hoc (`codesign --sign -`) и проверяется `codesign --verify --deep --strict`.
+- **Linux и все ассеты:** detached-подписи GPG `.asc` и подписанный `SHA256SUMS.txt`; публичный ключ —
+  `packaging/nardy-release-key.asc`, секреты — `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`.
+- Ключи и пароли в git не хранятся. Резервные копии лежат рядом с папкой проекта вне репозитория
+  (`D:\Harness\Work\NardyEngine-keys\`) — создание и ротация описаны в `docs/release-signing.md`.
+
+## Wi-Fi-игра и брандмауэр Windows
+
+Устройства должны быть в одной сети Wi-Fi. На Windows при первом создании комнаты разрешите приложению доступ
+в частной сети (или добавьте правило для `Nardy.App.Desktop.exe` от администратора). Если этого не сделать,
+Android увидит комнату по UDP, но TCP-подключение завершится таймаутом; подробнее — `docs/release-signing.md`.
 
 ## Лицензия
 

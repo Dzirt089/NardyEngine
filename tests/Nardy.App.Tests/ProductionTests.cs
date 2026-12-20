@@ -168,6 +168,24 @@ public sealed class ProductionTests
     }
 
     [Fact]
+    public void Релизный_workflow_подписывает_все_платформы()
+    {
+        var workflow = RepoFile(".github/workflows/release.yml");
+
+        Assert.All(
+            new[]
+            {
+                "signtool sign /fd SHA256", "WINDOWS_CERT_PFX_BASE64", "WINDOWS_CERT_PASSWORD",
+                "codesign --force --deep --sign -", "codesign --verify --deep --strict",
+                "GPG_PRIVATE_KEY", "GPG_PASSPHRASE", "sha256sum NardyEngine-", "SHA256SUMS.txt.asc",
+                "packaging/nardy-release-key.asc",
+            },
+            token => Assert.Contains(token, workflow));
+        Assert.True(RepoExists("packaging/nardy-release-key.asc"));
+        Assert.True(RepoExists("packaging/windows/nardy-codesign.cer"));
+    }
+
+    [Fact]
     public void Версия_в_Android_совпадает_с_версией_продукта()
     {
         var project = RepoFile("src/Nardy.App.Android/Nardy.App.Android.csproj");
