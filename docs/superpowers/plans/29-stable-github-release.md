@@ -14,5 +14,5 @@
 - [x] Шаг 5: `DesktopUpdateInstaller` только поддерживаемые платформы; тест.
 - [x] Шаг 6: `docs/08-known-issues.md`, `docs/release-checklist.md`, README/store/docs/DECISIONS, честная калибровка.
 - [x] Шаг 7: `check.ps1 -Incremental` с `NARDY_STRENGTH=1` — 550/552 (2 skip), 693/693, `SMOKE: OK`, `--render`; локальная Release-сборка Android 0.2.0 (versionCode 77) с постоянным ключом проверена `apksigner`/`aapt2`/составом.
-- [ ] Шаг 8: коммит, push в `main`, тег `v0.2.0`, дождаться Release; проверить подписи и `latest`.
-- [ ] Шаг 9: установить stable на оба Android и Desktop, живой прогон; обновить план/D-036 при необходимости.
+- [x] Шаг 8: коммит `91e59fd`, исправление разбора отпечатка `19a4a5d`, push в `main`, тег `v0.2.0`, Release `v0.2.0` (Latest) успешен; подписи, SHA256SUMS, GPG 8/8, `latest/update.json` = 0.2.0 проверены.
+- [x] Шаг 9: stable установлен на оба Android и Desktop; живые проверки Android↔Android, Desktop↔Android (пипсы 167→164), Linux-архив в WSL (`SMOKE: OK`, `--render` 1100×660), macOS codesign + smoke в CI; D-036 обновлено.
