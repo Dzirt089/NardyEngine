@@ -34,9 +34,9 @@
 
 **Files:** `src/Nardy.App/Views/SettingsSheet.axaml`, `tests/Nardy.App.Tests/LayoutTests.cs`, `tests/Nardy.App.Tests/AccessibilityTests.cs` (при необходимости).
 
-- [ ] Шаг 1: тесты разметки: `IsChecked="{Binding ShowOpponentArrows}"`; количество кнопок `Classes="help"` равно количеству `CheckBox`; у каждой кнопки непустые `ToolTip.Tip` и `AutomationProperties.Name="Справка: ..."`.
-- [ ] Шаг 2: переписать `SettingsSheet.axaml`: карточные секции, строки чекбоксов `Grid` с колонкой «?», `ToolTip.Tip` и `Flyout` с описаниями.
-- [ ] Шаг 3: тесты зелёные; собрать Desktop; живой просмотр в светлой и тёмной теме (по возможности).
+- [x] Шаг 1: тесты разметки: `IsChecked="{Binding ShowOpponentArrows}"`; количество кнопок `Classes="help"` равно количеству `CheckBox`; у каждой кнопки непустые `ToolTip.Tip` и `AutomationProperties.Name="Справка: ..."`.
+- [x] Шаг 2: переписать `SettingsSheet.axaml`: карточные секции, строки чекбоксов `Grid` с колонкой «?», `ToolTip.Tip` и `Flyout` с описаниями.
+- [x] Шаг 3: тесты зелёные; собрать Desktop; живой просмотр в светлой и тёмной теме (по возможности).
 
 ### Task 3: Проверка и выпуск
 

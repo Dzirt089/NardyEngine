@@ -419,6 +419,26 @@ public sealed class LayoutTests
     }
 
     [Fact]
+    public void Настройки_позволяют_скрыть_стрелки_хода_соперника()
+    {
+        Assert.Contains("IsChecked=\"{Binding ShowOpponentArrows}\"", ReadRepoFile("src/Nardy.App/Views/SettingsSheet.axaml"));
+    }
+
+    [Fact]
+    public void У_каждого_чекбокса_настроек_есть_кнопка_справки_с_описанием()
+    {
+        var sheet = ReadRepoFile("src/Nardy.App/Views/SettingsSheet.axaml");
+        var checkboxes = Regex.Matches(sheet, "<CheckBox\\b").Count;
+
+        Assert.True(checkboxes >= 6, $"чекбоксов: {checkboxes}");
+        Assert.Equal(checkboxes, Regex.Matches(sheet, "Classes=\"help\"").Count);
+        Assert.Equal(checkboxes, Regex.Matches(sheet, "ToolTip\\.Tip=\"[^\"]{20,}\"").Count);
+        Assert.Equal(checkboxes, Regex.Matches(sheet, "AutomationProperties\\.Name=\"Справка: [^\"]+\"").Count);
+        Assert.Equal(checkboxes, Regex.Matches(sheet, "<Flyout\\b").Count);
+        Assert.Equal(checkboxes, Regex.Matches(sheet, "ColumnDefinitions=\"\\*,Auto\"").Count);
+    }
+
+    [Fact]
     public void Подробности_показывают_статистику_кубиков()
     {
         Assert.Contains("{Binding StatsDiceText}", ReadRepoFile("src/Nardy.App/Views/DetailsSheet.axaml"));

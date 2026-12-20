@@ -41,7 +41,7 @@ public sealed class AccessibilityTests
         foreach (var path in Screens)
         {
             var xaml = RepoFile(path);
-            foreach (Match match in Regex.Matches(xaml, "<(Button|CheckBox|ComboBox)\\b[^>]*>", RegexOptions.Singleline))
+            foreach (Match match in Regex.Matches(xaml, "<(Button|CheckBox|ComboBox)(?=\\s|/?>)[^>]*>", RegexOptions.Singleline))
             {
                 var tag = match.Value;
                 var hasName = Regex.IsMatch(tag, "AutomationProperties\\.Name=\"[^\"]+\"");

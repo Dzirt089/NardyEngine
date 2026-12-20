@@ -19,72 +19,237 @@
       <TextBlock Text="{Binding Title}" />
     </DataTemplate>
   </UserControl.Resources>
-  <!-- Настройки (спеки 16, 20, 25): уровень, оформление (включая тему), ход, анимация и звук.
-       Вариант выбран на главном экране, цвет определяется розыгрышем цвета, обучение — отдельная карточка главного. -->
+  <!-- Настройки (спеки 16, 20, 25, 27): уровень, оформление (включая тему), ход, анимация и звук.
+       Вариант выбран на главном экране, цвет определяется розыгрышем цвета, обучение — отдельная карточка главного.
+       У каждого чекбокса справа кнопка «?»: подсказка при наведении и по нажатию/касанию (Flyout). -->
   <UserControl.Styles>
     <Style Selector="TextBlock.section">
       <Setter Property="FontSize" Value="15" />
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Margin" Value="0,12,0,0" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
     </Style>
     <Style Selector="TextBlock.note">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="TextWrapping" Value="Wrap" />
       <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}" />
     </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Margin" Value="0,4,0,-4" />
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}" />
+    </Style>
+    <Style Selector="Border.settings-card">
+      <Setter Property="Background" Value="{DynamicResource AppCardBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="14,12" />
+      <Setter Property="BoxShadow" Value="0 1 3 0 #1F000000" />
+    </Style>
+    <Style Selector="Border.toggle-row">
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="Padding" Value="0,4,0,0" />
+    </Style>
     <Style Selector="CheckBox">
       <Setter Property="MinHeight" Value="48" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="ComboBox">
       <Setter Property="MinHeight" Value="48" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
     </Style>
+    <Style Selector="Button.help">
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.help:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppControlHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="Button.help:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppControlPressedBrush}" />
+    </Style>
   </UserControl.Styles>
 
-  <StackPanel Spacing="8">
+  <StackPanel Spacing="10">
     <!-- Партия -->
-    <TextBlock Text="Партия" Classes="section" Margin="0" />
-    <Button x:Name="SheetNewGameButton" Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action primary"
-            IsVisible="{Binding IsArenaOpen}" AutomationProperties.Name="Новая партия" />
-    <TextBlock Text="Уровень применяется с новой партии." Classes="note" IsVisible="{Binding IsArenaOpen}" />
-    <TextBlock Text="Уровень соперника" Classes="label" />
-    <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}"
-              ItemTemplate="{StaticResource LevelTemplate}" AutomationProperties.Name="Уровень соперника" />
+    <Border Classes="settings-card">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Партия" Classes="section" />
+        <Button x:Name="SheetNewGameButton" Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action primary"
+                IsVisible="{Binding IsArenaOpen}" AutomationProperties.Name="Новая партия" />
+        <TextBlock Text="Уровень применяется с новой партии." Classes="note" IsVisible="{Binding IsArenaOpen}" />
+        <TextBlock Text="Уровень соперника" Classes="label" />
+        <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}"
+                  ItemTemplate="{StaticResource LevelTemplate}" AutomationProperties.Name="Уровень соперника" />
+      </StackPanel>
+    </Border>
 
     <!-- Вид -->
-    <TextBlock Text="Вид" Classes="section" />
-    <TextBlock Text="Тема" Classes="label" />
-    <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"
-              ItemTemplate="{StaticResource ThemeTemplate}" AutomationProperties.Name="Тема" />
-    <TextBlock Text="Доска" Classes="label" />
-    <ComboBox ItemsSource="{Binding BoardStyles}" SelectedItem="{Binding SelectedBoardStyle}"
-              ItemTemplate="{StaticResource BoardStyleTemplate}" AutomationProperties.Name="Доска" />
-    <CheckBox Content="Номера пунктов" IsChecked="{Binding ShowPointNumbers}" AutomationProperties.Name="Номера пунктов" />
+    <Border Classes="settings-card">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Вид" Classes="section" />
+        <TextBlock Text="Тема" Classes="label" />
+        <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"
+                  ItemTemplate="{StaticResource ThemeTemplate}" AutomationProperties.Name="Тема" />
+        <TextBlock Text="Доска" Classes="label" />
+        <ComboBox ItemsSource="{Binding BoardStyles}" SelectedItem="{Binding SelectedBoardStyle}"
+                  ItemTemplate="{StaticResource BoardStyleTemplate}" AutomationProperties.Name="Доска" />
+        <Border Classes="toggle-row">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <CheckBox Content="Номера пунктов" IsChecked="{Binding ShowPointNumbers}" AutomationProperties.Name="Номера пунктов" />
+            <Button Grid.Column="1" Classes="help" Content="?" AutomationProperties.Name="Справка: Номера пунктов"
+                    ToolTip.Tip="Показывает номера пунктов от 1 до 24 по краям доски: по ним удобно называть ходы и сверяться с правилами.">
+              <Button.Flyout>
+                <Flyout>
+                  <Border Background="{DynamicResource AppPanelBackgroundBrush}" BorderBrush="{DynamicResource AppPanelBorderBrush}"
+                          BorderThickness="1" CornerRadius="10" Padding="12,10" MaxWidth="280">
+                    <TextBlock Text="Показывает номера пунктов от 1 до 24 по краям доски: по ним удобно называть ходы и сверяться с правилами."
+                               TextWrapping="Wrap" Foreground="{DynamicResource AppPrimaryTextBrush}" />
+                  </Border>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </Grid>
+        </Border>
+        <Border Classes="toggle-row">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <CheckBox Content="Показывать стрелки хода соперника" IsChecked="{Binding ShowOpponentArrows}"
+                      AutomationProperties.Name="Показывать стрелки хода соперника" />
+            <Button Grid.Column="1" Classes="help" Content="?" AutomationProperties.Name="Справка: Показывать стрелки хода соперника"
+                    ToolTip.Tip="После хода компьютера или второго игрока на доске стрелками показывается, откуда и куда сходила шашка. В сетевой партии стрелки не показываются.">
+              <Button.Flyout>
+                <Flyout>
+                  <Border Background="{DynamicResource AppPanelBackgroundBrush}" BorderBrush="{DynamicResource AppPanelBorderBrush}"
+                          BorderThickness="1" CornerRadius="10" Padding="12,10" MaxWidth="280">
+                    <TextBlock Text="После хода компьютера или второго игрока на доске стрелками показывается, откуда и куда сходила шашка. В сетевой партии стрелки не показываются."
+                               TextWrapping="Wrap" Foreground="{DynamicResource AppPrimaryTextBrush}" />
+                  </Border>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Border>
 
     <!-- Ход -->
-    <TextBlock Text="Ход" Classes="section" />
-    <CheckBox Content="Бросать кубики автоматически" IsChecked="{Binding AutoRoll}" AutomationProperties.Name="Бросать кубики автоматически" />
+    <Border Classes="settings-card">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Ход" Classes="section" />
+        <Border Classes="toggle-row">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <CheckBox Content="Бросать кубики автоматически" IsChecked="{Binding AutoRoll}" AutomationProperties.Name="Бросать кубики автоматически" />
+            <Button Grid.Column="1" Classes="help" Content="?" AutomationProperties.Name="Справка: Бросать кубики автоматически"
+                    ToolTip.Tip="Если включено, кубики бросаются сами в начале вашего хода. Выключите, чтобы бросать их вручную кнопкой — это удобно для обучения.">
+              <Button.Flyout>
+                <Flyout>
+                  <Border Background="{DynamicResource AppPanelBackgroundBrush}" BorderBrush="{DynamicResource AppPanelBorderBrush}"
+                          BorderThickness="1" CornerRadius="10" Padding="12,10" MaxWidth="280">
+                    <TextBlock Text="Если включено, кубики бросаются сами в начале вашего хода. Выключите, чтобы бросать их вручную кнопкой — это удобно для обучения."
+                               TextWrapping="Wrap" Foreground="{DynamicResource AppPrimaryTextBrush}" />
+                  </Border>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Border>
 
     <!-- Анимация и звук -->
-    <TextBlock Text="Анимация и звук" Classes="section" />
-    <TextBlock Text="Скорость анимаций" Classes="label" />
-    <ComboBox ItemsSource="{Binding AnimationSpeeds}" SelectedItem="{Binding SelectedAnimationSpeed}"
-              ItemTemplate="{StaticResource AnimationSpeedTemplate}" AutomationProperties.Name="Скорость анимаций" />
-    <CheckBox Content="Уменьшить анимации" IsChecked="{Binding ReduceMotion}" AutomationProperties.Name="Уменьшить анимации" />
-    <CheckBox Content="Звук" IsChecked="{Binding SoundEnabled}" IsVisible="{Binding HasSoundOption}" AutomationProperties.Name="Звук" />
-    <CheckBox Content="Вибрация" IsChecked="{Binding VibrationEnabled}" IsVisible="{Binding HasVibrationOption}" AutomationProperties.Name="Вибрация" />
+    <Border Classes="settings-card">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Анимация и звук" Classes="section" />
+        <TextBlock Text="Скорость анимаций" Classes="label" />
+        <ComboBox ItemsSource="{Binding AnimationSpeeds}" SelectedItem="{Binding SelectedAnimationSpeed}"
+                  ItemTemplate="{StaticResource AnimationSpeedTemplate}" AutomationProperties.Name="Скорость анимаций" />
+        <Border Classes="toggle-row">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <CheckBox Content="Уменьшить анимации" IsChecked="{Binding ReduceMotion}" AutomationProperties.Name="Уменьшить анимации" />
+            <Button Grid.Column="1" Classes="help" Content="?" AutomationProperties.Name="Справка: Уменьшить анимации"
+                    ToolTip.Tip="Показывает броски, ходы и взятия сразу, без плавных полётов шашек и длинных пауз. Полезно для быстрой игры и устройств со слабой графикой.">
+              <Button.Flyout>
+                <Flyout>
+                  <Border Background="{DynamicResource AppPanelBackgroundBrush}" BorderBrush="{DynamicResource AppPanelBorderBrush}"
+                          BorderThickness="1" CornerRadius="10" Padding="12,10" MaxWidth="280">
+                    <TextBlock Text="Показывает броски, ходы и взятия сразу, без плавных полётов шашек и длинных пауз. Полезно для быстрой игры и устройств со слабой графикой."
+                               TextWrapping="Wrap" Foreground="{DynamicResource AppPrimaryTextBrush}" />
+                  </Border>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </Grid>
+        </Border>
+        <Border Classes="toggle-row" IsVisible="{Binding HasSoundOption}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <CheckBox Content="Звук" IsChecked="{Binding SoundEnabled}" AutomationProperties.Name="Звук" />
+            <Button Grid.Column="1" Classes="help" Content="?" AutomationProperties.Name="Справка: Звук"
+                    ToolTip.Tip="Включает короткие звуковые сигналы броска кубиков, хода шашки, взятия и окончания партии.">
+              <Button.Flyout>
+                <Flyout>
+                  <Border Background="{DynamicResource AppPanelBackgroundBrush}" BorderBrush="{DynamicResource AppPanelBorderBrush}"
+                          BorderThickness="1" CornerRadius="10" Padding="12,10" MaxWidth="280">
+                    <TextBlock Text="Включает короткие звуковые сигналы броска кубиков, хода шашки, взятия и окончания партии."
+                               TextWrapping="Wrap" Foreground="{DynamicResource AppPrimaryTextBrush}" />
+                  </Border>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </Grid>
+        </Border>
+        <Border Classes="toggle-row" IsVisible="{Binding HasVibrationOption}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <CheckBox Content="Вибрация" IsChecked="{Binding VibrationEnabled}" AutomationProperties.Name="Вибрация" />
+            <Button Grid.Column="1" Classes="help" Content="?" AutomationProperties.Name="Справка: Вибрация"
+                    ToolTip.Tip="Включает короткую вибрацию при броске, ходе, взятии и окончании партии. На устройствах без вибрации пункт не показывается.">
+              <Button.Flyout>
+                <Flyout>
+                  <Border Background="{DynamicResource AppPanelBackgroundBrush}" BorderBrush="{DynamicResource AppPanelBorderBrush}"
+                          BorderThickness="1" CornerRadius="10" Padding="12,10" MaxWidth="280">
+                    <TextBlock Text="Включает короткую вибрацию при броске, ходе, взятии и окончании партии. На устройствах без вибрации пункт не показывается."
+                               TextWrapping="Wrap" Foreground="{DynamicResource AppPrimaryTextBrush}" />
+                  </Border>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Border>
 
     <!-- Обновления (спека 26): ручная проверка и статус; сам баннер доступного обновления показывается поверх экранов. -->
-    <TextBlock Text="Обновления" Classes="section" />
-    <TextBlock x:Name="UpdateStatus" Text="{Binding UpdateStatusText}" Classes="note" />
-    <TextBlock Text="{Binding UpdateErrorText}" IsVisible="{Binding HasUpdateError}" Classes="note" />
-    <StackPanel Orientation="Horizontal" Spacing="8">
-      <Button Content="Проверить обновления" Command="{Binding CheckUpdatesCommand}" Classes="action"
-              AutomationProperties.Name="Проверить обновления" />
-      <Button Content="{Binding UpdateActionText}" Command="{Binding UpdateActionCommand}" IsVisible="{Binding CanUpdateAction}"
-              Classes="action primary" AutomationProperties.Name="{Binding UpdateActionText}" />
-    </StackPanel>
-    <ProgressBar Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Height="6" IsVisible="{Binding IsUpdateDownloading}"
-                 AutomationProperties.Name="Загрузка обновления" />
+    <Border Classes="settings-card">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Обновления" Classes="section" />
+        <TextBlock x:Name="UpdateStatus" Text="{Binding UpdateStatusText}" Classes="note" />
+        <TextBlock Text="{Binding UpdateErrorText}" IsVisible="{Binding HasUpdateError}" Classes="note" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Проверить обновления" Command="{Binding CheckUpdatesCommand}" Classes="action"
+                  AutomationProperties.Name="Проверить обновления" />
+          <Button Content="{Binding UpdateActionText}" Command="{Binding UpdateActionCommand}" IsVisible="{Binding CanUpdateAction}"
+                  Classes="action primary" AutomationProperties.Name="{Binding UpdateActionText}" />
+        </StackPanel>
+        <ProgressBar Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Height="6" IsVisible="{Binding IsUpdateDownloading}"
+                     AutomationProperties.Name="Загрузка обновления" />
+      </StackPanel>
+    </Border>
   </StackPanel>
 </UserControl>
