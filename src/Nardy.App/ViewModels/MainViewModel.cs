@@ -111,6 +111,7 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <param name="feedback">Звук и вибрация платформы.</param>
     /// <param name="updates">Сервис проверки и установки обновлений.</param>
     /// <param name="network">Сервис локальной игры по Wi-Fi.</param>
+    /// <param name="playerNames">Имя игрока для объявлений в Wi-Fi-игре.</param>
     /// <param name="logger">Журнал.</param>
     public MainViewModel(
         LevelChooser levelChooser,
@@ -124,16 +125,19 @@ public sealed partial class MainViewModel : ViewModelBase
         IGameFeedback feedback,
         IUpdateService updates,
         ILanGameService network,
+        IPlayerNameProvider playerNames,
         ILogger<MainViewModel> logger)
     {
         ArgumentNullException.ThrowIfNull(history);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(updates);
         ArgumentNullException.ThrowIfNull(network);
+        ArgumentNullException.ThrowIfNull(playerNames);
         _history = history;
         _time = time;
         _updates = updates;
         _network = network;
+        _playerNames = playerNames;
         SubscribeNetwork();
         ArgumentNullException.ThrowIfNull(levelChooser);
         ArgumentNullException.ThrowIfNull(rulesFactory);
@@ -475,7 +479,8 @@ public sealed partial class MainViewModel : ViewModelBase
     private bool IsHumanTurn => IsFriendGame
         ? !IsGameOver && !_awaitingEndTurn
         : IsNetworkGame
-            ? !IsGameOver && !_awaitingEndTurn && !_networkRequestPending && _game.CurrentPlayer == _human
+            ? !IsGameOver && !_awaitingEndTurn && !_networkRequestPending
+                && _turnActor == _human && _game.CurrentPlayer == _human && _game.Dice is not null
             : _game.CurrentPlayer == _human;
 
     /// <summary>Начинает новую партию с выбранными вариантом, уровнем и цветом; если человек играет Чёрными, ИИ ходит первым.</summary>

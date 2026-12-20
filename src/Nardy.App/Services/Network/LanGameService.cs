@@ -113,6 +113,7 @@ public sealed class LanGameService : ILanGameService, IDisposable
 {
     private readonly TimeProvider _time;
     private readonly Microsoft.Extensions.Logging.ILogger<LanGameService> _logger;
+    private readonly Nardy.App.Services.ILocalAddressProvider _localAddresses;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private RoomWatcher? _watcher;
     private LanGameHost? _host;
@@ -121,10 +122,12 @@ public sealed class LanGameService : ILanGameService, IDisposable
     /// <summary>Создаёт сервис.</summary>
     /// <param name="time">Часы.</param>
     /// <param name="logger">Журнал.</param>
-    public LanGameService(TimeProvider time, Microsoft.Extensions.Logging.ILogger<LanGameService> logger)
+    /// <param name="localAddresses">Локальный адрес для подсказки гостю; по умолчанию выбирается по интерфейсам.</param>
+    public LanGameService(TimeProvider time, Microsoft.Extensions.Logging.ILogger<LanGameService> logger, Nardy.App.Services.ILocalAddressProvider? localAddresses = null)
     {
         _time = time;
         _logger = logger;
+        _localAddresses = localAddresses ?? new Nardy.App.Services.DefaultLocalAddressProvider();
     }
 
     /// <inheritdoc />
@@ -223,7 +226,7 @@ public sealed class LanGameService : ILanGameService, IDisposable
             }
 
             _host = host;
-            HostInfo = new NetworkHostInfo(host.RoomCode, LanNetwork.GetLocalAddressText(), host.TcpPort, variant);
+            HostInfo = new NetworkHostInfo(host.RoomCode, _localAddresses.GetLocalAddress(), host.TcpPort, variant);
             return Result.Ok();
         }
         finally

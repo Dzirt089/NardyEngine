@@ -19,6 +19,7 @@ internal sealed class ViewModelFixture
     /// <param name="history">История партий; по умолчанию — в памяти.</param>
     /// <param name="time">Часы; по умолчанию — системные.</param>
     /// <param name="feedback">Звук и вибрация; по умолчанию — без отклика.</param>
+    /// <param name="playerNames">Имя игрока в Wi-Fi-игре; по умолчанию — как на Desktop.</param>
     public ViewModelFixture(
         int seed,
         IEvaluatorProvider? evaluators = null,
@@ -30,7 +31,8 @@ internal sealed class ViewModelFixture
         bool autoColorDraw = true,
         PlayerColor? forceHumanColor = null,
         IUpdateService? updateService = null,
-        ILanGameService? networkService = null)
+        ILanGameService? networkService = null,
+        IPlayerNameProvider? playerNames = null)
     {
         Evaluators = evaluators ?? Support.Evaluators.None();
         Settings = settings ?? ManualRollStore(tutorialSeen);
@@ -48,6 +50,7 @@ internal sealed class ViewModelFixture
             feedback ?? new NullGameFeedback(),
             updateService ?? new StubUpdateService(),
             networkService ?? new FakeLanGameService(),
+            playerNames ?? new DefaultPlayerNameProvider(),
             NullLogger<MainViewModel>.Instance);
         ViewModel.PropertyChanged += (_, args) =>
         {

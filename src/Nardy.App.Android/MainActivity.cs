@@ -94,6 +94,8 @@ public sealed class MainActivity : AvaloniaMainActivity
                 AndroidEvaluatorSetup.Create(OpenAsset, sp.GetRequiredService<ILoggerFactory>().CreateLogger("EvaluatorSetup")));
             services.AddSingleton<IGameFeedback>(sp =>
                 new AndroidFeedback(ApplicationContext!, sp.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(AndroidFeedback))));
+            services.AddSingleton<IPlayerNameProvider, AndroidPlayerNameProvider>();
+            services.AddSingleton<ILocalAddressProvider>(_ => new AndroidLocalAddressProvider(ApplicationContext!));
             services.AddSingleton<IUpdateInstaller>(_ => new AndroidUpdateInstaller(ApplicationContext!));
         });
         return AppComposition.CreateAppBuilder(provider).UseAndroid();

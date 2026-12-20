@@ -19,7 +19,7 @@ public sealed class NetworkGameTests
         public required NetworkGameSnapshot Start { get; set; }
     }
 
-    private static async Task<Pair> SetupAsync()
+    private static async Task<Pair> SetupAsync(NardyVariant? variant = null)
     {
         var hostService = new FakeLanGameService();
         var guestService = new FakeLanGameService();
@@ -53,6 +53,11 @@ public sealed class NetworkGameTests
 
         var host = new ViewModelFixture(1, networkService: hostService);
         var guest = new ViewModelFixture(1, networkService: guestService);
+        if (variant is not null)
+        {
+            host.ViewModel.SelectedVariant = host.ViewModel.Variants.First(option => option.Variant == variant);
+        }
+
         host.ViewModel.OpenFriendGameCommand.Execute(null);
         host.ViewModel.OpenNetworkLobbyCommand.Execute(null);
         await NetworkLobbyTests.Invoke(host, host.ViewModel.CreateRoomCommand);
@@ -146,6 +151,21 @@ public sealed class NetworkGameTests
     }
 
     [Fact]
+    public async Task Ход_ведущего_в_длинных_нардах_приходит_гостю_снимком()
+    {
+        var pair = await SetupAsync(NardyVariant.Long);
+        var move = pair.Host.ViewModel.Game.GetLegalMoves()[0];
+
+        var result = pair.Host.ViewModel.PlayMove(move);
+        await Pump(pair.Host, pair.Guest);
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.False(pair.Guest.ViewModel.IsNetworkDisconnected);
+        Assert.Equal(pair.Host.ViewModel.Game.Board, pair.Guest.ViewModel.Game.Board);
+        Assert.Equal(pair.Host.ViewModel.Game.RemainingDice, pair.Guest.ViewModel.Game.RemainingDice);
+    }
+
+    [Fact]
     public async Task Гость_не_может_ходить_в_чужую_очередь()
     {
         var pair = await SetupAsync();
@@ -153,6 +173,17 @@ public sealed class NetworkGameTests
 
         Assert.False(result.IsSuccess);
         Assert.False(pair.Guest.ViewModel.CanPass);
+    }
+
+    [Fact]
+    public async Task Пока_ведущий_не_закончил_ход_гость_ждёт()
+    {
+        var pair = await SetupAsync();
+        await PlayHostTurnUntilAwaitingAsync(pair);
+
+        Assert.False(pair.Guest.ViewModel.IsHumanTurnActive);
+        Assert.False(pair.Guest.ViewModel.CanPass);
+        Assert.Equal("Ход соперника.", pair.Guest.ViewModel.TurnHintText);
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using Nardy.App.Services;
 using Nardy.App.Services.Network;
 using Nardy.App.Tests.Support;
 using Nardy.App.ViewModels;
@@ -171,6 +172,28 @@ public sealed class NetworkLobbyTests
         Assert.Contains("IsVisible=\"{Binding IsNetworkDisconnected}\"", screen);
     }
 
+    [Fact]
+    public async Task Комната_объявляется_именем_платформы()
+    {
+        var service = new FakeLanGameService();
+        string? hostName = null;
+        service.OnStartHosting = (_, name) =>
+        {
+            hostName = name;
+            return Task.FromResult(Result.Ok());
+        };
+        var fixture = new ViewModelFixture(
+            ViewModelFixture.SeedWithoutDouble,
+            networkService: service,
+            playerNames: new FixedPlayerNameProvider("BTK-W09"));
+        fixture.ViewModel.OpenFriendGameCommand.Execute(null);
+        fixture.ViewModel.OpenNetworkLobbyCommand.Execute(null);
+
+        await Invoke(fixture, fixture.ViewModel.CreateRoomCommand);
+
+        Assert.Equal("BTK-W09", hostName);
+    }
+
     internal static NetworkGameSnapshot InitialSnapshot()
     {
         var board = new ShortRules().CreateInitialBoard();
@@ -194,6 +217,11 @@ public sealed class NetworkLobbyTests
             await Task.Delay(5);
             fixture.Dispatcher.RunAll();
         }
+    }
+
+    private sealed class FixedPlayerNameProvider(string name) : IPlayerNameProvider
+    {
+        public string GetPlayerName() => name;
     }
 
     private static string RepoRoot()

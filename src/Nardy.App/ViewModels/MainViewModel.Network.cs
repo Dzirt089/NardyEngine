@@ -391,7 +391,7 @@ public sealed partial class MainViewModel
         {
             StatusText = EndTurnHintText + ".";
         }
-        else if (_game.CurrentPlayer == _human)
+        else if (_turnActor == _human && _game.CurrentPlayer == _human && _game.Dice is not null)
         {
             StatusText = _game.GetLegalMoves().Count == 0
                 ? "Ходов нет: нажмите «Пропустить ход»."

@@ -158,12 +158,17 @@ public static class LanNetwork
         return result.ToList().AsReadOnly();
     }
 
-    /// <summary>Возвращает первый локальный IPv4-адрес для показа пользователю.</summary>
+    /// <summary>
+    /// Возвращает локальный IPv4-адрес для показа пользователю: предпочтительно Wi-Fi или Ethernet
+    /// с шлюзом, а не VPN/туннель/виртуальный адаптер (иначе адрес из подсказки ведущего недоступен гостю).
+    /// </summary>
     /// <returns>Адрес или <c>127.0.0.1</c>.</returns>
     public static string GetLocalAddressText()
     {
         try
         {
+            string? best = null;
+            var bestScore = int.MinValue;
             foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
             {
                 if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback)
@@ -171,13 +176,54 @@ public static class LanNetwork
                     continue;
                 }
 
-                foreach (var unicast in nic.GetIPProperties().UnicastAddresses)
+                var name = nic.Name.ToLowerInvariant();
+                if (name.Contains("tun") || name.Contains("rmnet") || name.Contains("vpn")
+                    || name.Contains("vethernet") || name.Contains("docker"))
                 {
-                    if (unicast.Address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(unicast.Address))
+                    continue;
+                }
+
+                var properties = nic.GetIPProperties();
+                var hasGateway = properties.GatewayAddresses.Any(gateway =>
+                    gateway.Address.AddressFamily == AddressFamily.InterNetwork
+                    && !gateway.Address.Equals(IPAddress.Any)
+                    && !IPAddress.IsLoopback(gateway.Address));
+                var score = nic.NetworkInterfaceType switch
+                {
+                    NetworkInterfaceType.Wireless80211 => 40,
+                    NetworkInterfaceType.Ethernet or NetworkInterfaceType.GigabitEthernet or NetworkInterfaceType.FastEthernetT => 30,
+                    _ => 0,
+                };
+                if (hasGateway)
+                {
+                    score += 50;
+                }
+
+                if (name.StartsWith("wl", StringComparison.Ordinal) || name.StartsWith("wlan", StringComparison.Ordinal))
+                {
+                    score += 20;
+                }
+
+                foreach (var unicast in properties.UnicastAddresses)
+                {
+                    if (unicast.Address.AddressFamily != AddressFamily.InterNetwork
+                        || IPAddress.IsLoopback(unicast.Address)
+                        || unicast.Address.ToString().StartsWith("169.254.", StringComparison.Ordinal))
                     {
-                        return unicast.Address.ToString();
+                        continue;
+                    }
+
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        best = unicast.Address.ToString();
                     }
                 }
+            }
+
+            if (best is not null)
+            {
+                return best;
             }
         }
         catch (Exception ex) when (ex is NetworkInformationException or PlatformNotSupportedException)

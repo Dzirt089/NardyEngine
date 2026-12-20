@@ -1,4 +1,5 @@
 using System.Globalization;
+using Nardy.App.Services;
 using Nardy.App.Services.Network;
 
 namespace Nardy.App.ViewModels;
@@ -12,6 +13,7 @@ public sealed partial class MainViewModel
     private const string NetworkClosedText = "Комната закрыта.";
 
     private readonly ILanGameService _network;
+    private readonly IPlayerNameProvider _playerNames;
     private IReadOnlyList<RoomInfo> _networkRooms = Array.Empty<RoomInfo>();
     private RoomInfo? _selectedNetworkRoom;
     private string _manualAddress = string.Empty;
@@ -467,9 +469,9 @@ public sealed partial class MainViewModel
         _joinManualCommand?.RaiseCanExecuteChanged();
     }
 
-    private static string LocalPlayerName()
+    private string LocalPlayerName()
     {
-        var name = Environment.MachineName;
+        var name = _playerNames.GetPlayerName();
         return string.IsNullOrWhiteSpace(name) ? "Игрок" : name.Trim();
     }
 

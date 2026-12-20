@@ -105,6 +105,34 @@ public sealed class NetworkLayerTests
     }
 
     [Fact]
+    public void Снимок_длинных_нард_сохраняет_шаг_с_головы()
+    {
+        var rules = new LongRules();
+        var initial = rules.CreateInitialBoard();
+        var state = new GameState(rules, initial, PlayerColor.White);
+        var dice = Dice.TryCreate(2, 1).Value;
+        Assert.True(state.Roll(dice).IsSuccess);
+        var result = state.ApplyMove(state.GetLegalMoves()[0]);
+        Assert.True(result.IsSuccess, result.Error);
+        var snapshot = new NetworkGameSnapshot
+        {
+            Variant = NardyVariant.Long.Name,
+            CurrentPlayer = state.CurrentPlayer.Name,
+            TurnActor = PlayerColor.White.Name,
+            Board = NetworkBoardCodec.Encode(state.Board),
+            TurnStartBoard = NetworkBoardCodec.Encode(initial),
+            TurnStartDice = new[] { dice.First, dice.Second },
+            TurnMoves = new List<NetworkMove> { NetworkMove.FromMove(result.Move) },
+        };
+
+        var restored = snapshot.Restore(rules);
+
+        Assert.True(restored.IsSuccess, restored.Error);
+        Assert.Equal(state.Board, restored.Value.Board);
+        Assert.Equal(state.RemainingDice, restored.Value.RemainingDice);
+    }
+
+    [Fact]
     public void Снимок_с_расхождением_доски_отклоняется()
     {
         var snapshot = StartSnapshot();

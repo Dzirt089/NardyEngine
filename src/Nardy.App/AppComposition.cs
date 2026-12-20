@@ -37,6 +37,8 @@ public static class AppComposition
         services.TryAddSingleton<LevelChooser>();
         services.TryAddSingleton<HttpClient>(_ => new HttpClient { Timeout = TimeSpan.FromSeconds(30) });
         services.TryAddSingleton<ILanGameService, LanGameService>();
+        services.TryAddSingleton<ILocalAddressProvider, DefaultLocalAddressProvider>();
+        services.TryAddSingleton<IPlayerNameProvider, DefaultPlayerNameProvider>();
         services.TryAddSingleton<IUpdateInstaller, NullUpdateInstaller>();
         services.TryAddSingleton<IUpdateService>(sp =>
         {

@@ -173,6 +173,12 @@ public sealed class NetworkMove
     /// <summary>Пропуск хода.</summary>
     public bool IsPass { get; set; }
 
+    /// <summary>Шаг шашкой с головы (длинные нарды).</summary>
+    public bool IsHeadStep { get; set; }
+
+    /// <summary>Шаг с головы разрешает ещё один шаг с головы в этом ходе.</summary>
+    public bool GrantsExtraHeadStep { get; set; }
+
     /// <summary>Преобразует ход Core в сетевой.</summary>
     /// <param name="move">Ход.</param>
     /// <returns>Сетевое представление.</returns>
@@ -184,6 +190,8 @@ public sealed class NetworkMove
         IsBarEntry = move.IsBarEntry,
         IsBearOff = move.IsBearOff,
         IsPass = move.IsPass,
+        IsHeadStep = move.IsHeadStep,
+        GrantsExtraHeadStep = move.GrantsExtraHeadStep,
     };
 
     /// <summary>Преобразует сетевой ход в ход Core.</summary>
@@ -207,7 +215,8 @@ public sealed class NetworkMove
 
         if (!IsBearOff && !IsBarEntry && From is >= 1 and <= 24 && To is >= 1 and <= 24 && Die is >= Dice.MinValue and <= Dice.MaxValue)
         {
-            return Move.Play(Point.FromNumber(From), Point.FromNumber(To), Die);
+            var move = Move.Play(Point.FromNumber(From), Point.FromNumber(To), Die);
+            return IsHeadStep ? move.AsHeadStep(GrantsExtraHeadStep) : move;
         }
 
         return Move.None;
@@ -436,13 +445,23 @@ public sealed class NetworkGameSnapshot
             return Result<GameState>.Fail(finalBoard.Error);
         }
 
-        if (!state.Board.Equals(finalBoard.Value))
+        // Скрытые счётчики шагов с головы длинных нард восстанавливаются применением ходов,
+        // поэтому сверяем видимую позицию (пункты, бар и дом), а не полное внутреннее состояние доски.
+        if (!SamePosition(NetworkBoardCodec.Encode(state.Board), Board))
         {
             return Result<GameState>.Fail("Доска снимка не совпадает с восстановленными ходами.");
         }
 
         return Result<GameState>.Ok(state);
     }
+
+    private static bool SamePosition(NetworkBoard first, NetworkBoard second) =>
+        first.White.AsSpan().SequenceEqual(second.White)
+        && first.Black.AsSpan().SequenceEqual(second.Black)
+        && first.BarWhite == second.BarWhite
+        && first.BarBlack == second.BarBlack
+        && first.HomeWhite == second.HomeWhite
+        && first.HomeBlack == second.HomeBlack;
 
     /// <summary>Разбирает имя цвета игрока.</summary>
     /// <param name="name">White/Black.</param>
