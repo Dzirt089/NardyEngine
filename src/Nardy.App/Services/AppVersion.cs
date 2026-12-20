@@ -10,7 +10,7 @@ public static class AppVersion
     /// <summary>Версия из AssemblyInformationalVersion сборки App без метаданных сборки.</summary>
     public static string Current { get; } = Read();
 
-    /// <summary>Строка для шторки «Подробности»: «Версия 0.2-preview».</summary>
+    /// <summary>Строка для шторки «Подробности»: «Версия 0.2.0».</summary>
     public static string Display => Prefix + Current;
 
     private static string Read()

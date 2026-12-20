@@ -14,7 +14,8 @@ wildbg (ONNX Runtime). Игра идёт офлайн; сеть нужна то�
 - **Короткие и длинные нарды** с полным набором правил: бар, выброс, «больше пяти шашек в пункте — проход запрещён»,
   обязательное использование обеих костей, розыгрыш первого хода.
 - **Девять уровней соперника** — от «Без разряда / Новичок» до «КМС / Гроссмейстер»: случайные ходы, эвристика,
-  MCTS и нейро-MCTS; откалиброваны для коротких и длинных нард.
+  MCTS и нейро-MCTS; уровни подобраны по калибровочным матчам. Для длинных нард различие старших нейроуровней
+  подтверждено частично — подробности и ограничения в `docs/08-known-issues.md`.
 - **Наставник**: «Подсказка» показывает лучший ход стрелками, после «Закончить ход» — оценка хода и разбор ошибок.
 - **Ощущение игры**: три отделки доски, скорость анимаций, номера пунктов, стрелки соперника, звук и вибрация,
   светлая и тёмная темы.
@@ -69,7 +70,7 @@ src\Nardy.App.Desktop\bin\Debug\net8.0\Nardy.App.Desktop.exe --render artifacts\
 
 ```powershell
 dotnet publish src\Nardy.App.Desktop -c Release -r win-x64 --self-contained true -m:1 -o publish\win-x64
-& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyVersion=0.2-preview" "/DMySuffix=-v0.2-preview" `
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyVersion=0.2.0" "/DMySuffix=-v0.2.0" `
   "/DSourceDir=$PWD\publish\win-x64" "/DModelsDir=$PWD\publish\win-x64\models" installer\nardy.iss
 ```
 
@@ -91,40 +92,48 @@ dotnet build src\Nardy.App.Android -c Release -m:1
 | `src/Nardy.Core` | доска, ходы, правила, кубики, подсчёт очков, `GameState` |
 | `src/Nardy.AI` | выбор хода: эвристики, MCTS, оценка позиции |
 | `src/Nardy.AI.Onnx` | нейросетевые оценщики (ONNX Runtime) |
-| `src/Nardy.Problems` | задачи и уроки |
-| `src/Nardy.App` | Avalonia: виды, модели представления, сервисы, доска SkiaSharp |
+| `src/Nardy.App` | Avalonia: виды, модели представления, сервисы, обучение, доска SkiaSharp |
 | `src/Nardy.App.Desktop` | голова Desktop (Windows/Linux/macOS) |
 | `src/Nardy.App.Android` | голова Android |
 | `tests/Nardy.Tests`, `tests/Nardy.App.Tests` | xUnit-тесты Core/AI и App |
 | `models/` | модели wildbg (CC0 1.0) |
 | `tools/`, `store/` | иконки (`make-icons.ps1`), материалы для магазинов |
-| `docs/` | спеки, планы, `docs/05-development.md`, `docs/release-signing.md` |
-| `DECISIONS.md` | принятые решения D-001…D-035 |
+| `docs/` | спеки, планы, `docs/05-development.md`, `docs/release-signing.md`, `docs/release-checklist.md`, `docs/08-known-issues.md` |
+| `DECISIONS.md` | принятые решения D-001…D-036 |
 
 ## Релизы и CI/CD
 
 - **CI** (`.github/workflows/ci.yml`): каждый push в `main` и pull request — сборка, тесты, `--smoke`, `--render`
   на Ubuntu и Windows; отдельно — сборка Android Release.
-- **Release** (`.github/workflows/release.yml`): каждый push/слияние в `main` выпускает новую версию
-  `0.2-preview.<номер запуска>` и тег `v0.2-preview.<номер запуска>` (prerelease), а тег `vX` — стабильный релиз.
-  В GitHub Release прикладываются архивы Desktop (win-x64, linux-x64, osx-arm64, osx-x64), установщик Windows
-  `NardyEngine-Setup-<тег>.exe` (Inno Setup 6, с моделями внутри), подписанный Android APK, GPG-подписи `.asc`
-  всех файлов и `SHA256SUMS.txt` с подписью. Подробности — `docs/release-signing.md` и `docs/05-development.md`.
+- **Release** (`.github/workflows/release.yml`): каждый push/слияние в `main` выпускает preview
+  `0.2-preview.<номер запуска>` и тег `v0.2-preview.<номер запуска>`, а тег `vX.Y.Z` на текущем `HEAD` `main` —
+  стабильный релиз. Перед сборкой job `verify` прогоняет `check.sh --restore` с `NARDY_STRENGTH=1`; без зелёных
+  тестов релиз не собирается. В стабильном GitHub Release (метка Latest) прикладываются архивы Desktop
+  (win-x64, linux-x64, osx-arm64, osx-x64), установщик Windows `NardyEngine-Setup-<тег>.exe` (Inno Setup 6,
+  с моделями внутри), подписанный Android APK, `update.json`, GPG-подписи `.asc` всех файлов, `SHA256SUMS.txt`
+  с подписью и публичный ключ. Канал `latest/update.json` обновляют только стабильные релизы.
+  Порядок выпуска — `docs/release-checklist.md`, ограничения — `docs/08-known-issues.md`,
+  подписи — `docs/release-signing.md` и `docs/05-development.md`.
 
 ## Подпись релизов и ключи
 
-- **Android:** Release-APK подписывается постоянным ключом из секретов (`ANDROID_KEYSTORE_BASE64`,
-  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); локально без секретов — проектным
-  отладочным ключом из `.gitignore`.
+- **Android:** релизный APK подписывается только постоянным ключом из секретов (`ANDROID_KEYSTORE_BASE64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); без них релизная сборка падает.
+  Workflow проверяет `apksigner`, закреплённый SHA-256 сертификата, `versionName`/`versionCode` через `aapt2`
+  и состав APK. Локальная Release-сборка без секретов использует проектный отладочный ключ из `.gitignore`
+  и не предназначена для распространения.
 - **Windows:** `Nardy.App.Desktop.exe` и установщик подписываются Authenticode самоподписанным сертификатом
   (секреты `WINDOWS_CERT_PFX_BASE64`, `WINDOWS_CERT_PASSWORD`; публичный сертификат —
-  `packaging/windows/nardy-codesign.cer`). SmartScreen предупреждает о неизвестном издателе, пока сертификат
-  не установлен в доверенные.
-- **macOS:** `.app` подписывается ad-hoc (`codesign --sign -`) и проверяется `codesign --verify --deep --strict`.
-- **Linux и все ассеты:** detached-подписи GPG `.asc` и подписанный `SHA256SUMS.txt`; публичный ключ —
-  `packaging/nardy-release-key.asc`, секреты — `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`.
-- Ключи и пароли в git не хранятся. Резервные копии лежат рядом с папкой проекта вне репозитория
-  (`D:\Harness\Work\NardyEngine-keys\`) — создание и ротация описаны в `docs/release-signing.md`.
+  `packaging/windows/nardy-codesign.cer`, штамп времени DigiCert). Workflow проверяет сертификат и штамп времени;
+  SmartScreen предупреждает о неизвестном издателе, пока сертификат не установлен в доверенные. Переход на
+  сертификат УЦ или SignPath Foundation (как в DnsManager) описан в `docs/release-signing.md`.
+- **macOS:** `.app` подписывается ad-hoc (`codesign --sign -`) и проверяется `codesign --verify --deep --strict`;
+  без Apple Developer ID нотаризации нет, Gatekeeper предупредит при первом запуске.
+- **Linux и все ассеты:** detached-подписи GPG `.asc` (включая `update.json`) и подписанный `SHA256SUMS.txt`;
+  публичный ключ — `packaging/nardy-release-key.asc`, секреты — `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`.
+- Ключи и пароли в git не хранятся (закрытые форматы добавлены в `.gitignore`). Резервные копии лежат рядом
+  с папкой проекта вне репозитория (`D:\Harness\Work\NardyEngine-keys\`) — создание и ротация описаны в
+  `docs/release-signing.md`.
 
 ## Wi-Fi-игра и брандмауэр Windows
 

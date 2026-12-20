@@ -12,7 +12,7 @@ on:
         default: ''
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -28,19 +28,37 @@ jobs:
       android_version_name: ${{ steps.v.outputs.android_name }}
       android_version_code: ${{ steps.v.outputs.android_code }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
       - name: Вычислить версию и тег
         id: v
         shell: bash
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
           set -euo pipefail
-          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+          if [[ "${REF_TYPE}" == "tag" ]]; then
             tag="${GITHUB_REF_NAME}"
+            if [[ ! "${tag}" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              echo "::error::Стабильный тег должен быть формата vX.Y.Z (например v0.2.0), получен: ${tag}"
+              exit 1
+            fi
             version="${tag#v}"
+            git fetch --no-tags --depth=1 origin main
+            main_sha="$(git rev-parse FETCH_HEAD)"
+            if [[ "${GITHUB_SHA}" != "${main_sha}" ]]; then
+              echo "::error::Стабильный тег ${tag} должен указывать на текущий HEAD main (${main_sha}), а не на ${GITHUB_SHA}."
+              exit 1
+            fi
           elif [[ -n "${INPUT_VERSION}" ]]; then
             version="${INPUT_VERSION}"
             tag="v${version}"
+            if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Некорректная версия для ручного запуска: ${version}"
+              exit 1
+            fi
           else
             version="0.2-preview.${GITHUB_RUN_NUMBER}"
             tag="v${version}"
@@ -69,8 +87,25 @@ jobs:
             echo "- Android: \`${android_name}\` (код ${android_code})"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  publish:
+  verify:
+    name: Проверка перед релизом
     needs: version
+    runs-on: ubuntu-latest
+    env:
+      NARDY_STRENGTH: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Проверка проекта
+        shell: bash
+        run: |
+          chmod +x ./check.sh
+          bash ./check.sh --restore
+
+  publish:
+    needs: [version, verify]
     strategy:
       fail-fast: false
       matrix:
@@ -108,7 +143,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Не удалось подписать Nardy.App.Desktop.exe' }
           $sig = Get-AuthenticodeSignature publish/win-x64/Nardy.App.Desktop.exe
           if (-not $sig.SignerCertificate) { throw 'У Nardy.App.Desktop.exe нет подписи' }
-          Write-Host "Подпись exe: $($sig.SignerCertificate.Subject)"
+          if (-not $sig.TimeStamperCertificate) { throw 'У подписи Nardy.App.Desktop.exe нет штампа времени' }
+          if ($sig.Status -notin @('Valid', 'UnknownError')) { throw "Некорректная подпись Nardy.App.Desktop.exe: $($sig.Status)" }
+          Write-Host "Подпись exe: $($sig.SignerCertificate.Subject); статус: $($sig.Status)"
       - name: Проверка --smoke на опубликованной сборке
         if: matrix.smoke
         shell: bash
@@ -160,7 +197,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Не удалось подписать установщик' }
           $sig = Get-AuthenticodeSignature $target
           if (-not $sig.SignerCertificate) { throw 'У установщика нет подписи' }
-          Write-Host "установщик: $target — $([math]::Round((Get-Item $target).Length / 1MB, 1)) МБ; подпись: $($sig.SignerCertificate.Subject)"
+          if (-not $sig.TimeStamperCertificate) { throw 'У подписи установщика нет штампа времени' }
+          if ($sig.Status -notin @('Valid', 'UnknownError')) { throw "Некорректная подпись установщика: $($sig.Status)" }
+          Write-Host "установщик: $target — $([math]::Round((Get-Item $target).Length / 1MB, 1)) МБ; подпись: $($sig.SignerCertificate.Subject); статус: $($sig.Status)"
       - name: Архив
         shell: bash
         env:
@@ -213,7 +252,7 @@ jobs:
           if-no-files-found: error
 
   android:
-    needs: version
+    needs: [version, verify]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -247,15 +286,20 @@ jobs:
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > "$RUNNER_TEMP/release.keystore"
-            echo "store=$RUNNER_TEMP/release.keystore" >> "$GITHUB_OUTPUT"
-            echo "::notice::Android подписывается постоянным ключом из секретов"
-          else
-            echo "store=" >> "$GITHUB_OUTPUT"
-            echo "::warning::Секреты подписи не заданы: APK подписан отладочным ключом, годится только для проверки"
-          fi
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Не задан секрет ${name}: релизный APK нельзя собирать без постоянного ключа"
+              exit 1
+            fi
+          done
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          echo "store=$RUNNER_TEMP/release.keystore" >> "$GITHUB_OUTPUT"
+          echo "::notice::Android подписывается постоянным ключом из секретов"
       - name: Сборка Android Release
         shell: bash
         env:
@@ -268,21 +312,69 @@ jobs:
           ANDROID_VERSION_CODE: ${{ needs.version.outputs.android_version_code }}
         run: |
           set -euo pipefail
-          common=(
-            -p:Version="$VERSION"
-            -p:ApplicationDisplayVersion="$ANDROID_VERSION_NAME"
-            -p:ApplicationVersion="$ANDROID_VERSION_CODE"
-          )
-          if [ -n "$SIGNING_STORE" ]; then
-            dotnet build src/Nardy.App.Android -c Release -m:1 "${common[@]}" \
-              -p:AndroidKeyStore=true \
-              -p:AndroidSigningKeyStore="$SIGNING_STORE" \
-              -p:AndroidSigningKeyAlias="$ANDROID_KEY_ALIAS" \
-              -p:AndroidSigningKeyPass="$ANDROID_KEY_PASSWORD" \
-              -p:AndroidSigningStorePass="$ANDROID_KEYSTORE_PASSWORD"
-          else
-            dotnet build src/Nardy.App.Android -c Release -m:1 "${common[@]}"
+          dotnet build src/Nardy.App.Android -c Release -m:1 \
+            -p:Version="$VERSION" \
+            -p:ApplicationDisplayVersion="$ANDROID_VERSION_NAME" \
+            -p:ApplicationVersion="$ANDROID_VERSION_CODE" \
+            -p:AndroidKeyStore=true \
+            -p:AndroidSigningKeyStore="$SIGNING_STORE" \
+            -p:AndroidSigningKeyAlias="$ANDROID_KEY_ALIAS" \
+            -p:AndroidSigningKeyPass="$ANDROID_KEY_PASSWORD" \
+            -p:AndroidSigningStorePass="$ANDROID_KEYSTORE_PASSWORD"
+      - name: Проверить подпись и состав APK
+        shell: bash
+        env:
+          EXPECTED_CERT_SHA256: 015fe30682a0e146548921c1128eed519295308c4eabab9fca8dababe7d2b0aa
+          ANDROID_VERSION_NAME: ${{ needs.version.outputs.android_version_name }}
+          ANDROID_VERSION_CODE: ${{ needs.version.outputs.android_version_code }}
+        run: |
+          set -euo pipefail
+          apk="src/Nardy.App.Android/bin/Release/net8.0-android34.0/ru.nardyengine.app-Signed.apk"
+          if [ ! -f "$apk" ]; then
+            echo "::error::Подписанный APK не найден: $apk"
+            exit 1
           fi
+          tools=""
+          for root in "${ANDROID_HOME:-}" "$HOME/android-sdk" "/usr/local/lib/android/sdk" "/opt/android-sdk"; do
+            if [ -n "$root" ] && [ -d "$root/build-tools" ]; then
+              candidate="$(find "$root/build-tools" -maxdepth 2 -name apksigner -type f | sort | tail -n 1 || true)"
+              if [ -n "$candidate" ]; then tools="$(dirname "$candidate")"; break; fi
+            fi
+          done
+          if [ -z "$tools" ]; then
+            echo "::error::Не найден apksigner в Android SDK"
+            exit 1
+          fi
+          echo "build-tools: $tools"
+          "$tools/apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/apk-certs.txt"
+          "$tools/apksigner" verify "$apk"
+          digest="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/apk-certs.txt" | tr 'A-F' 'a-f' | tr -d '\r')"
+          if [ "$digest" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::Отпечаток APK ${digest} не совпадает с закреплённым ${EXPECTED_CERT_SHA256}"
+            exit 1
+          fi
+          if [ -x "$tools/aapt2" ]; then badging_tool="$tools/aapt2"; elif [ -x "$tools/aapt" ]; then badging_tool="$tools/aapt"; else
+            echo "::error::Не найден aapt2/aapt для проверки версии APK"
+            exit 1
+          fi
+          badging="$("$badging_tool" dump badging "$apk")"
+          echo "$badging" | head -n 3
+          echo "$badging" | grep -q "versionCode='${ANDROID_VERSION_CODE}'" || { echo "::error::versionCode APK не равен ${ANDROID_VERSION_CODE}"; exit 1; }
+          echo "$badging" | grep -q "versionName='${ANDROID_VERSION_NAME}'" || { echo "::error::versionName APK не равен ${ANDROID_VERSION_NAME}"; exit 1; }
+          listing="$(unzip -l "$apk")"
+          for asset in \
+            assets/Models/short-wildbg.onnx \
+            assets/Models/short-wildbg-contact.onnx \
+            assets/Models/short-wildbg-race.onnx \
+            assets/Models/long.onnx \
+            lib/arm64-v8a/libonnxruntime.so \
+            lib/armeabi-v7a/libonnxruntime.so; do
+            if ! echo "$listing" | grep -q " ${asset}$"; then
+              echo "::error::В APK отсутствует ${asset}"
+              exit 1
+            fi
+          done
+          echo "APK проверен: версия ${ANDROID_VERSION_NAME} (${ANDROID_VERSION_CODE}), отпечаток ${digest}"
       - name: Архив APK
         shell: bash
         run: |
@@ -310,6 +402,16 @@ jobs:
       - name: Проверить список файлов релиза
         shell: bash
         run: ls -lh dist
+      - name: Сформировать манифест обновлений
+        shell: bash
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          python3 tools/make-update-manifest.py --dist dist --version "$VERSION" --tag "$TAG" \
+            --repo "$GITHUB_REPOSITORY" --commit "$COMMIT" --out dist/update.json
       - name: Подписать релизные файлы (GPG)
         shell: bash
         env:
@@ -326,7 +428,7 @@ jobs:
           printf '%s' "$GPG_PASSPHRASE" > "$passfile"
           chmod 600 "$passfile"
           (cd dist && sha256sum NardyEngine-* > SHA256SUMS.txt)
-          for file in dist/NardyEngine-*; do
+          for file in dist/NardyEngine-* dist/update.json; do
             gpg --batch --yes --pinentry-mode loopback --passphrase-file "$passfile" \
               --detach-sign --armor --output "$file.asc" "$file"
           done
@@ -335,6 +437,7 @@ jobs:
           rm -f "$passfile"
           cp packaging/nardy-release-key.asc dist/nardy-release-key.asc
           gpg --verify dist/SHA256SUMS.txt.asc dist/SHA256SUMS.txt
+          gpg --verify dist/update.json.asc dist/update.json
       - name: Создать или обновить GitHub Release
         shell: bash
         env:
@@ -345,7 +448,7 @@ jobs:
         run: |
           set -euo pipefail
           flags=()
-          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); else flags+=(--latest); fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
           elif gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
@@ -355,21 +458,18 @@ jobs:
             gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" --title "Nardy Engine ${TAG}" --generate-notes "${flags[@]}"
           fi
-      - name: Опубликовать манифест обновлений latest
+      - name: Опубликовать стабильный манифест обновлений latest
+        if: needs.version.outputs.prerelease == 'false'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.version.outputs.tag }}
-          VERSION: ${{ needs.version.outputs.version }}
-          COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
-          python3 tools/make-update-manifest.py --dist dist --version "$VERSION" --tag "$TAG" \
-            --repo "$GITHUB_REPOSITORY" --commit "$COMMIT" --out update.json
+          files=(dist/update.json dist/update.json.asc dist/nardy-release-key.asc)
           if gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload latest update.json --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload latest "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create latest update.json --repo "$GITHUB_REPOSITORY" \
+            gh release create latest "${files[@]}" --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" --title "Nardy Engine — последнее обновление" \
-              --notes "Манифест проверки обновлений последней версии Nardy Engine." --prerelease
+              --notes "Манифест проверки обновлений последней стабильной версии Nardy Engine." --prerelease
           fi

@@ -13,14 +13,14 @@ Nardy.App.Desktop --render artifacts/board-5b.png [--dark]
 
 - `--smoke` проверяет сборку и партию без окна; код возврата 0 и строка `SMOKE: OK` — успех.
 - `--render <путь> [--dark]` рисует доску в PNG тем же `BoardPainter`, что и окно, и перечитывает файл, проверяя размер.
-- Нейросетевые тесты wildbg (`models/short-wildbg*.onnx`) выполняются при наличии файлов моделей (хранятся в git, `models/README.md`); тесты контракта 03 на `models/short.onnx` пропускаются, пока файла нет; `WildbgStrengthTests` требуют `NARDY_STRENGTH=1`.
+- Нейросетевые тесты wildbg (`models/short-wildbg*.onnx`) выполняются при наличии файлов моделей (хранятся в git, `models/README.md`); 2 теста контракта 03 на `models/short.onnx` пропускаются, пока файла нет (это зафиксировано в `docs/08-known-issues.md`); `WildbgStrengthTests` требуют `NARDY_STRENGTH=1` и обязательно выполняются в релизном job `verify`.
 
 ## Где что лежит
 
 - Настройки: `%APPDATA%\NardyEngine\settings.json` (вариант, уровень, цвет человека, тема). Нет файла или он повреждён — берутся значения по умолчанию, в журнал пишется запись (D-011).
 - Журнал: `%APPDATA%\NardyEngine\logs\nardy-ГГГГММДД.log`. Логи пишут только App и голова Desktop; в Core и AI логов нет.
 - Модель: `models/short-wildbg-contact.onnx` + `short-wildbg-race.onnx` (или одна `short-wildbg.onnx`) для коротких нард и `models/long.onnx` для длинных; поиск папки `models` — вверх от сборки. Запасной вариант для коротких — `short.onnx` по контракту 03. Без короткой модели нейросетевые уровни (от «КМС / Сильный любитель» и выше) скрыты, в окне показана подсказка «Уровни от «КМС / Сильный любитель» и выше требуют файл models/short-wildbg.onnx в папке models.»; без длинной модели длинные нарды остаются на эвристических уровнях. Подписи уровней — «разряд ЕВСК (ориентир) / описание» (D-019), сила нейроуровней откалибрована отчётом `docs/superpowers/reports/calibration-2026-12-19-neural.md` (D-033).
-- Обновления: манифест `https://github.com/Dzirt089/NardyEngine/releases/download/latest/update.json` (собирается `tools/make-update-manifest.py` в release workflow). Проверка при запуске тихая, ручная — в шторке настроек; установка на Windows/Android автоматическая через платформенный установщик, на Linux/macOS открывается папка со скачанным файлом.
+- Обновления: манифест `https://github.com/Dzirt089/NardyEngine/releases/download/latest/update.json` (собирается `tools/make-update-manifest.py` в release workflow и подписывается GPG; `latest` обновляется только стабильными релизами). Проверка при запуске тихая, ручная — в шторке настроек; установка на Windows/Android через платформенный установщик, на Linux/macOS открывается папка со скачанным файлом. Ограничения — `docs/08-known-issues.md`.
 - Wi-Fi-партия: экран «Игра по Wi-Fi» из лобби «Партии с другом»; обнаружение комнат — UDP 47825, ходы — TCP 47820 (или свободный порт). Android требует `MulticastLock` и разрешения Wi-Fi (заданы в `MainActivity`/`AndroidManifest.xml`).
 
 ## Цвет человека
@@ -173,7 +173,7 @@ Android: нейроуровни теперь доступны и на телеф
 
 ## Продакшен-инженерия (этап 22, D-029)
 
-**Версия.** Единый источник — корневой `Directory.Build.props` (`VersionPrefix 0.2`, `VersionSuffix preview`); `src/Directory.Build.props` и `tests/Directory.Build.props` импортируют его. `AppVersion.Display` = «Версия 0.2-preview», строка показывается внизу шторки «Подробности»; Android `ApplicationDisplayVersion 0.2` / `ApplicationVersion 2`.
+**Версия.** Единый источник — корневой `Directory.Build.props` (`VersionPrefix 0.2.0`, без суффикса, этап 29); `src/Directory.Build.props` и `tests/Directory.Build.props` импортируют его. `AppVersion.Display` = «Версия 0.2.0», строка показывается внизу шторки «Подробности»; Android defaults `ApplicationDisplayVersion 0.2.0` / `ApplicationVersion 2` (в CI переопределяются версией из тега/запуска).
 
 **Журнал сбоев.** `CrashLog` пишет `crash-ГГГГММДД.log` в первый доступный каталог (Desktop: `%APPDATA%\NardyEngine`, `%LOCALAPPDATA%\NardyEngine`, временный; Android: `FilesDir`, кэш), хранит 14 последних файлов, ошибки записи не бросает. `CrashLogLogger` дублирует в него всё, что писалось в журнал с уровнем Error и выше; дневной `logs\nardy-ГГГГММДД.log` остаётся.
 
@@ -193,11 +193,12 @@ Android: нейроуровни теперь доступны и на телеф
 
 **Репозиторий.** <https://github.com/Dzirt089/NardyEngine> (public), remote `origin`, ветка `main`. `Initial commit` GitHub (LICENSE MIT «Copyright (c) 2026 Илья», README) влит в локальную историю. В git не хранятся `Xamarin/`, `NativeLibs/`, `artifacts/`, `.dotnet-home/` и любые ключи/пароли.
 
-**Как выпускается версия.** Каждый push или слияние в `main` запускает `.github/workflows/release.yml`:
-- job `version` даёт версию `0.2-preview.<run_number>` и тег `v0.2-preview.<run_number>` (prerelease); для Android — versionName `0.2.<run_number>` и versionCode `<run_number>`; ручной запуск (`workflow_dispatch` с `version`) и теги `vX` дают стабильный/заданный релиз;
-- `publish` собирает self-contained архивы Desktop (`win-x64`, `linux-x64`, `osx-arm64`, `osx-x64`) с `-p:Version=<версия>` и гоняет `--smoke` (кроме `osx-x64`);
-- `android` восстанавливает `libonnxruntime.so` из полного `Microsoft.ML.OnnxRuntime` (версия из `src/Directory.Packages.props`) в `NativeLibs` (в git 33 МБ библиотек нет), собирает Release и подписывает APK ключом из секретов; без секретов — отладочным ключом с предупреждением в аннотации;
-- `release` создаёт (или обновляет) один GitHub Release через `gh release` и прикладывает 4 zip и `*-android.apk`.
+**Как выпускается версия (этап 29).** Каждый push или слияние в `main` запускает `.github/workflows/release.yml`:
+- job `version` для push в `main` даёт preview `0.2-preview.<run_number>` и тег `v0.2-preview.<run_number>` (prerelease); тег `vX.Y.Z` (только на текущем `HEAD` main) и ручной `workflow_dispatch` дают заданный/стабильный релиз (`--latest` для stable, `--prerelease` для версии с `-`); для Android — `versionName` (`X.Y.Z` или `0.2.N`) и `versionCode = GITHUB_RUN_NUMBER`;
+- job `verify` (Ubuntu, `check.sh --restore`, `NARDY_STRENGTH=1`) прогоняет сборку, тесты, `--smoke`, `--render`; `publish`, `android`, `release` без него не стартуют;
+- `publish` собирает self-contained архивы Desktop (`win-x64`, `linux-x64`, `osx-arm64`, `osx-x64`) с `-p:Version=<версия>`, подписывает exe и установщик Windows и гоняет `--smoke` (кроме `osx-x64`); проверяет сертификат и штамп времени Authenticode;
+- `android` без всех четырёх секретов падает (отладочный ключ в релизе запрещён), восстанавливает `libonnxruntime.so` из полного `Microsoft.ML.OnnxRuntime`, собирает Release с постоянным ключом и проверяет APK: `apksigner`, закреплённый SHA-256 `015fe306…b0aa`, `aapt2` `versionName`/`versionCode`, 4 модели и `libonnxruntime.so` для двух ABI;
+- `release` формирует `update.json`, подписывает GPG все `NardyEngine-*`, `SHA256SUMS.txt` и `update.json`, создаёт GitHub Release со всеми ассетами; `latest/update.json` обновляется только для стабильного релиза. Порядок — `docs/release-checklist.md`, ограничения — `docs/08-known-issues.md`.
 
 **CI.** `.github/workflows/ci.yml`: push в `main` и pull request — `check.ps1`/`check.sh` на Windows/Ubuntu (сборка, тесты по проектам, `--smoke`, `--render`), отдельный Android-job с тем же восстановлением `NativeLibs` и без `continue-on-error`. Тесты в `check.ps1`/`check.sh` запускаются по проектам отдельно (`Nardy.Tests`, `Nardy.App.Tests`), чтобы не ловить гонку таймаута 60 с при запуске по решению.
 

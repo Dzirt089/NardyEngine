@@ -17,7 +17,12 @@ NuGet/
 **/AvaloniaUI/BuildServices/
 
 # Модели wildbg (CC0 1.0) хранятся в git для воспроизводимости CI и релизов.
-# Отладочный ключ подписи Android (D-024)
+# Отладочный ключ подписи Android (D-024) и любые закрытые ключи подписи
 src/Nardy.App.Android/Xamarin/
+*.pfx
+*.p12
+*.jks
+*.keystore
+*.snk
 # Native ONNX Runtime for Android (D-026), 33 MB, see docs/05-development.md
 src/Nardy.App.Android/NativeLibs/

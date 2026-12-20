@@ -39,7 +39,7 @@ dotnet build src\Nardy.App.Android -c Release -m:1 `
 
 ## 1. Desktop
 
-Все Desktop-артефакты подписываются в `.github/workflows/release.yml` (джоб `publish` и финальный джоб `release`).
+Все Desktop-артефакты подписываются в `.github/workflows/release.yml` (джоб `publish` и финальный джоб `release`). В Go-Engine (`D:\Harness\Work-1\Go-Engine`) Desktop-подписи нет вовсе, поэтому схема NardyEngine остаётся полнее; в DnsManager (`D:\Projects\DnsManager`) Windows-приложение подписывается удалённо через SignPath Foundation — это рекомендуемый путь для NardyEngine, когда будет заведён проект в SignPath и добавлены секреты (`SIGNPATH_API_TOKEN`, ID организации/проекта/политики), чтобы убрать предупреждение SmartScreen.
 
 - **Windows.** `Nardy.App.Desktop.exe` в публикации и установщик `NardyEngine-Setup-<тег>.exe` подписываются Authenticode
   (`signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256`) самоподписанным сертификатом кода
@@ -49,13 +49,18 @@ dotnet build src\Nardy.App.Android -c Release -m:1 `
   (SHA-1 отпечаток `F67DDBF60A8811FCB08C0B3B9FA5D80952C8B007`). Проверка: `Get-AuthenticodeSignature <файл>` должен
   показать `SignerCertificate` с этим субъектом и штамп времени; `Status` будет `UnknownError`, пока сертификат
   не добавлен в доверенные (это ожидаемо для самоподписанного сертификата, SmartScreen тоже предупредит).
-  Для замены на сертификат удостоверяющего центра достаточно обновить те же два секрета — workflow менять не нужно.
+  Workflow проверяет наличие `SignerCertificate`, штамп времени (`TimeStamperCertificate`) и допустимый статус
+  (`Valid` для УЦ или `UnknownError` для самоподписанного). Для замены на сертификат удостоверяющего центра достаточно
+  обновить те же два секрета — workflow менять не нужно. Для бесплатной OSS-подписи через SignPath Foundation
+  (как в DnsManager) нужен отдельный проект SignPath и токен; схема подключения — `Submit-SigningRequest` из
+  `D:\Projects\DnsManager\.github\workflows\release.yml`.
 - **macOS.** В шаге «Архив» собирается `Nardy Engine.app`, затем выполняется ad-hoc подпись
   `codesign --force --deep --sign - "Nardy Engine.app"` и проверка `codesign --verify --deep --strict --verbose=2`.
   Сертификата Apple Developer ID и нотаризации нет: Gatekeeper предупредит при первом запуске, но подпись бандла
   целостна и проверяема. При появлении Developer ID подпись заменяется на него без изменения структуры релиза.
-- **Linux.** В финальном джобе `release` для всех `NardyEngine-*` создаются detached-подписи GPG `.asc`,
-  а также `SHA256SUMS.txt` и `SHA256SUMS.txt.asc`. Ключ подписи — Ed25519
+  Ограничение зафиксировано в `docs/08-known-issues.md`.
+- **Linux.** В финальном джобе `release` для всех `NardyEngine-*`, а также `update.json` создаются detached-подписи
+  GPG `.asc`, `SHA256SUMS.txt` и `SHA256SUMS.txt.asc`. Ключ подписи — Ed25519
   `D3AA130DB087B1C467BAFC60023341CF29F8BC1D` («Nardy Engine Release Signing <release@nardyengine.local>»),
   публичная часть — `packaging/nardy-release-key.asc`, приватная и пароль — в секретах `GPG_PRIVATE_KEY` и
   `GPG_PASSPHRASE` (резервная копия в `D:\Harness\Work\NardyEngine-keys\gpg\`). Проверка:
@@ -73,7 +78,12 @@ dotnet build src\Nardy.App.Android -c Release -m:1 `
 |---|---|---|
 | Локальная Release-сборка | проектный отладочный `src/Nardy.App.Android/Xamarin/Mono for Android/debug.keystore` (alias `androiddebugkey`, пароли `android`) | `Nardy.App.Android.csproj`: условие `Configuration == Release and Exists(...)` выставляет `AndroidKeyStore=true`, `AndroidSigningKeyStore`, `AndroidSigningKeyAlias`, `AndroidSigningKeyPass`, `AndroidSigningStorePass` |
 | CI-релиз с секретами | постоянный релизный ключ из секретов репозитория | `.github/workflows/release.yml`, джоб `android`: ключ восстанавливается из `ANDROID_KEYSTORE_BASE64` в `$RUNNER_TEMP/release.keystore`, параметры `-p:AndroidKeyStore=true -p:AndroidSigningKeyStore=...` перекрывают проектные |
-| CI-релиз без секретов | проектный отладочный ключ | джоб `android` пишет предупреждение в аннотацию шага и собирает с проектной подписью; такой APK годится только для проверки, не для магазина |
+| CI-релиз без секретов | — | джоб `android` падает с ошибкой: релизный APK без постоянного ключа не собирается (этап 29, по образцу Go-Engine) |
+
+После сборки джоб `android` проверяет `apksigner verify --print-certs`, закреплённый SHA-256 сертификата
+`015fe30682a0e146548921c1128eed519295308c4eabab9fca8dababe7d2b0aa`, `aapt2 dump badging` (`versionName`/`versionCode`)
+и наличие четырёх моделей и `libonnxruntime.so` для `arm64-v8a` и `armeabi-v7a` внутри APK. Закрытые форматы
+`*.pfx`, `*.p12`, `*.jks`, `*.keystore`, `*.snk` перечислены в `.gitignore`.
 
 Параметры командной строки MSBuild главнее свойств проекта: `dotnet build src/Nardy.App.Android -c Release -m:1`
 с `-p:AndroidKeyStore=true -p:AndroidSigningKeyStore=<путь> -p:AndroidSigningKeyAlias=<alias> -p:AndroidSigningKeyPass=<пароль> -p:AndroidSigningStorePass=<пароль>` подписывает постоянным ключом.

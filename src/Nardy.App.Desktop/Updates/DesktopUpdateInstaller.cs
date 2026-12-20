@@ -16,7 +16,7 @@ public sealed class DesktopUpdateInstaller : IUpdateInstaller
             var arm = RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
             if (OperatingSystem.IsWindows())
             {
-                return arm ? "win-arm64" : "win-x64";
+                return "win-x64";
             }
 
             if (OperatingSystem.IsMacOS())
@@ -26,7 +26,7 @@ public sealed class DesktopUpdateInstaller : IUpdateInstaller
 
             if (OperatingSystem.IsLinux())
             {
-                return arm ? "linux-arm64" : "linux-x64";
+                return "linux-x64";
             }
 
             return "unknown";

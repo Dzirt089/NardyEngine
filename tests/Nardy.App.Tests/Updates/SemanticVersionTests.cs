@@ -10,6 +10,7 @@ public sealed class SemanticVersionTests
     [InlineData("0.3", "0.2-preview.99")]
     [InlineData("0.2.1", "0.2")]
     [InlineData("0.2", "0.2-preview")]
+    [InlineData("0.2.0", "0.2-preview.99")]
     public void Более_новая_версия_больше(string leftText, string rightText)
     {
         var left = AppSemanticVersion.Parse(leftText).Value;

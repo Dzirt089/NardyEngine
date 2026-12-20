@@ -25,7 +25,7 @@ public sealed class ProductionTests
     [Fact]
     public void Версия_приложения_берётся_из_сборки()
     {
-        Assert.Equal("Версия 0.2-preview", AppVersion.Display);
+        Assert.Equal("Версия 0.2.0", AppVersion.Display);
     }
 
     [Fact]
@@ -147,8 +147,69 @@ public sealed class ProductionTests
         var workflow = RepoFile(".github/workflows/release.yml");
 
         Assert.All(
-            new[] { "tools/make-update-manifest.py", "gh release upload latest update.json", "gh release create latest update.json" },
+            new[]
+            {
+                "tools/make-update-manifest.py", "if: needs.version.outputs.prerelease == 'false'",
+                "dist/update.json.asc", "gh release upload latest", "--clobber",
+            },
             token => Assert.Contains(token, workflow));
+    }
+
+    [Fact]
+    public void Релизный_workflow_сначала_прогоняет_тесты()
+    {
+        var workflow = RepoFile(".github/workflows/release.yml");
+
+        Assert.All(
+            new[]
+            {
+                "verify:", "bash ./check.sh --restore", "NARDY_STRENGTH: '1'",
+                "needs: [version, verify]", "должен быть формата vX.Y.Z", "текущий HEAD main",
+            },
+            token => Assert.Contains(token, workflow));
+    }
+
+    [Fact]
+    public void Релизный_workflow_не_подписывает_Android_отладочным_ключом()
+    {
+        var workflow = RepoFile(".github/workflows/release.yml");
+
+        Assert.All(
+            new[]
+            {
+                "ANDROID_KEYSTORE_BASE64", "EXPECTED_CERT_SHA256", "apksigner",
+                "aapt2", "versionName APK не равен", "assets/Models/long.onnx", "lib/arm64-v8a/libonnxruntime.so",
+            },
+            token => Assert.Contains(token, workflow));
+        Assert.DoesNotContain("APK подписан отладочным ключом", workflow);
+    }
+
+    [Fact]
+    public void Релизный_workflow_проверяет_штамп_времени_Windows()
+    {
+        var workflow = RepoFile(".github/workflows/release.yml");
+
+        Assert.Contains("TimeStamperCertificate", workflow);
+        Assert.Contains("UnknownError", workflow);
+    }
+
+    [Fact]
+    public void Установщик_обновлений_знает_только_публикуемые_платформы()
+    {
+        var code = RepoFile("src/Nardy.App.Desktop/Updates/DesktopUpdateInstaller.cs");
+
+        Assert.DoesNotContain("win-arm64", code);
+        Assert.DoesNotContain("linux-arm64", code);
+        Assert.Contains("\"win-x64\"", code);
+        Assert.Contains("\"linux-x64\"", code);
+    }
+
+    [Fact]
+    public void Закрытые_ключи_игнорируются_git()
+    {
+        var ignore = RepoFile(".gitignore");
+
+        Assert.All(new[] { "*.pfx", "*.p12", "*.jks", "*.keystore" }, token => Assert.Contains(token, ignore));
     }
 
     [Fact]
@@ -193,7 +254,7 @@ public sealed class ProductionTests
         var workflow = RepoFile(".github/workflows/release.yml");
 
         Assert.All(
-            new[] { ">0.2</ApplicationDisplayVersion>", ">2</ApplicationVersion>" },
+            new[] { ">0.2.0</ApplicationDisplayVersion>", ">2</ApplicationVersion>" },
             token => Assert.Contains(token, project));
         // В манифесте версии не заданы: их подставляет сборка из ApplicationVersion/ApplicationDisplayVersion,
         // а CI переопределяет их параметрами -p: (иначе жёсткие атрибуты манифеста перекрывали бы параметры).
