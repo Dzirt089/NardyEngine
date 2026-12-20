@@ -24,6 +24,7 @@ public sealed partial class MainViewModel
     private BoardStyleOption _selectedBoardStyle = new(BoardStyle.Wood, BoardStyleTitles[BoardStyle.Wood]);
     private AnimationSpeedOption _selectedAnimationSpeed = new(AnimationSpeed.Normal, SpeedTitles[AnimationSpeed.Normal]);
     private bool _showPointNumbers = true;
+    private bool _showOpponentArrows = true;
     private bool _soundEnabled = true;
     private bool _vibrationEnabled = true;
     private bool _feedbackSynced;
@@ -82,6 +83,23 @@ public sealed partial class MainViewModel
         }
     }
 
+    /// <summary>
+    /// Показывать стрелки хода соперника: после хода компьютера или второго игрока на доске остаются стрелки
+    /// последнего хода. Сохраняется в настройках; в сетевой партии стрелки не показываются всегда.
+    /// </summary>
+    public bool ShowOpponentArrows
+    {
+        get => _showOpponentArrows;
+        set
+        {
+            if (SetProperty(ref _showOpponentArrows, value))
+            {
+                SaveSettings();
+                Refresh();
+            }
+        }
+    }
+
     /// <summary>Звук сигналов. Сохраняется в настройках.</summary>
     public bool SoundEnabled
     {
@@ -114,7 +132,7 @@ public sealed partial class MainViewModel
     /// <summary>Платформа умеет вибрацию: показывать переключатель «Вибрация».</summary>
     public bool HasVibrationOption => _feedback.SupportsVibration;
 
-    private IReadOnlyList<HintArrow> OpponentArrows => IsNetworkGame
+    private IReadOnlyList<HintArrow> OpponentArrows => !_showOpponentArrows || IsNetworkGame
         ? Array.Empty<HintArrow>()
         : IsFriendGame
             ? (_lastMover is null ? Array.Empty<HintArrow>() : _lastMoveArrows.ToList().AsReadOnly())
@@ -143,6 +161,7 @@ public sealed partial class MainViewModel
         var speed = ResolveName(stored.AnimationSpeed, "скорость анимаций", AnimationSpeed.Normal);
         _selectedAnimationSpeed = AnimationSpeeds.First(option => option.Speed == speed);
         _showPointNumbers = !stored.HidePointNumbers;
+        _showOpponentArrows = !stored.HideOpponentArrows;
         _soundEnabled = !stored.Mute;
         _vibrationEnabled = !stored.NoVibration;
     }
@@ -152,6 +171,7 @@ public sealed partial class MainViewModel
         BoardStyle = _selectedBoardStyle.Style.Name,
         AnimationSpeed = _selectedAnimationSpeed.Speed.Name,
         HidePointNumbers = !_showPointNumbers,
+        HideOpponentArrows = !_showOpponentArrows,
         Mute = !_soundEnabled,
         NoVibration = !_vibrationEnabled,
     };

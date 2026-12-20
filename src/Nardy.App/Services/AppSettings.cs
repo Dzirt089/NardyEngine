@@ -37,6 +37,12 @@ public sealed record AppSettings(string? Variant, string? Level, string? HumanCo
     /// <summary>Скрыть номера пунктов; по умолчанию номера видны.</summary>
     public bool HidePointNumbers { get; init; }
 
+    /// <summary>
+    /// Не показывать стрелки хода соперника; по умолчанию стрелки показаны (этап 27).
+    /// Старые файлы без поля читаются как <see langword="false"/>.
+    /// </summary>
+    public bool HideOpponentArrows { get; init; }
+
     /// <summary>Выключить звук; по умолчанию звук включён.</summary>
     public bool Mute { get; init; }
 

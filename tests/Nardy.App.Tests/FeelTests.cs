@@ -169,6 +169,50 @@ public sealed class FeelTests
     }
 
     [Fact]
+    public void Стрелки_хода_соперника_по_умолчанию_показаны()
+    {
+        Assert.True(Fixture().ViewModel.ShowOpponentArrows);
+    }
+
+    [Fact]
+    public async Task Выключенная_настройка_скрывает_стрелки_соперника_и_возвращает_их()
+    {
+        var fixture = Fixture();
+        fixture.PlayHumanTurn();
+        for (var attempt = 0; attempt < 600 && fixture.ViewModel.Game.CurrentPlayer != PlayerColor.White; attempt++)
+        {
+            await fixture.Dispatcher.WaitForPostAsync(Wait);
+            fixture.Dispatcher.RunAll();
+        }
+
+        Assert.NotEmpty(fixture.ViewModel.Board.OpponentArrows);
+
+        fixture.ViewModel.ShowOpponentArrows = false;
+        Assert.Empty(fixture.ViewModel.Board.OpponentArrows);
+
+        fixture.ViewModel.ShowOpponentArrows = true;
+        Assert.NotEmpty(fixture.ViewModel.Board.OpponentArrows);
+    }
+
+    [Fact]
+    public void Выключенные_стрелки_соперника_сохраняются()
+    {
+        var store = ManualStore();
+        Fixture(settings: store).ViewModel.ShowOpponentArrows = false;
+
+        Assert.True(store.Load().Value.HideOpponentArrows);
+    }
+
+    [Fact]
+    public void Выключенные_стрелки_соперника_читаются_из_настроек()
+    {
+        var store = ManualStore();
+        store.Save(store.Load().Value with { HideOpponentArrows = true });
+
+        Assert.False(Fixture(settings: store).ViewModel.ShowOpponentArrows);
+    }
+
+    [Fact]
     public void Стрелки_в_один_ряд_получают_разные_изгибы()
     {
         var arrows = new[] { new HintArrow(6, 3), new HintArrow(8, 3) };
