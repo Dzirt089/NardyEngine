@@ -40,6 +40,6 @@
 
 ### Task 3: Проверка и выпуск
 
-- [ ] Шаг 1: `.\check.ps1 -Incremental` — сборка 0/0, тесты, `SMOKE: OK`, `--render`.
-- [ ] Шаг 2: живой Desktop: настройки, подсказки, выключение/включение стрелок; Android Release — вид настроек и Android-сборка.
-- [ ] Шаг 3: обновить `DECISIONS.md` (D-034), план, коммит; пуш `main`, CI/Release зелёные.
+- [x] Шаг 1: `.\check.ps1 -Incremental` — сборка 0/0, тесты, `SMOKE: OK`, `--render`.
+- [x] Шаг 2: живой Desktop: настройки, подсказки, выключение/включение стрелок; Android Release — вид настроек и Android-сборка.
+- [x] Шаг 3: обновить `DECISIONS.md` (D-034), план, коммит; пуш `main`, CI/Release зелёные.
