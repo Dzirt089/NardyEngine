@@ -358,9 +358,9 @@ jobs:
             exit 1
           fi
           badging="$("$badging_tool" dump badging "$apk")"
-          echo "$badging" | head -n 3
-          echo "$badging" | grep -q "versionCode='${ANDROID_VERSION_CODE}'" || { echo "::error::versionCode APK не равен ${ANDROID_VERSION_CODE}"; exit 1; }
-          echo "$badging" | grep -q "versionName='${ANDROID_VERSION_NAME}'" || { echo "::error::versionName APK не равен ${ANDROID_VERSION_NAME}"; exit 1; }
+          head -n 3 <<< "$badging"
+          grep -q "versionCode='${ANDROID_VERSION_CODE}'" <<< "$badging" || { echo "::error::versionCode APK не равен ${ANDROID_VERSION_CODE}"; exit 1; }
+          grep -q "versionName='${ANDROID_VERSION_NAME}'" <<< "$badging" || { echo "::error::versionName APK не равен ${ANDROID_VERSION_NAME}"; exit 1; }
           listing="$(unzip -l "$apk")"
           for asset in \
             assets/Models/short-wildbg.onnx \
@@ -369,7 +369,8 @@ jobs:
             assets/Models/long.onnx \
             lib/arm64-v8a/libonnxruntime.so \
             lib/armeabi-v7a/libonnxruntime.so; do
-            if ! echo "$listing" | grep -q " ${asset}$"; then
+            # here-string, а не echo | grep -q: при pipefail ранний выход grep даёт SIGPIPE и ложный «файла нет».
+            if ! grep -q " ${asset}$" <<< "$listing"; then
               echo "::error::В APK отсутствует ${asset}"
               exit 1
             fi
