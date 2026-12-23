@@ -82,14 +82,8 @@
       <!-- Настройки те же, что в шторке арены; кнопка «Новая партия» там скрыта вне арены. -->
       <local:SettingsSheet />
 
-      <Border Classes="menu-card">
-        <StackPanel Spacing="6">
-          <TextBlock Classes="menu-section" Text="О программе" />
-          <TextBlock Classes="menu-note" Text="Nardy Engine — короткие и длинные нарды на C# и .NET 8. Игра идёт офлайн; проверка обновлений и партия по Wi-Fi используют сеть. Аккаунт, реклама и покупки не нужны." />
-          <TextBlock Classes="menu-note" Text="{Binding VersionText}" />
-          <TextBlock Classes="menu-note" Text="Лицензия MIT. Лицензии библиотек и моделей — в THIRD-PARTY-NOTICES.md." />
-        </StackPanel>
-      </Border>
+      <Button Content="О программе" Command="{Binding OpenAboutCommand}" Classes="menu-action"
+              AutomationProperties.Name="О программе" />
 
       <Button Content="Выход" Command="{Binding ExitCommand}" IsVisible="{Binding CanExit}" Classes="menu-action"
               AutomationProperties.Name="Выход" />

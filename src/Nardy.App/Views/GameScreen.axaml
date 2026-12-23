@@ -319,6 +319,9 @@
     <!-- Меню приложения (спека 24): настройки, «О программе», выход. -->
     <local:MenuView IsVisible="{Binding IsMenuOpen}" />
 
+    <!-- Окно «О программе» (спека 33): версия, обновления и ссылка на последний релиз. -->
+    <local:AboutView IsVisible="{Binding IsAboutOpen}" />
+
     <!-- Экран-арена (спека 16, §4, D-021). Строки и колонки для портрета и широкого экрана задаёт GameScreen.axaml.cs. -->
     <Grid x:Name="Arena" IsVisible="{Binding IsArenaOpen}" RowDefinitions="56,64,*,76" ColumnDefinitions="*,0">
 

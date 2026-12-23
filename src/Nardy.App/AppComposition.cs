@@ -40,6 +40,7 @@ public static class AppComposition
         services.TryAddSingleton<ILocalAddressProvider, DefaultLocalAddressProvider>();
         services.TryAddSingleton<IPlayerNameProvider, DefaultPlayerNameProvider>();
         services.TryAddSingleton<IUpdateInstaller, NullUpdateInstaller>();
+        services.TryAddSingleton<ILinkSharer, NullLinkSharer>();
         services.TryAddSingleton<IUpdateService>(sp =>
         {
             var http = sp.GetRequiredService<HttpClient>();

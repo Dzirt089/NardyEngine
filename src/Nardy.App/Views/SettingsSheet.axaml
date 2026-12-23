@@ -234,22 +234,5 @@
         </Border>
       </StackPanel>
     </Border>
-
-    <!-- Обновления (спека 26): ручная проверка и статус; сам баннер доступного обновления показывается поверх экранов. -->
-    <Border Classes="settings-card" Margin="0,0,8,8">
-      <StackPanel Spacing="8">
-        <TextBlock Text="Обновления" Classes="section" />
-        <TextBlock x:Name="UpdateStatus" Text="{Binding UpdateStatusText}" Classes="note" />
-        <TextBlock Text="{Binding UpdateErrorText}" IsVisible="{Binding HasUpdateError}" Classes="note" />
-        <UniformGrid Columns="2" ColumnSpacing="8" RowSpacing="8">
-          <Button Content="Проверить обновления" Command="{Binding CheckUpdatesCommand}" Classes="action"
-                  AutomationProperties.Name="Проверить обновления" />
-          <Button Content="{Binding UpdateActionText}" Command="{Binding UpdateActionCommand}" IsVisible="{Binding CanUpdateAction}"
-                  Classes="action primary" AutomationProperties.Name="{Binding UpdateActionText}" />
-        </UniformGrid>
-        <ProgressBar Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Height="6" IsVisible="{Binding IsUpdateDownloading}"
-                     AutomationProperties.Name="Загрузка обновления" />
-      </StackPanel>
-    </Border>
   </WrapPanel>
 </UserControl>

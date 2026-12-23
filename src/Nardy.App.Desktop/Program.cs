@@ -5,6 +5,7 @@ using Nardy.App.Desktop;
 using Nardy.App.Desktop.Diagnostics;
 using Nardy.App.Desktop.Feedback;
 using Nardy.App.Desktop.Logging;
+using Nardy.App.Desktop.Services;
 using Nardy.App.Desktop.Updates;
 using Nardy.App.Services;
 using Nardy.App.Services.Updates;
@@ -79,6 +80,7 @@ internal static class Program
                 EvaluatorSetup.Create(baseDirectory, TextWriter.Null, sp.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(EvaluatorSetup))));
             services.AddSingleton<IGameFeedback, WindowsSoundFeedback>();
             services.AddSingleton<IUpdateInstaller, DesktopUpdateInstaller>();
+            services.AddSingleton<ILinkSharer, DesktopLinkSharer>();
             services.AddSingleton<IWindowPlacementStore>(sp =>
                 new WindowPlacementStore(Path.Combine(dataDirectory, WindowFile), sp.GetRequiredService<ILogger<WindowPlacementStore>>()));
         });

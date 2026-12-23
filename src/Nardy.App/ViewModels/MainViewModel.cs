@@ -110,6 +110,7 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <param name="time">Часы приложения (время записи партий).</param>
     /// <param name="feedback">Звук и вибрация платформы.</param>
     /// <param name="updates">Сервис проверки и установки обновлений.</param>
+    /// <param name="linkSharer">Передача ссылки на последний релиз.</param>
     /// <param name="network">Сервис локальной игры по Wi-Fi.</param>
     /// <param name="playerNames">Имя игрока для объявлений в Wi-Fi-игре.</param>
     /// <param name="logger">Журнал.</param>
@@ -124,6 +125,7 @@ public sealed partial class MainViewModel : ViewModelBase
         TimeProvider time,
         IGameFeedback feedback,
         IUpdateService updates,
+        ILinkSharer linkSharer,
         ILanGameService network,
         IPlayerNameProvider playerNames,
         ILogger<MainViewModel> logger)
@@ -131,11 +133,13 @@ public sealed partial class MainViewModel : ViewModelBase
         ArgumentNullException.ThrowIfNull(history);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(updates);
+        ArgumentNullException.ThrowIfNull(linkSharer);
         ArgumentNullException.ThrowIfNull(network);
         ArgumentNullException.ThrowIfNull(playerNames);
         _history = history;
         _time = time;
         _updates = updates;
+        _linkSharer = linkSharer;
         _network = network;
         _playerNames = playerNames;
         SubscribeNetwork();

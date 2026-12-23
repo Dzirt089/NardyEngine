@@ -15,6 +15,7 @@ public sealed class LayoutTests
     private const string Lobby = "src/Nardy.App/Views/LobbyView.axaml";
     private const string Home = "src/Nardy.App/Views/HomeView.axaml";
     private const string Menu = "src/Nardy.App/Views/MenuView.axaml";
+    private const string About = "src/Nardy.App/Views/AboutView.axaml";
     private const string Settings = "src/Nardy.App/Views/SettingsSheet.axaml";
     private const string Details = "src/Nardy.App/Views/DetailsSheet.axaml";
     private const double Precision = 0.001;
@@ -67,6 +68,7 @@ public sealed class LayoutTests
                 "<local:HomeView", "IsVisible=\"{Binding IsHomeOpen}\"",
                 "<local:LobbyView", "IsVisible=\"{Binding IsLobbyOpen}\"",
                 "<local:MenuView", "IsVisible=\"{Binding IsMenuOpen}\"",
+                "<local:AboutView", "IsVisible=\"{Binding IsAboutOpen}\"",
                 "x:Name=\"Arena\"", "IsVisible=\"{Binding IsArenaOpen}\"",
             },
             token => Assert.Contains(token, view));
@@ -88,13 +90,30 @@ public sealed class LayoutTests
     }
 
     [Fact]
-    public void Меню_показывает_настройки_версию_и_выход()
+    public void Меню_показывает_настройки_о_программе_и_выход()
     {
         var menu = ReadRepoFile(Menu);
 
         Assert.All(
-            new[] { "SettingsSheet", "VersionText", "ExitCommand", "OpenHomeCommand", "О программе", "CanExit" },
+            new[] { "SettingsSheet", "OpenAboutCommand", "ExitCommand", "OpenHomeCommand", "О программе", "CanExit" },
             token => Assert.Contains(token, menu));
+        Assert.All(
+            new[] { "VersionText", "Обновления", "CheckUpdatesCommand", "UpdateStatus", "UpdateActionCommand" },
+            token => Assert.DoesNotContain(token, menu));
+    }
+
+    [Fact]
+    public void Окно_о_программе_показывает_версию_обновления_и_ссылку_на_релиз()
+    {
+        var about = ReadRepoFile(About);
+
+        Assert.All(
+            new[]
+            {
+                "OpenMenuCommand", "VersionText", "Обновления", "CheckUpdatesCommand", "UpdateStatus", "UpdateActionCommand",
+                "UpdateProgress", "LatestReleaseUrl", "ShareReleaseLinkCommand", "ReleaseLinkStatusText",
+            },
+            token => Assert.Contains(token, about));
     }
 
     [Fact]
@@ -242,10 +261,10 @@ public sealed class LayoutTests
         var sheet = ReadRepoFile(Settings);
 
         Assert.All(
-            new[] { "Levels", "Themes", "ReduceMotion", "Content=\"Новая партия\"", "NewGameCommand", "Обновления", "CheckUpdatesCommand", "UpdateStatus", "UpdateActionCommand" },
+            new[] { "Levels", "Themes", "ReduceMotion", "Content=\"Новая партия\"", "NewGameCommand" },
             token => Assert.Contains(token, sheet));
         Assert.All(
-            new[] { "SelectedVariant", "Colors", "HumanColor", "OpeningRoll", "Разыгрывать первый ход", "LevelMechanismText", "ориентир сложности по шкале ЕВСК", "ModelStatusText", "ModelHint" },
+            new[] { "SelectedVariant", "Colors", "HumanColor", "OpeningRoll", "Разыгрывать первый ход", "LevelMechanismText", "ориентир сложности по шкале ЕВСК", "ModelStatusText", "ModelHint", "Обновления", "CheckUpdatesCommand", "UpdateStatus", "UpdateActionCommand" },
             token => Assert.DoesNotContain(token, sheet));
     }
 

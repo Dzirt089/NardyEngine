@@ -67,6 +67,19 @@ public sealed class HomeNavigationTests
     }
 
     [Fact]
+    public void Команда_о_программе_открывает_окно_и_возвращает_в_меню()
+    {
+        var viewModel = Model();
+        viewModel.OpenMenuCommand.Execute(null);
+
+        viewModel.OpenAboutCommand.Execute(null);
+        var opened = viewModel.IsAboutOpen && !viewModel.IsMenuOpen && !viewModel.IsHomeOpen && !viewModel.IsArenaOpen;
+
+        viewModel.OpenMenuCommand.Execute(null);
+        Assert.True(opened && viewModel.IsMenuOpen && !viewModel.IsAboutOpen);
+    }
+
+    [Fact]
     public void Партия_с_другом_запоминает_режим_после_игры()
     {
         var viewModel = Model();

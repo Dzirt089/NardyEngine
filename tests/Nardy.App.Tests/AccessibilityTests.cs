@@ -15,6 +15,7 @@ public sealed class AccessibilityTests
         "src/Nardy.App/Views/HomeView.axaml",
         "src/Nardy.App/Views/LobbyView.axaml",
         "src/Nardy.App/Views/MenuView.axaml",
+        "src/Nardy.App/Views/AboutView.axaml",
         "src/Nardy.App/Views/SettingsSheet.axaml",
         "src/Nardy.App/Views/DetailsSheet.axaml",
         "src/Nardy.App/Views/MainWindow.axaml",

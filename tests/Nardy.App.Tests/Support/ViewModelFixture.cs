@@ -20,6 +20,7 @@ internal sealed class ViewModelFixture
     /// <param name="time">Часы; по умолчанию — системные.</param>
     /// <param name="feedback">Звук и вибрация; по умолчанию — без отклика.</param>
     /// <param name="playerNames">Имя игрока в Wi-Fi-игре; по умолчанию — как на Desktop.</param>
+    /// <param name="linkSharer">Передача ссылки на релиз; по умолчанию — заглушка.</param>
     public ViewModelFixture(
         int seed,
         IEvaluatorProvider? evaluators = null,
@@ -31,6 +32,7 @@ internal sealed class ViewModelFixture
         bool autoColorDraw = true,
         PlayerColor? forceHumanColor = null,
         IUpdateService? updateService = null,
+        ILinkSharer? linkSharer = null,
         ILanGameService? networkService = null,
         IPlayerNameProvider? playerNames = null)
     {
@@ -49,6 +51,7 @@ internal sealed class ViewModelFixture
             time ?? TimeProvider.System,
             feedback ?? new NullGameFeedback(),
             updateService ?? new StubUpdateService(),
+            linkSharer ?? new StubLinkSharer(),
             networkService ?? new FakeLanGameService(),
             playerNames ?? new DefaultPlayerNameProvider(),
             NullLogger<MainViewModel>.Instance);

@@ -196,6 +196,7 @@ public sealed class MainActivity : AvaloniaMainActivity
             services.AddSingleton<IPlayerNameProvider, AndroidPlayerNameProvider>();
             services.AddSingleton<ILocalAddressProvider>(_ => new AndroidLocalAddressProvider(ApplicationContext!));
             services.AddSingleton<IUpdateInstaller>(_ => new AndroidUpdateInstaller(ApplicationContext!));
+            services.AddSingleton<ILinkSharer>(_ => new AndroidLinkSharer(ApplicationContext!, () => this));
         });
         return AppComposition.CreateAppBuilder(provider, viewModel => _viewModel = viewModel).UseAndroid();
     }

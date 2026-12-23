@@ -19,6 +19,7 @@ public sealed partial class MainViewModel
     private DelegateCommand? _openLongAiCommand;
     private DelegateCommand? _openFriendGameCommand;
     private DelegateCommand? _openMenuCommand;
+    private DelegateCommand? _openAboutCommand;
     private DelegateCommand? _openHomeCommand;
     private DelegateCommand? _exitCommand;
 
@@ -29,6 +30,7 @@ public sealed partial class MainViewModel
         Lobby,
         NetworkLobby,
         Menu,
+        About,
     }
 
     /// <summary>Открыт главный экран с выбором режимов.</summary>
@@ -36,6 +38,9 @@ public sealed partial class MainViewModel
 
     /// <summary>Открыто меню приложения.</summary>
     public bool IsMenuOpen => _screen == AppScreen.Menu;
+
+    /// <summary>Открыто окно «О программе».</summary>
+    public bool IsAboutOpen => _screen == AppScreen.About;
 
     /// <summary>Открыта арена идущей партии.</summary>
     public bool IsArenaOpen => _screen == AppScreen.Arena;
@@ -73,6 +78,9 @@ public sealed partial class MainViewModel
     /// <summary>Команда карточки «Меню».</summary>
     public DelegateCommand OpenMenuCommand => _openMenuCommand ??= new DelegateCommand(_ => OpenMenu());
 
+    /// <summary>Команда перехода из меню в окно «О программе».</summary>
+    public DelegateCommand OpenAboutCommand => _openAboutCommand ??= new DelegateCommand(_ => OpenAbout());
+
     /// <summary>Команда возврата на главный экран.</summary>
     public DelegateCommand OpenHomeCommand => _openHomeCommand ??= new DelegateCommand(_ => OpenHome());
 
@@ -94,6 +102,9 @@ public sealed partial class MainViewModel
 
     /// <summary>Показывает меню приложения.</summary>
     public void OpenMenu() => SetScreen(AppScreen.Menu);
+
+    /// <summary>Показывает окно «О программе».</summary>
+    public void OpenAbout() => SetScreen(AppScreen.About);
 
     private void OpenAiSetup(NardyVariant variant)
     {
@@ -125,6 +136,7 @@ public sealed partial class MainViewModel
     {
         OnPropertyChanged(nameof(IsHomeOpen));
         OnPropertyChanged(nameof(IsMenuOpen));
+        OnPropertyChanged(nameof(IsAboutOpen));
         OnPropertyChanged(nameof(IsArenaOpen));
         OnPropertyChanged(nameof(IsLobbyOpen));
         OnPropertyChanged(nameof(IsNetworkLobbyOpen));

@@ -1,0 +1,121 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nardy.App.ViewModels"
+             x:Class="Nardy.App.Views.AboutView"
+             x:DataType="vm:MainViewModel"
+             Background="{DynamicResource AppWindowBackgroundBrush}">
+  <!-- Окно «О программе» (спека 33): описание, версия, обновления и ссылка на последний релиз GitHub. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.menu-title">
+      <Setter Property="FontSize" Value="28" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="Border.menu-card">
+      <Setter Property="Background" Value="{DynamicResource AppCardBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="14,12" />
+    </Style>
+    <Style Selector="TextBlock.menu-section">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.menu-note">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}" />
+    </Style>
+    <Style Selector="Button.menu-action">
+      <Setter Property="Height" Value="48" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Background" Value="{DynamicResource AppPanelBackgroundBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+    </Style>
+    <Style Selector="Button.menu-action:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppControlHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="Button.menu-action:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppControlPressedBrush}" />
+    </Style>
+    <Style Selector="Button.icon">
+      <Setter Property="Width" Value="48" />
+      <Setter Property="Height" Value="48" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppControlHoverBrush}" />
+    </Style>
+    <Style Selector="Button.icon:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppControlPressedBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel MaxWidth="640" Margin="20" Spacing="14" HorizontalAlignment="Center">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Button x:Name="AboutBackButton" Classes="icon" Command="{Binding OpenMenuCommand}" AutomationProperties.Name="Назад">
+          <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource AppPrimaryTextBrush}"
+                Data="M20,11 H7.83 L13.42,5.41 L12,4 L4,12 L12,20 L13.41,18.59 L7.83,13 H20 Z" />
+        </Button>
+        <TextBlock Grid.Column="1" Classes="menu-title" Text="О программе" VerticalAlignment="Center" Margin="6,0,0,0" />
+        <Border Grid.Column="2" Width="44" />
+      </Grid>
+
+      <Border Classes="menu-card">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="menu-section" Text="Nardy Engine" />
+          <TextBlock Classes="menu-note" Text="Короткие и длинные нарды на C# и .NET 8. Игра идёт офлайн; проверка обновлений и партия по Wi-Fi используют сеть. Аккаунт, реклама и покупки не нужны." />
+          <TextBlock Classes="menu-note" Text="{Binding VersionText}" />
+          <TextBlock Classes="menu-note" Text="Лицензия MIT. Лицензии библиотек и моделей — в THIRD-PARTY-NOTICES.md." />
+        </StackPanel>
+      </Border>
+
+      <!-- Обновления (спека 26): ручная проверка и статус; сам баннер доступного обновления показывается поверх экранов. -->
+      <Border Classes="menu-card">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="menu-section" Text="Обновления" />
+          <TextBlock x:Name="UpdateStatus" Text="{Binding UpdateStatusText}" Classes="menu-note" />
+          <TextBlock Text="{Binding UpdateErrorText}" IsVisible="{Binding HasUpdateError}" Classes="menu-note" />
+          <UniformGrid Columns="2" ColumnSpacing="8" RowSpacing="8">
+            <Button Content="Проверить обновления" Command="{Binding CheckUpdatesCommand}" Classes="menu-action"
+                    AutomationProperties.Name="Проверить обновления" />
+            <Button Content="{Binding UpdateActionText}" Command="{Binding UpdateActionCommand}" IsVisible="{Binding CanUpdateAction}"
+                    Classes="menu-action" AutomationProperties.Name="{Binding UpdateActionText}" />
+          </UniformGrid>
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Height="6" IsVisible="{Binding IsUpdateDownloading}"
+                       AutomationProperties.Name="Загрузка обновления" />
+        </StackPanel>
+      </Border>
+
+      <!-- Ссылка на последний релиз (спека 33): показывается целиком и передаётся кнопкой. -->
+      <Border Classes="menu-card">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="menu-section" Text="Последний релиз" />
+          <TextBlock Classes="menu-note" Text="Установщик и APK для скачивания — на GitHub." />
+          <TextBlock x:Name="ReleaseLinkText" Classes="menu-note" Text="{Binding LatestReleaseUrl}"
+                     Foreground="{DynamicResource AppPrimaryTextBrush}" />
+          <Button Content="Поделиться ссылкой" Command="{Binding ShareReleaseLinkCommand}" Classes="menu-action"
+                  AutomationProperties.Name="Поделиться ссылкой" />
+          <TextBlock x:Name="ReleaseLinkStatus" Text="{Binding ReleaseLinkStatusText}" IsVisible="{Binding HasReleaseLinkStatus}" Classes="menu-note" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
