@@ -93,12 +93,12 @@
           <TextBlock Classes="menu-section" Text="Обновления" />
           <TextBlock x:Name="UpdateStatus" Text="{Binding UpdateStatusText}" Classes="menu-note" />
           <TextBlock Text="{Binding UpdateErrorText}" IsVisible="{Binding HasUpdateError}" Classes="menu-note" />
-          <UniformGrid Columns="2" ColumnSpacing="8" RowSpacing="8">
+          <StackPanel Spacing="8">
             <Button Content="Проверить обновления" Command="{Binding CheckUpdatesCommand}" Classes="menu-action"
                     AutomationProperties.Name="Проверить обновления" />
             <Button Content="{Binding UpdateActionText}" Command="{Binding UpdateActionCommand}" IsVisible="{Binding CanUpdateAction}"
                     Classes="menu-action" AutomationProperties.Name="{Binding UpdateActionText}" />
-          </UniformGrid>
+          </StackPanel>
           <ProgressBar Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Height="6" IsVisible="{Binding IsUpdateDownloading}"
                        AutomationProperties.Name="Загрузка обновления" />
         </StackPanel>
