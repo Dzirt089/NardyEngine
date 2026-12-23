@@ -65,6 +65,52 @@ public sealed class BoardAnimator
 
         var previousTarget = _target;
         var previousRollId = previousTarget.RollId;
+        var movementActive = _activeStep is not null || _steps.Count > 0;
+
+        if (movementActive && snapshot.RollId == previousRollId)
+        {
+            // Тот же бросок (например, выбор следующей шашки или следующий ход дубля): доигрываем текущую очередь
+            // и добавляем только новые шаги от _target. Пересборка от _resting повторила бы уже сыгранный удар.
+            foreach (var step in BoardMotion.BuildSteps(previousTarget, snapshot))
+            {
+                _steps.Enqueue(step);
+            }
+
+            _target = snapshot;
+            if (_diceThrow is not null)
+            {
+                _diceSnapshot = snapshot;
+                Display = WithCheckersOf(WithDiceOf(snapshot, _diceSnapshot), _resting);
+            }
+
+            return;
+        }
+
+        if (movementActive && DiceRollAnimation.ShouldStart(previousRollId, snapshot.RollId, snapshot.Dice.Count))
+        {
+            // Новый бросок пришёл во время анимации движения: доигрываем её, добавляя шаги от _target,
+            // а новый бросок откладываем до последней посадки (спека 17, §3.1; спека 30).
+            var movementSnapshot = WithDiceOf(snapshot, previousTarget);
+            var additional = BoardMotion.BuildSteps(previousTarget, movementSnapshot);
+            if (additional.Count > 0)
+            {
+                foreach (var step in additional)
+                {
+                    _steps.Enqueue(step);
+                }
+
+                _target = movementSnapshot;
+                if (_diceThrow is not null)
+                {
+                    _diceSnapshot = movementSnapshot;
+                    Display = WithCheckersOf(WithDiceOf(movementSnapshot, _diceSnapshot), _resting);
+                }
+            }
+
+            _pending.Add(snapshot);
+            return;
+        }
+
         if (DiceRollAnimation.ShouldStart(previousRollId, snapshot.RollId, snapshot.Dice.Count)
             && BoardMotion.BuildSteps(_resting, snapshot).Count > 0)
         {

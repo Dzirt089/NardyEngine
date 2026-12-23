@@ -43,6 +43,38 @@ public sealed class BoardAnimatorTests
         Dice = snapshot.Dice.Select((die, index) => index == 0 ? die with { Used = true } : die).ToList().AsReadOnly(),
     };
 
+    private static BoardSnapshot HitPosition(bool afterHit, int whitePoint = 17, int? selectedPoint = null, int[]? dice = null)
+    {
+        var white = new int[Point.Count];
+        var black = new int[Point.Count];
+        if (afterHit)
+        {
+            white[whitePoint - 1] = 1;
+        }
+        else
+        {
+            white[18] = 1;
+            black[16] = 1;
+        }
+
+        var views = (dice ?? [2, 2, 2, 2]).Select(value => new DieView(value, false)).ToList().AsReadOnly();
+        return new BoardSnapshot(
+            white,
+            black,
+            0,
+            afterHit ? 1 : 0,
+            0,
+            0,
+            views,
+            selectedPoint,
+            false,
+            Array.Empty<int>(),
+            false,
+            Array.Empty<int>(),
+            true)
+        { RollId = 1, RollByHuman = true };
+    }
+
     private static int OpponentLandingMs => DiceRollAnimation.ThrowDurationMs(DieThrow.Opponent) + MotionPacing.PauseAfterDiceMs(byHuman: false);
 
     private static BoardAnimator Started(BoardSnapshot first, bool reduceMotion = false)
@@ -475,5 +507,59 @@ public sealed class BoardAnimatorTests
         animator.Advance(MotionPacing.FlightMs(byHuman: true) * 4);
 
         Assert.Same(reset, animator.Display);
+    }
+
+    [Fact]
+    public void Выбор_шашки_во_время_полёта_сбитой_шашки_не_повторяет_удар()
+    {
+        var animator = Started(HitPosition(afterHit: false));
+        var hit = HitPosition(afterHit: true);
+        animator.SetTarget(hit);
+        animator.Advance(MotionPacing.FlightMs(byHuman: true));
+        animator.Advance(MotionPacing.FlightMs(byHuman: true) / 2);
+        var beforeProgress = animator.Flight!.Progress;
+
+        animator.SetTarget(hit with { SelectedPoint = 17 });
+
+        Assert.NotNull(animator.Flight);
+        Assert.False(animator.Flight!.IsWhite);
+        Assert.Equal(FlightEndpoint.Bar, animator.Flight.To);
+        Assert.InRange(animator.Flight.Progress, beforeProgress - 0.01f, beforeProgress + 0.01f);
+    }
+
+    [Fact]
+    public void Следующий_ход_дубля_во_время_полёта_на_бар_не_повторяет_первый_удар()
+    {
+        var animator = Started(HitPosition(afterHit: false));
+        animator.SetTarget(HitPosition(afterHit: true));
+        animator.Advance(MotionPacing.FlightMs(byHuman: true));
+        var next = HitPosition(afterHit: true, whitePoint: 15, dice: [2, 2, 2]);
+
+        animator.SetTarget(next);
+
+        Assert.NotNull(animator.Flight);
+        Assert.False(animator.Flight!.IsWhite);
+        Assert.Equal(FlightEndpoint.Bar, animator.Flight.To);
+        animator.Advance(MotionPacing.FlightMs(byHuman: true) * 2);
+        Assert.Same(next, animator.Display);
+    }
+
+    [Fact]
+    public void Новый_бросок_во_время_полёта_на_бар_не_повторяет_удар_и_катит_кубики_после_посадки()
+    {
+        var animator = Started(HitPosition(afterHit: false));
+        animator.SetTarget(HitPosition(afterHit: true));
+        animator.Advance(MotionPacing.FlightMs(byHuman: true));
+        var nextRoll = HitPosition(afterHit: true, dice: [6, 2]) with { RollId = 2, RollByHuman = false };
+
+        animator.SetTarget(nextRoll);
+
+        Assert.False(animator.Flight!.IsWhite);
+        Assert.Equal(FlightEndpoint.Bar, animator.Flight.To);
+        Assert.Null(animator.DiceThrow);
+        animator.Advance(MotionPacing.FlightMs(byHuman: true));
+        Assert.Equal(DieThrow.Opponent, animator.DiceThrow!.Value.Side);
+        animator.Advance(DiceRollAnimation.ThrowDurationMs(DieThrow.Opponent) + MotionPacing.PauseAfterDiceMs(byHuman: false));
+        Assert.Same(nextRoll, animator.Display);
     }
 }
