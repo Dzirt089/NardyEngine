@@ -17,7 +17,7 @@
   <!-- Настройка партии (спека 25): вариант уже выбран карточкой главного экрана; для ИИ выбирается только уровень
        соперника. Цвет определяется розыгрышем цвета в начале партии; тема — в настройках; обучение — на главном. -->
   <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel MaxWidth="540" Margin="20,24,20,24" Spacing="14">
+    <StackPanel MaxWidth="540" Margin="20,24,20,24" Spacing="14" HorizontalAlignment="Center">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <Button x:Name="LobbyBackButton" Classes="icon" Command="{Binding OpenHomeCommand}" AutomationProperties.Name="Назад">
           <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource AppPrimaryTextBrush}"

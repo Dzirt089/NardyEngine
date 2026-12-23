@@ -16,6 +16,10 @@ namespace Nardy.App;
 public sealed partial class NardyApplication : Application
 {
     private const int ScreenProbeOffset = 20;
+    private Control? _singleView;
+
+    /// <summary>Текущий цвет системных панелей Android (фон окна активной темы).</summary>
+    public static Color CurrentSystemBarColor { get; private set; } = Color.FromRgb(0x15, 0x17, 0x1C);
 
     /// <summary>Главная модель представления; задаётся головой при создании приложения.</summary>
     public MainViewModel? MainViewModel { get; init; }
@@ -38,7 +42,8 @@ public sealed partial class NardyApplication : Application
         else if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)
         {
             // Android и другие головы без окна: тот же вид партии единственным видом приложения.
-            singleView.MainView = new GameScreen { DataContext = MainViewModel };
+            _singleView = new GameScreen { DataContext = MainViewModel };
+            singleView.MainView = _singleView;
         }
 
         if (MainViewModel is { } viewModel)
@@ -131,10 +136,19 @@ public sealed partial class NardyApplication : Application
     private void ApplyTheme(MainViewModel viewModel)
     {
         RequestedThemeVariant = viewModel.IsDarkTheme ? ThemeVariant.Dark : ThemeVariant.Light;
-        var colors = ThemeBrushes.BrushColors(BoardPalette.For(viewModel.IsDarkTheme));
+        var palette = BoardPalette.For(viewModel.IsDarkTheme);
+        var colors = ThemeBrushes.BrushColors(palette);
         foreach (var (key, color) in colors)
         {
             Resources[key] = new SolidColorBrush(color);
+        }
+
+        // Android: системные панели (статус-бар и навигация) красятся в фон окна, чтобы не оставалось белой полосы.
+        var systemBarColor = ThemeBrushes.ToColor(palette.WindowBackground);
+        CurrentSystemBarColor = systemBarColor;
+        if (_singleView is not null)
+        {
+            TopLevel.SetSystemBarColor(_singleView, new SolidColorBrush(systemBarColor));
         }
     }
 }

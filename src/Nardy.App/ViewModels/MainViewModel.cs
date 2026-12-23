@@ -1254,7 +1254,7 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         Board = BuildSnapshot();
         CurrentPlayerText = _game.Status.IsFinished ? "Партия окончена" : $"Ходят: {ColorTitles[_game.CurrentPlayer]}";
-        DiceText = _game.Dice is { } dice ? $"Кубики: {dice}" : "Кубики не брошены";
+        DiceText = _game.Dice is { } dice ? $"На кубиках: {dice}" : "Кубики ещё не брошены";
         var board = _game.Board;
         ScoreText = string.Create(
             CultureInfo.CurrentCulture,
@@ -1269,17 +1269,17 @@ public sealed partial class MainViewModel : ViewModelBase
     private void RefreshStatistics(Board board)
     {
         var variant = SelectedVariant.Variant;
-        StatsHomeText = $"Выброшено: Белые {board.HomeCount(PlayerColor.White)} · Чёрные {board.HomeCount(PlayerColor.Black)} из {Nardy.Core.Board.CheckersPerPlayer}";
-        StatsBarText = $"На баре: Белые {board.BarCount(PlayerColor.White)} · Чёрные {board.BarCount(PlayerColor.Black)}";
-        StatsHouseText = $"В домашней зоне: Белые {GameStatistics.HouseCount(board, PlayerColor.White, variant)} · Чёрные {GameStatistics.HouseCount(board, PlayerColor.Black, variant)}";
-        StatsPipText = $"Осталось пройти (пипсы): Белые {GameStatistics.PipCount(board, PlayerColor.White, variant)} · Чёрные {GameStatistics.PipCount(board, PlayerColor.Black, variant)}";
-        StatsHitsText = $"Сбито шашек: Белые {_hitsWhite} · Чёрные {_hitsBlack}";
-        StatsMovesText = $"Ходов сделано: {_movesPlayed}";
+        StatsHomeText = $"Белые {board.HomeCount(PlayerColor.White)} · Чёрные {board.HomeCount(PlayerColor.Black)} из {Nardy.Core.Board.CheckersPerPlayer}";
+        StatsBarText = $"Белые {board.BarCount(PlayerColor.White)} · Чёрные {board.BarCount(PlayerColor.Black)}";
+        StatsHouseText = $"Белые {GameStatistics.HouseCount(board, PlayerColor.White, variant)} · Чёрные {GameStatistics.HouseCount(board, PlayerColor.Black, variant)}";
+        StatsPipText = $"Белые {GameStatistics.PipCount(board, PlayerColor.White, variant)} · Чёрные {GameStatistics.PipCount(board, PlayerColor.Black, variant)}";
+        StatsHitsText = $"Белые {_hitsWhite} · Чёрные {_hitsBlack}";
+        StatsMovesText = _movesPlayed.ToString(CultureInfo.CurrentCulture);
         OpponentInfoText = IsNetworkGame
             ? $"Игра по Wi-Fi · {SelectedVariant.Title} · вы: {ColorTitles[_human]}"
             : IsFriendGame
-                ? $"Партия с другом · {SelectedVariant.Title} · Белые и Чёрные ходят по очереди на одном устройстве"
-                : $"Соперник: {SelectedLevel.Label} · {SelectedVariant.Title} · вы: {ColorTitles[_human]}";
+                ? $"Партия с другом · {SelectedVariant.Title}"
+                : $"{SelectedLevel.Label} · {SelectedVariant.Title} · вы: {ColorTitles[_human]}";
         OpponentLevelText = IsFriendGame || IsNetworkGame ? string.Empty : SelectedLevel.Level.SportsRank;
         OnPropertyChanged(nameof(IsNeuralOpponent));
         OnPropertyChanged(nameof(ModelStatusText));

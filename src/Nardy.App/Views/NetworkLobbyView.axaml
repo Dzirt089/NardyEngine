@@ -50,7 +50,7 @@
                        Classes="note" />
             <TextBlock Text="{Binding HostCodeLine}" FontSize="18" FontWeight="SemiBold"
                        Foreground="{DynamicResource AppPrimaryTextBrush}" />
-            <TextBlock Text="{Binding HostAddressLine}" FontSize="14"
+            <TextBlock Text="{Binding HostAddressLine}" FontSize="14" TextWrapping="Wrap"
                        Foreground="{DynamicResource AppPrimaryTextBrush}" />
             <Button x:Name="NetworkCancelHostButton" Content="Закрыть комнату" Command="{Binding CancelHostCommand}"
                     Classes="action" AutomationProperties.Name="Закрыть комнату" />
@@ -59,12 +59,12 @@
             <StackPanel Spacing="8">
               <TextBlock Text="{Binding PendingGuestText}" FontSize="14" FontWeight="SemiBold"
                          Foreground="{DynamicResource AppPrimaryTextBrush}" TextWrapping="Wrap" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
+              <UniformGrid Columns="2" ColumnSpacing="8">
                 <Button x:Name="NetworkAcceptGuestButton" Content="Пустить" Command="{Binding AcceptGuestCommand}"
                         Classes="action primary" AutomationProperties.Name="Пустить" />
                 <Button x:Name="NetworkRejectGuestButton" Content="Не сейчас" Command="{Binding RejectGuestCommand}"
                         Classes="action" AutomationProperties.Name="Не сейчас" />
-              </StackPanel>
+              </UniformGrid>
             </StackPanel>
           </Border>
           <TextBlock x:Name="NetworkStatus" Text="{Binding NetworkStatusText}" Classes="note" />

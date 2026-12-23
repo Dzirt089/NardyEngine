@@ -24,12 +24,22 @@ public sealed class BoardStaticLayer : IDisposable
     /// <param name="scale">Масштаб экрана: сколько пикселей в логической единице.</param>
     /// <param name="palette">Палитра темы.</param>
     /// <returns>Растровый слой размером в пикселях экрана; владеет им кэш.</returns>
-    public SKImage Get(float width, float height, float scale, BoardPalette palette)
+    public SKImage Get(float width, float height, float scale, BoardPalette palette) =>
+        Get(width, height, scale, palette, showPointNumbers: true);
+
+    /// <summary>Слой для области с учётом показа номеров пунктов (они тоже статика и кэшируются).</summary>
+    /// <param name="width">Ширина области в логических единицах.</param>
+    /// <param name="height">Высота области в логических единицах.</param>
+    /// <param name="scale">Масштаб экрана.</param>
+    /// <param name="palette">Палитра темы.</param>
+    /// <param name="showPointNumbers">Рисовать номера пунктов.</param>
+    /// <returns>Растровый слой; владеет им кэш.</returns>
+    public SKImage Get(float width, float height, float scale, BoardPalette palette, bool showPointNumbers)
     {
         ArgumentNullException.ThrowIfNull(palette);
         lock (_gate)
         {
-            return Find(width, height, scale, palette);
+            return Find(width, height, scale, palette, showPointNumbers);
         }
     }
 
@@ -38,7 +48,16 @@ public sealed class BoardStaticLayer : IDisposable
     /// <param name="width">Ширина области.</param>
     /// <param name="height">Высота области.</param>
     /// <param name="palette">Палитра темы.</param>
-    public void Draw(SKCanvas canvas, float width, float height, BoardPalette palette)
+    public void Draw(SKCanvas canvas, float width, float height, BoardPalette palette) =>
+        Draw(canvas, width, height, palette, showPointNumbers: true);
+
+    /// <summary>Копирует слой с учётом показа номеров пунктов.</summary>
+    /// <param name="canvas">Холст; масштаб экрана берётся из его матрицы.</param>
+    /// <param name="width">Ширина области.</param>
+    /// <param name="height">Высота области.</param>
+    /// <param name="palette">Палитра темы.</param>
+    /// <param name="showPointNumbers">Рисовать номера пунктов.</param>
+    public void Draw(SKCanvas canvas, float width, float height, BoardPalette palette, bool showPointNumbers)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(palette);
@@ -51,7 +70,7 @@ public sealed class BoardStaticLayer : IDisposable
         // Рисование под тем же замком, что и вытеснение: слой не освободится, пока его копируют.
         lock (_gate)
         {
-            var image = Find(width, height, scale, palette);
+            var image = Find(width, height, scale, palette, showPointNumbers);
             using var paint = new SKPaint { FilterQuality = SKFilterQuality.Medium, IsAntialias = false };
             canvas.DrawImage(image, new SKRect(0, 0, image.Width / scale, image.Height / scale), paint);
         }
@@ -77,7 +96,7 @@ public sealed class BoardStaticLayer : IDisposable
         }
     }
 
-    private SKImage Find(float width, float height, float scale, BoardPalette palette)
+    private SKImage Find(float width, float height, float scale, BoardPalette palette, bool showPointNumbers)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var pixelWidth = Math.Max(1, (int)MathF.Ceiling(width * scale));
@@ -85,7 +104,8 @@ public sealed class BoardStaticLayer : IDisposable
         for (var i = 0; i < _entries.Count; i++)
         {
             var entry = _entries[i];
-            if (entry.PixelWidth == pixelWidth && entry.PixelHeight == pixelHeight && entry.Scale == scale && entry.Palette == palette)
+            if (entry.PixelWidth == pixelWidth && entry.PixelHeight == pixelHeight && entry.Scale == scale
+                && entry.Palette == palette && entry.ShowPointNumbers == showPointNumbers)
             {
                 // Последний использованный — в конец списка: вытесняется самый давний.
                 _entries.RemoveAt(i);
@@ -94,27 +114,27 @@ public sealed class BoardStaticLayer : IDisposable
             }
         }
 
-        var image = Render(width, height, scale, pixelWidth, pixelHeight, palette);
+        var image = Render(width, height, scale, pixelWidth, pixelHeight, palette, showPointNumbers);
         if (_entries.Count == Capacity)
         {
             _entries[0].Image.Dispose();
             _entries.RemoveAt(0);
         }
 
-        _entries.Add(new Entry(pixelWidth, pixelHeight, scale, palette, image));
+        _entries.Add(new Entry(pixelWidth, pixelHeight, scale, palette, showPointNumbers, image));
         return image;
     }
 
-    private static SKImage Render(float width, float height, float scale, int pixelWidth, int pixelHeight, BoardPalette palette)
+    private static SKImage Render(float width, float height, float scale, int pixelWidth, int pixelHeight, BoardPalette palette, bool showPointNumbers)
     {
         using var surface = SKSurface.Create(new SKImageInfo(pixelWidth, pixelHeight, SKColorType.Rgba8888, SKAlphaType.Premul));
         var canvas = surface.Canvas;
         canvas.Clear(SKColors.Transparent);
         canvas.Scale(scale);
-        BoardPainter.PaintStatic(canvas, new BoardLayout(width, height), palette);
+        BoardPainter.PaintStatic(canvas, new BoardLayout(width, height), palette, showPointNumbers);
         canvas.Flush();
         return surface.Snapshot();
     }
 
-    private sealed record Entry(int PixelWidth, int PixelHeight, float Scale, BoardPalette Palette, SKImage Image);
+    private sealed record Entry(int PixelWidth, int PixelHeight, float Scale, BoardPalette Palette, bool ShowPointNumbers, SKImage Image);
 }

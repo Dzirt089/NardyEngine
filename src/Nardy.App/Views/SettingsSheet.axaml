@@ -61,12 +61,12 @@
       <Setter Property="HorizontalAlignment" Value="Stretch" />
     </Style>
     <Style Selector="Button.help">
-      <Setter Property="Width" Value="32" />
-      <Setter Property="Height" Value="32" />
-      <Setter Property="MinWidth" Value="0" />
-      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Height" Value="44" />
+      <Setter Property="MinWidth" Value="44" />
+      <Setter Property="MinHeight" Value="44" />
       <Setter Property="Padding" Value="0" />
-      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="CornerRadius" Value="22" />
       <Setter Property="HorizontalAlignment" Value="Right" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -88,9 +88,9 @@
     </Style>
   </UserControl.Styles>
 
-  <StackPanel Spacing="10">
+  <WrapPanel x:Name="Cards" Orientation="Horizontal">
     <!-- Партия -->
-    <Border Classes="settings-card">
+    <Border Classes="settings-card" Margin="0,0,8,8">
       <StackPanel Spacing="8">
         <TextBlock Text="Партия" Classes="section" />
         <Button x:Name="SheetNewGameButton" Content="Новая партия" Command="{Binding NewGameCommand}" Classes="action primary"
@@ -103,7 +103,7 @@
     </Border>
 
     <!-- Вид -->
-    <Border Classes="settings-card">
+    <Border Classes="settings-card" Margin="0,0,8,8">
       <StackPanel Spacing="8">
         <TextBlock Text="Вид" Classes="section" />
         <TextBlock Text="Тема" Classes="label" />
@@ -151,7 +151,7 @@
     </Border>
 
     <!-- Ход -->
-    <Border Classes="settings-card">
+    <Border Classes="settings-card" Margin="0,0,8,8">
       <StackPanel Spacing="8">
         <TextBlock Text="Ход" Classes="section" />
         <Border Classes="toggle-row">
@@ -175,7 +175,7 @@
     </Border>
 
     <!-- Анимация и звук -->
-    <Border Classes="settings-card">
+    <Border Classes="settings-card" Margin="0,0,8,8">
       <StackPanel Spacing="8">
         <TextBlock Text="Анимация и звук" Classes="section" />
         <TextBlock Text="Скорость анимаций" Classes="label" />
@@ -236,20 +236,20 @@
     </Border>
 
     <!-- Обновления (спека 26): ручная проверка и статус; сам баннер доступного обновления показывается поверх экранов. -->
-    <Border Classes="settings-card">
+    <Border Classes="settings-card" Margin="0,0,8,8">
       <StackPanel Spacing="8">
         <TextBlock Text="Обновления" Classes="section" />
         <TextBlock x:Name="UpdateStatus" Text="{Binding UpdateStatusText}" Classes="note" />
         <TextBlock Text="{Binding UpdateErrorText}" IsVisible="{Binding HasUpdateError}" Classes="note" />
-        <StackPanel Orientation="Horizontal" Spacing="8">
+        <UniformGrid Columns="2" ColumnSpacing="8" RowSpacing="8">
           <Button Content="Проверить обновления" Command="{Binding CheckUpdatesCommand}" Classes="action"
                   AutomationProperties.Name="Проверить обновления" />
           <Button Content="{Binding UpdateActionText}" Command="{Binding UpdateActionCommand}" IsVisible="{Binding CanUpdateAction}"
                   Classes="action primary" AutomationProperties.Name="{Binding UpdateActionText}" />
-        </StackPanel>
+        </UniformGrid>
         <ProgressBar Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Height="6" IsVisible="{Binding IsUpdateDownloading}"
                      AutomationProperties.Name="Загрузка обновления" />
       </StackPanel>
     </Border>
-  </StackPanel>
+  </WrapPanel>
 </UserControl>

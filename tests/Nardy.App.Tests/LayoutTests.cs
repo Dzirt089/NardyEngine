@@ -358,11 +358,42 @@ public sealed class LayoutTests
     }
 
     [Fact]
-    public void Android_приложение_следует_ориентации_датчика()
+    public void Android_меню_вертикальное_а_арена_горизонтальная()
     {
         var activity = ReadRepoFile("src/Nardy.App.Android/MainActivity.cs");
 
-        Assert.DoesNotContain("ScreenOrientation.Landscape", activity);
+        Assert.All(
+            new[] { "ScreenOrientation.Portrait", "ScreenOrientation.SensorLandscape", "IsArenaOpen" },
+            token => Assert.Contains(token, activity));
+    }
+
+    [Fact]
+    public void Короткий_ландшафт_отдаёт_доске_весь_экран_и_тонкие_боковые_полосы()
+    {
+        var code = ReadRepoFile(ScreenCode);
+
+        Assert.All(new[] { "ArrangeShortLandscape", "56,*,196", "SetColorDrawCompact" }, token => Assert.Contains(token, code));
+    }
+
+    [Fact]
+    public void Android_арена_открывается_на_полный_экран()
+    {
+        var activity = ReadRepoFile("src/Nardy.App.Android/MainActivity.cs");
+
+        Assert.All(new[] { "SystemUiFlags.ImmersiveSticky", "SystemUiFlags.HideNavigation", "ApplyFullscreen" }, token => Assert.Contains(token, activity));
+    }
+
+    [Fact]
+    public void Android_настройки_и_подробности_остаются_горизонтальными_в_арене()
+    {
+        var activity = ReadRepoFile("src/Nardy.App.Android/MainActivity.cs");
+        var screen = ReadRepoFile(ScreenCode);
+
+        Assert.All(new[] { "IsArenaOpen: true", "IsGameLandscape" }, token => Assert.Contains(token, activity));
+        Assert.DoesNotContain("IsSheetOpen: false", activity);
+        Assert.Contains("ArrangeSheet(wide, shortLandscape)", screen);
+        Assert.Contains("<WrapPanel", ReadRepoFile(Settings));
+        Assert.Contains("<WrapPanel", ReadRepoFile(Details));
     }
 
     [Fact]
@@ -468,5 +499,87 @@ public sealed class LayoutTests
         Assert.All(
             new[] { "PointerMoved", "PointerReleased", "PointerCaptureLost", "BoardDrag", "Capture(" },
             token => Assert.Contains(token, view));
+    }
+
+    [Fact]
+    public void Портретная_доска_горизонтальная_и_на_всю_ширину()
+    {
+        var (width, height) = GameLayout.FitPortraitBoard(360, 796);
+
+        Assert.Equal(344, width, Precision);
+        Assert.Equal(344 / 1.5, height, Precision);
+    }
+
+    [Fact]
+    public void Портретная_доска_не_зависит_от_высоты_панели_действий()
+    {
+        Assert.Equal(GameLayout.FitPortraitBoard(360, 796), GameLayout.FitPortraitBoard(360, 640));
+    }
+
+    [Fact]
+    public void Портретная_доска_без_места_имеет_нулевой_размер()
+    {
+        Assert.Equal((0d, 0d), GameLayout.FitPortraitBoard(10, 300));
+    }
+
+    [Fact]
+    public void Короткий_ландшафт_телефона_отличается_от_десктопа()
+    {
+        Assert.True(GameLayout.IsShortLandscape(796, 360) && !GameLayout.IsShortLandscape(1180, 720));
+    }
+
+    [Fact]
+    public void Портретная_раскладка_держит_доску_и_док_фиксированными()
+    {
+        var code = ReadRepoFile(ScreenCode);
+
+        Assert.All(
+            new[]
+            {
+                "GameLayout.FitPortraitBoard", "GameLayout.PortraitActionDockHeight",
+                "GameLayout.PortraitMoveLogHeight", "GameLayout.PortraitTopBarHeight",
+            },
+            token => Assert.Contains(token, code));
+    }
+
+    [Fact]
+    public void Журнал_ходов_в_портрете_добирает_свободное_место()
+    {
+        var height = GameLayout.PortraitMoveLogHeight(360, 760);
+
+        Assert.InRange(height, GameLayout.PortraitMoveLogMinHeight, GameLayout.PortraitMoveLogMaxHeight);
+    }
+
+    [Fact]
+    public void Журнал_ходов_в_портрете_не_меньше_минимума_на_низком_экране()
+    {
+        Assert.Equal(GameLayout.PortraitMoveLogMinHeight, GameLayout.PortraitMoveLogHeight(360, 560));
+    }
+
+    [Fact]
+    public void Кнопки_действий_имеют_гибкую_ширину()
+    {
+        var view = ReadRepoFile(Screen);
+
+        Assert.DoesNotContain("MinWidth=\"200\"", view);
+        Assert.DoesNotContain("MinWidth=\"150\"", view);
+        Assert.Contains("<UniformGrid", view);
+    }
+
+    [Fact]
+    public void Плашка_fps_не_рисуется_на_доске()
+    {
+        var view = ReadRepoFile("src/Nardy.App/Controls/BoardView.cs");
+
+        Assert.DoesNotContain("debugFps", view);
+    }
+
+    [Fact]
+    public void Анимация_доски_синхронизирована_с_кадрами_дисплея()
+    {
+        var view = ReadRepoFile("src/Nardy.App/Controls/BoardView.cs");
+
+        Assert.All(new[] { "RequestAnimationFrame", "OnAnimationFrame" }, token => Assert.Contains(token, view));
+        Assert.DoesNotContain("DispatcherTimer", view);
     }
 }

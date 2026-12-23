@@ -6,7 +6,6 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
-using Avalonia.Threading;
 using Nardy.App.ViewModels;
 using AvaloniaPoint = Avalonia.Point;
 
@@ -18,9 +17,8 @@ namespace Nardy.App.Controls;
 /// </summary>
 public sealed class BoardView : Control
 {
-    // Интервал таймера — желаемая частота (~60 кадров/с); само время берётся из TimeProvider,
-    // поэтому пропуск кадров на телефоне не замедляет анимацию.
-    private const int FrameMs = 16;
+    // Ограничение шага анимации после паузы (сворачивание приложения): не даём одному кадру «проглотить» всё время.
+    private const int MaxFrameMs = 100;
 
     /// <summary>Снимок доски для отрисовки.</summary>
     public static readonly StyledProperty<BoardSnapshot?> SnapshotProperty =
@@ -38,12 +36,14 @@ public sealed class BoardView : Control
     public static readonly StyledProperty<bool> ReduceMotionProperty =
         AvaloniaProperty.Register<BoardView, bool>(nameof(ReduceMotion));
 
-    private readonly DispatcherTimer _timer;
     private readonly BoardAnimator _animator = new();
     private readonly BoardDrag _drag = new();
     private IPointer? _dragPointer;
+    private TopLevel? _frameSource;
+    private bool _frameRequested;
     private long _lastTick;
 #if DEBUG
+    // fps измеряется в отладочной сборке, но на доске не рисуется: плашка перекрывала пункты и дёргалась (этап 32).
     private readonly FrameMeter _fpsMeter = new();
     private double _fpsSeconds;
 #endif
@@ -51,13 +51,6 @@ public sealed class BoardView : Control
     static BoardView()
     {
         AffectsRender<BoardView>(SnapshotProperty, IsDarkProperty);
-    }
-
-    /// <summary>Создаёт доску.</summary>
-    public BoardView()
-    {
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(FrameMs) };
-        _timer.Tick += OnTimerTick;
     }
 
     /// <summary>Снимок доски для отрисовки.</summary>
@@ -97,19 +90,14 @@ public sealed class BoardView : Control
         ArgumentNullException.ThrowIfNull(context);
         var snapshot = _animator.Display;
         DragPreview? preview = _drag.IsActive ? new DragPreview((float)_drag.X, (float)_drag.Y, snapshot.HumanIsWhite) : null;
-#if DEBUG
-        var debugFps = _fpsMeter.Text;
-#else
-        const string? debugFps = null;
-#endif
+        // Плашка fps намеренно не рисуется: она перекрывала пункты и отвлекала в игре (этап 32).
         context.Custom(new BoardDrawOperation(
             new Rect(0, 0, Bounds.Width, Bounds.Height),
             snapshot,
             BoardPalette.For(IsDark, snapshot.Style),
             _animator.Flight,
             _animator.DiceThrow,
-            preview,
-            debugFps));
+            preview));
     }
 
     /// <inheritdoc />
@@ -192,41 +180,75 @@ public sealed class BoardView : Control
     }
 
     /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _frameSource = TopLevel.GetTopLevel(this);
+        UpdateTimer();
+    }
+
+    /// <inheritdoc />
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        // Вид пересоздаётся при повороте и сворачивании: недоигранная анимация не должна «зависнуть» в таймере.
+        // Вид пересоздаётся при повороте и сворачивании: недоигранная анимация не должна «зависнуть» в кадровом колбэке.
         _animator.Settle();
-        _timer.Stop();
+        _frameSource = null;
+        _frameRequested = false;
         _drag.Reset();
         _dragPointer = null;
         base.OnDetachedFromVisualTree(e);
     }
 
-    private void OnTimerTick(object? sender, EventArgs e)
+    private void UpdateTimer()
     {
+        if (_animator.IsActive && !_frameRequested)
+        {
+            RequestFrame();
+        }
+    }
+
+    private void RequestFrame()
+    {
+        var top = _frameSource ?? TopLevel.GetTopLevel(this);
+        if (top is null)
+        {
+            return;
+        }
+
+        _frameSource = top;
+        _frameRequested = true;
+        _lastTick = Time.GetTimestamp();
+        // Кадр дисплея (60/90/120 Гц): анимация синхронизирована с вертикальной синхронизацией и не пропускает кадры.
+        top.RequestAnimationFrame(OnAnimationFrame);
+    }
+
+    private void OnAnimationFrame(TimeSpan _)
+    {
+        _frameRequested = false;
+        if (_frameSource is null)
+        {
+            return;
+        }
+
         var now = Time.GetTimestamp();
         var elapsed = (int)Time.GetElapsedTime(_lastTick, now).TotalMilliseconds;
         _lastTick = now;
+        if (elapsed > MaxFrameMs)
+        {
+            elapsed = MaxFrameMs;
+        }
+
 #if DEBUG
         _fpsSeconds += elapsed / 1000.0;
         _fpsMeter.Record(_fpsSeconds);
 #endif
         _animator.Advance(elapsed);
-        UpdateTimer();
-        InvalidateVisual();
-    }
+        if (_animator.IsActive)
+        {
+            RequestFrame();
+        }
 
-    private void UpdateTimer()
-    {
-        if (_animator.IsActive && !_timer.IsEnabled)
-        {
-            _lastTick = Time.GetTimestamp();
-            _timer.Start();
-        }
-        else if (!_animator.IsActive && _timer.IsEnabled)
-        {
-            _timer.Stop();
-        }
+        InvalidateVisual();
     }
 
     private sealed class BoardDrawOperation : ICustomDrawOperation
@@ -236,7 +258,6 @@ public sealed class BoardView : Control
         private readonly CheckerFlight? _flight;
         private readonly DiceThrowState? _diceThrow;
         private readonly DragPreview? _dragPreview;
-        private readonly string? _debugFps;
 
         public BoardDrawOperation(
             Rect bounds,
@@ -244,8 +265,7 @@ public sealed class BoardView : Control
             BoardPalette palette,
             CheckerFlight? flight,
             DiceThrowState? diceThrow,
-            DragPreview? dragPreview,
-            string? debugFps)
+            DragPreview? dragPreview)
         {
             Bounds = bounds;
             _snapshot = snapshot;
@@ -253,7 +273,6 @@ public sealed class BoardView : Control
             _flight = flight;
             _diceThrow = diceThrow;
             _dragPreview = dragPreview;
-            _debugFps = debugFps;
         }
 
         public Rect Bounds { get; }
@@ -271,7 +290,7 @@ public sealed class BoardView : Control
             }
 
             using var lease = feature.Lease();
-            BoardPainter.Paint(lease.SkCanvas, (float)Bounds.Width, (float)Bounds.Height, _snapshot, _palette, _flight, _diceThrow, _dragPreview, _debugFps);
+            BoardPainter.Paint(lease.SkCanvas, (float)Bounds.Width, (float)Bounds.Height, _snapshot, _palette, _flight, _diceThrow, _dragPreview);
         }
 
         public void Dispose()

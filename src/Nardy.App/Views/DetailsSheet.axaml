@@ -2,31 +2,107 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Nardy.App.ViewModels"
              xmlns:sys="using:System"
-             xmlns:svc="using:Nardy.App.Services"
-             xmlns:ctl="using:Nardy.App.Controls"
              x:Class="Nardy.App.Views.DetailsSheet"
              x:DataType="vm:MainViewModel">
-  <!-- Шторка «Подробности» (спека 16, §5): соперник и статистика партии. -->
-  <StackPanel Spacing="6">
-    <TextBlock Classes="stat" Text="{Binding OpponentInfoText}" />
-    <TextBlock Classes="stat" Text="{Binding DiceText}" />
-    <TextBlock Classes="stat" Text="{Binding StatsPipText}" />
-    <TextBlock Classes="stat" Text="{Binding StatsHouseText}" />
-    <TextBlock Classes="stat" Text="{Binding StatsHomeText}" />
-    <TextBlock Classes="stat" Text="{Binding StatsBarText}" />
-    <TextBlock Classes="stat" Text="{Binding StatsHitsText}" />
-    <TextBlock Classes="stat" Text="{Binding StatsMovesText}" />
-    <TextBlock Classes="stat" Text="{Binding StatsDiceText}" />
-    <TextBlock Classes="stat" Text="{Binding MentorSummaryText}" />
-    <ItemsControl ItemsSource="{Binding MistakeLog}" IsVisible="{Binding HasMistakes}">
-      <ItemsControl.ItemTemplate>
-        <DataTemplate x:DataType="sys:String">
-          <TextBlock Classes="stat" Text="{Binding}" TextWrapping="Wrap" />
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
-    <TextBlock Classes="stat" FontSize="12"
-               Text="Пипсы — сколько очков осталось пройти до выброса; меньше — ближе к победе." />
-    <TextBlock Classes="stat" FontSize="12" Margin="0,6,0,0" Text="{Binding VersionText}" />
-  </StackPanel>
+  <UserControl.Styles>
+    <Style Selector="TextBlock.detailValue">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.detailLabel">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}" />
+    </Style>
+    <Style Selector="Border.tile">
+      <Setter Property="Background" Value="{DynamicResource AppWindowBackgroundBrush}" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="10,8" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- Шторка «Подробности»: короткая сводка партии без простыни текста. -->
+  <WrapPanel x:Name="Cards" Orientation="Horizontal">
+    <Border Classes="card" Padding="14,12" Margin="0,0,8,8">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="section" Text="Соперник" />
+        <TextBlock Text="{Binding OpponentInfoText}" FontSize="14" TextWrapping="Wrap"
+                   Foreground="{DynamicResource AppPrimaryTextBrush}" />
+        <TextBlock Classes="detailLabel" Text="{Binding DiceText}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" Padding="14,12" Margin="0,0,8,8">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="section" Text="Партия" />
+        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+          <Border Classes="tile">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="detailLabel" Text="Пипсы" />
+              <TextBlock Classes="detailValue" Text="{Binding StatsPipText}" />
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="1" Classes="tile">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="detailLabel" Text="В доме" />
+              <TextBlock Classes="detailValue" Text="{Binding StatsHouseText}" />
+            </StackPanel>
+          </Border>
+          <Border Grid.Row="1" Classes="tile">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="detailLabel" Text="Выброшено" />
+              <TextBlock Classes="detailValue" Text="{Binding StatsHomeText}" />
+            </StackPanel>
+          </Border>
+          <Border Grid.Row="1" Grid.Column="1" Classes="tile">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="detailLabel" Text="На баре" />
+              <TextBlock Classes="detailValue" Text="{Binding StatsBarText}" />
+            </StackPanel>
+          </Border>
+          <Border Grid.Row="2" Classes="tile">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="detailLabel" Text="Сбито" />
+              <TextBlock Classes="detailValue" Text="{Binding StatsHitsText}" />
+            </StackPanel>
+          </Border>
+          <Border Grid.Row="2" Grid.Column="1" Classes="tile">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="detailLabel" Text="Ходов" />
+              <TextBlock Classes="detailValue" Text="{Binding StatsMovesText}" />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" Padding="14,12" Margin="0,0,8,8">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="section" Text="Кубики" />
+        <TextBlock Classes="detailLabel" Text="{Binding StatsDiceText}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" Padding="14,12" Margin="0,0,8,8">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="section" Text="Наставник" />
+        <TextBlock FontSize="14" TextWrapping="Wrap" Text="{Binding MentorSummaryText}"
+                   Foreground="{DynamicResource AppPrimaryTextBrush}" />
+        <ItemsControl ItemsSource="{Binding MistakeLog}" IsVisible="{Binding HasMistakes}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="sys:String">
+              <TextBlock Classes="detailLabel" Text="{Binding}" Margin="0,2,0,0" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <StackPanel Margin="0,0,8,8" Spacing="4">
+      <TextBlock Classes="detailLabel" FontSize="11" Text="Пипсы — очки до финиша. Меньше — ближе к победе." />
+      <TextBlock Classes="detailLabel" FontSize="11" Text="{Binding VersionText}" />
+    </StackPanel>
+  </WrapPanel>
 </UserControl>

@@ -14,6 +14,7 @@ public sealed partial class MainViewModel
     private const string EndTurnActionText = "Закончить ход";
 
     private bool _arenaStarted;
+    private bool _sheetOpen;
     private DelegateCommand? _playCommand;
     private DelegateCommand? _continueCommand;
     private DelegateCommand? _openLobbyCommand;
@@ -24,6 +25,22 @@ public sealed partial class MainViewModel
 
     /// <summary>В настройке можно вернуться к идущей партии.</summary>
     public bool CanContinue => IsLobbyOpen && _arenaStarted && !IsGameOver;
+
+    /// <summary>Открыта шторка «Настройки» или «Подробности». На Android в этом состоянии арена временно вертикальная.</summary>
+    public bool IsSheetOpen => _sheetOpen;
+
+    /// <summary>Сообщает об открытии или закрытии шторки настроек/подробностей.</summary>
+    /// <param name="open"><see langword="true"/> — шторка открыта.</param>
+    public void SetSheetOpen(bool open)
+    {
+        if (_sheetOpen == open)
+        {
+            return;
+        }
+
+        _sheetOpen = open;
+        OnPropertyChanged(nameof(IsSheetOpen));
+    }
 
     /// <summary>Команда «Играть»: новая партия с выбранными настройками, переход на арену.</summary>
     public DelegateCommand PlayCommand => _playCommand ??= new DelegateCommand(_ => Play());

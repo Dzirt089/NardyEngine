@@ -60,11 +60,13 @@ public static class AppComposition
     /// Голова добавляет платформу (<c>UsePlatformDetect</c>, <c>UseAndroid</c>) и запускает нужный жизненный цикл.
     /// </summary>
     /// <param name="provider">Контейнер, собранный <see cref="Build"/>.</param>
+    /// <param name="onViewModel">Необязательный обработчик созданной модели представления (нужен Android-голове для ориентации).</param>
     /// <returns>Построитель приложения без платформы.</returns>
-    public static AppBuilder CreateAppBuilder(IServiceProvider provider)
+    public static AppBuilder CreateAppBuilder(IServiceProvider provider, Action<MainViewModel>? onViewModel = null)
     {
         ArgumentNullException.ThrowIfNull(provider);
         var viewModel = provider.GetRequiredService<MainViewModel>();
+        onViewModel?.Invoke(viewModel);
         var windowPlacement = provider.GetRequiredService<IWindowPlacementStore>();
         return AppBuilder.Configure(() => new NardyApplication { MainViewModel = viewModel, WindowPlacementStore = windowPlacement });
     }

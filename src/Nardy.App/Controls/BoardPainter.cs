@@ -14,6 +14,7 @@ namespace Nardy.App.Controls;
 public static class BoardPainter
 {
     private const float LabelTextRatio = 0.7f;
+    private const float LabelTextBaselineRatio = 0.84f;
     private const float StrokeWidth = 2f;
     private const float HighlightStrokeWidth = 5f;
     private const float RingStrokeWidth = 4f;
@@ -135,15 +136,11 @@ public static class BoardPainter
         var colors = palette ?? BoardPalette.Light;
         var layout = new BoardLayout(width, height);
         // Не canvas.Clear: Clear в Skia игнорирует клип и заливает фоном всё окно, а не только область доски.
-        BoardStaticLayer.Shared.Draw(canvas, width, height, colors);
+        // Номера пунктов — часть статики: рисуются в кэше, а не каждый кадр.
+        BoardStaticLayer.Shared.Draw(canvas, width, height, colors, snapshot.ShowPointNumbers);
 
         for (var number = 1; number <= Point.Count; number++)
         {
-            if (snapshot.ShowPointNumbers)
-            {
-                DrawPointLabel(canvas, layout, colors, layout.PointColumn(number), BoardLayout.IsTopRow(number), number);
-            }
-
             DrawPoint(canvas, layout, snapshot, colors, number);
         }
 
@@ -197,7 +194,8 @@ public static class BoardPainter
     /// <param name="canvas">Холст слоя.</param>
     /// <param name="layout">Разметка доски.</param>
     /// <param name="colors">Палитра.</param>
-    internal static void PaintStatic(SKCanvas canvas, BoardLayout layout, BoardPalette colors)
+    /// <param name="showPointNumbers">Рисовать номера пунктов.</param>
+    internal static void PaintStatic(SKCanvas canvas, BoardLayout layout, BoardPalette colors, bool showPointNumbers = true)
     {
         using (var background = new SKPaint { Color = colors.Background, IsAntialias = false })
         {
@@ -221,6 +219,13 @@ public static class BoardPainter
         }
 
         DrawInnerShadow(canvas, layout.HomeRect, layout.Margin, colors);
+        if (showPointNumbers)
+        {
+            for (var number = 1; number <= Point.Count; number++)
+            {
+                DrawPointLabel(canvas, layout, colors, layout.PointColumn(number), BoardLayout.IsTopRow(number), number);
+            }
+        }
     }
 
     private static void DrawFrame(SKCanvas canvas, BoardLayout layout, BoardPalette colors)
@@ -630,7 +635,9 @@ public static class BoardPainter
             TextSize = layout.LabelStrip * LabelTextRatio,
             TextAlign = SKTextAlign.Center,
         };
-        var y = top ? column.Top - (layout.LabelStrip * (1 - LabelTextRatio)) : column.Bottom + (layout.LabelStrip * LabelTextRatio);
+        var y = top
+            ? column.Top - (layout.LabelStrip * (1 - LabelTextBaselineRatio))
+            : column.Bottom + (layout.LabelStrip * LabelTextBaselineRatio);
         canvas.DrawText(number.ToString(CultureInfo.InvariantCulture), column.MidX, y, paint);
     }
 
