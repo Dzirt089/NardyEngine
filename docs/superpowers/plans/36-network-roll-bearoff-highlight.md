@@ -7,5 +7,6 @@
 - [x] Шаг 3: `src/Nardy.App/Controls/BoardAnimator.cs` — `WithoutInteractiveHighlights` для шагов полёта и промежуточных кадров броска; в покое полный снимок.
 - [x] Шаг 4: тесты `NetworkLayerTests`, `NetworkGameTests`, `BoardAnimatorTests` на все три дефекта.
 - [x] Шаг 5: сборка и тесты (`dotnet build`/`dotnet test`), `--smoke`, `--render`; записать результаты в спеку.
-- [ ] Шаг 6: версия по умолчанию `0.2.2` (`Directory.Build.props`, Android csproj, `ProductionTests`, `docs/05-development.md`, `docs/08-known-issues.md`), полная проверка с `NARDY_STRENGTH=1`.
-- [ ] Шаг 7: коммит и push в `main`; проверить CI и Release workflow, выпуск `v0.2.2`, ассеты и `latest/update.json`; при падении исправить и повторить.
+- [x] Шаг 6: версия по умолчанию `0.2.2` (`Directory.Build.props`, Android csproj, `ProductionTests`, `docs/05-development.md`, `docs/08-known-issues.md`), полная проверка с `NARDY_STRENGTH=1`.
+- [x] Шаг 7: коммит и push в `main`; проверить CI и Release workflow, выпуск `v0.2.2`, ассеты и `latest/update.json`; при падении исправить и повторить.
+- [x] Шаг 8: обновить спеку/план результатами релиза и запушить документацию с `[skip ci]`.
