@@ -247,6 +247,7 @@ public sealed partial class MainViewModel
             Variant = SelectedVariant.Variant.Name,
             CurrentPlayer = _game.CurrentPlayer.Name,
             TurnActor = (_turnStart?.Actor ?? _game.CurrentPlayer).Name,
+            RollId = _rollId,
             Board = NetworkBoardCodec.Encode(_game.Board),
             TurnStartBoard = NetworkBoardCodec.Encode(_turnStart?.Board ?? _game.Board),
             TurnStartDice = _turnStart?.Dice is { } dice ? new[] { dice.First, dice.Second } : null,
@@ -381,8 +382,18 @@ public sealed partial class MainViewModel
         ClearSelection();
         ClearHint();
         ResetMentor();
-        _rollId++;
-        _rollByHuman = false;
+        // Номер броска приходит от ведущего: снимок после шага в том же ходе не должен запускать бросок заново.
+        if (snapshot.RollId > 0)
+        {
+            _rollId = snapshot.RollId;
+        }
+        else if (snapshot.TurnMoves.Count == 0 && _game.Dice is not null)
+        {
+            // Старый ведущий без номера броска: новый бросок узнаём по пустому списку шагов хода.
+            _rollId++;
+        }
+
+        _rollByHuman = _turnActor == _human;
         if (_game.Status.IsFinished)
         {
             StatusText = FinishedText();

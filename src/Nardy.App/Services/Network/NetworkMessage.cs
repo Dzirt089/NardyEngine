@@ -155,7 +155,7 @@ public sealed class NetworkMessage
 /// <summary>Ход в сетевом сообщении: пункты, кубик и признаки вида хода.</summary>
 public sealed class NetworkMove
 {
-    /// <summary>Номер исходного пункта (1..24) или 0 для бара/выброса/пропуска.</summary>
+    /// <summary>Номер исходного пункта (1..24), в том числе для выброса; 0 для ввода с бара и пропуска.</summary>
     public int From { get; set; }
 
     /// <summary>Номер целевого пункта (1..24) или 0 для выброса/пропуска.</summary>
@@ -184,7 +184,8 @@ public sealed class NetworkMove
     /// <returns>Сетевое представление.</returns>
     public static NetworkMove FromMove(Move move) => new()
     {
-        From = move.IsBarEntry || move.IsBearOff || move.IsPass ? 0 : move.From.Number,
+        // Выброс несёт исходный пункт: без него ToMove не восстановит Move.BearOff и ведущий ответит «Некорректный ход.».
+        From = move.IsBarEntry || move.IsPass ? 0 : move.From.Number,
         To = move.IsBarEntry ? move.To.Number : move.IsBearOff || move.IsPass ? 0 : move.To.Number,
         Die = move.Die,
         IsBarEntry = move.IsBarEntry,
@@ -340,6 +341,12 @@ public sealed class NetworkGameSnapshot
 
     /// <summary>Игрок, который делал ход в снимке (совпадает с CurrentPlayer, пока ход не завершён).</summary>
     public string? TurnActor { get; set; }
+
+    /// <summary>
+    /// Номер броска ведущего; гость запускает анимацию броска только при его смене, а не на каждый снимок хода.
+    /// 0 у старого ведущего без поля — тогда гость определяет новый бросок по пустому списку шагов хода.
+    /// </summary>
+    public long RollId { get; set; }
 
     /// <summary>Текущая доска.</summary>
     public NetworkBoard Board { get; set; } = new();

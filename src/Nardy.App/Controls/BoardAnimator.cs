@@ -71,7 +71,7 @@ public sealed class BoardAnimator
         {
             // Тот же бросок (например, выбор следующей шашки или следующий ход дубля): доигрываем текущую очередь
             // и добавляем только новые шаги от _target. Пересборка от _resting повторила бы уже сыгранный удар.
-            foreach (var step in BoardMotion.BuildSteps(previousTarget, snapshot))
+            foreach (var step in BoardMotion.BuildSteps(previousTarget, WithoutInteractiveHighlights(snapshot)))
             {
                 _steps.Enqueue(step);
             }
@@ -80,7 +80,7 @@ public sealed class BoardAnimator
             if (_diceThrow is not null)
             {
                 _diceSnapshot = snapshot;
-                Display = WithCheckersOf(WithDiceOf(snapshot, _diceSnapshot), _resting);
+                Display = WithCheckersOf(WithDiceOf(WithoutInteractiveHighlights(snapshot), _diceSnapshot), _resting);
             }
 
             return;
@@ -90,7 +90,7 @@ public sealed class BoardAnimator
         {
             // Новый бросок пришёл во время анимации движения: доигрываем её, добавляя шаги от _target,
             // а новый бросок откладываем до последней посадки (спека 17, §3.1; спека 30).
-            var movementSnapshot = WithDiceOf(snapshot, previousTarget);
+            var movementSnapshot = WithoutInteractiveHighlights(WithDiceOf(snapshot, previousTarget));
             var additional = BoardMotion.BuildSteps(previousTarget, movementSnapshot);
             if (additional.Count > 0)
             {
@@ -117,7 +117,7 @@ public sealed class BoardAnimator
             // Новый бросок пришёл вместе с ходом прошлой стороны: сначала долетают шашки в темпе прошлого хода,
             // бросок откладывается до последней посадки (спека 17, §3.1).
             _pending.Add(snapshot);
-            snapshot = WithDiceOf(snapshot, previousTarget);
+            snapshot = WithoutInteractiveHighlights(WithDiceOf(snapshot, previousTarget));
         }
 
         _target = snapshot;
@@ -125,7 +125,7 @@ public sealed class BoardAnimator
         _activeStep = null;
         _flightElapsedMs = 0;
         _waitMs = 0;
-        foreach (var step in BoardMotion.BuildSteps(_resting, snapshot))
+        foreach (var step in BoardMotion.BuildSteps(_resting, WithoutInteractiveHighlights(snapshot)))
         {
             _steps.Enqueue(step);
         }
@@ -163,7 +163,9 @@ public sealed class BoardAnimator
         if (_steps.Count == 0)
         {
             _resting = snapshot;
-            Display = _diceThrow is null ? snapshot : WithCheckersOf(WithDiceOf(snapshot, _diceSnapshot ?? snapshot), _resting);
+            Display = _diceThrow is null
+                ? snapshot
+                : WithCheckersOf(WithDiceOf(WithoutInteractiveHighlights(snapshot), _diceSnapshot ?? snapshot), _resting);
         }
         else if (_diceThrow is null)
         {
@@ -172,7 +174,8 @@ public sealed class BoardAnimator
         else
         {
             // Ход соперника пришёл раньше, чем легли его кубики: шашки ждут на прежних местах, кубики катятся.
-            Display = WithCheckersOf(WithDiceOf(snapshot, _diceSnapshot ?? snapshot), _resting);
+            // Подсветку будущего хода человека на кадрах анимации не показываем — она появится в покое.
+            Display = WithCheckersOf(WithDiceOf(WithoutInteractiveHighlights(snapshot), _diceSnapshot ?? snapshot), _resting);
         }
     }
 
@@ -316,5 +319,16 @@ public sealed class BoardAnimator
         Dice = source.Dice,
         RollId = source.RollId,
         RollByHuman = source.RollByHuman,
+    };
+
+    private static BoardSnapshot WithoutInteractiveHighlights(BoardSnapshot snapshot) => snapshot with
+    {
+        SelectedPoint = null,
+        BarSelected = false,
+        TargetPoints = Array.Empty<int>(),
+        HomeIsTarget = false,
+        MovablePoints = Array.Empty<int>(),
+        BarMovable = false,
+        HintArrows = Array.Empty<HintArrow>(),
     };
 }

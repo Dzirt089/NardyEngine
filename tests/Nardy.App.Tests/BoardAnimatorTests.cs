@@ -43,6 +43,16 @@ public sealed class BoardAnimatorTests
         Dice = snapshot.Dice.Select((die, index) => index == 0 ? die with { Used = true } : die).ToList().AsReadOnly(),
     };
 
+    private static BoardSnapshot WithHighlights(BoardSnapshot snapshot, params int[] movable) => snapshot with
+    {
+        SelectedPoint = movable.Length > 0 ? movable[0] : null,
+        BarSelected = true,
+        TargetPoints = Array.AsReadOnly(movable),
+        HomeIsTarget = true,
+        MovablePoints = Array.AsReadOnly(movable),
+        BarMovable = true,
+    };
+
     private static BoardSnapshot HitPosition(bool afterHit, int whitePoint = 17, int? selectedPoint = null, int[]? dice = null)
     {
         var white = new int[Point.Count];
@@ -561,5 +571,94 @@ public sealed class BoardAnimatorTests
         Assert.Equal(DieThrow.Opponent, animator.DiceThrow!.Value.Side);
         animator.Advance(DiceRollAnimation.ThrowDurationMs(DieThrow.Opponent) + MotionPacing.PauseAfterDiceMs(byHuman: false));
         Assert.Same(nextRoll, animator.Display);
+    }
+
+    [Fact]
+    public void Во_время_броска_кубиков_кольца_доступных_шашек_скрыты()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        var target = WithHighlights(Board(24, [3, 5], rollId: 1), 24);
+
+        animator.SetTarget(target);
+
+        Assert.NotNull(animator.DiceThrow);
+        Assert.Empty(animator.Display.MovablePoints);
+        Assert.False(animator.Display.BarMovable);
+    }
+
+    [Fact]
+    public void Во_время_броска_кубиков_выбор_и_цели_скрыты()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        var target = WithHighlights(Board(24, [3, 5], rollId: 1), 24);
+
+        animator.SetTarget(target);
+
+        Assert.Null(animator.Display.SelectedPoint);
+        Assert.False(animator.Display.BarSelected);
+        Assert.Empty(animator.Display.TargetPoints);
+        Assert.False(animator.Display.HomeIsTarget);
+    }
+
+    [Fact]
+    public void После_броска_новых_кубиков_подсветка_появляется()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        var target = WithHighlights(Board(24, [3, 5], rollId: 1), 24);
+        animator.SetTarget(target);
+
+        animator.Advance(DiceRollAnimation.ThrowDurationMs(DieThrow.Human));
+
+        Assert.Same(target, animator.Display);
+    }
+
+    [Fact]
+    public void Во_время_полёта_шашек_подсветка_следующего_хода_скрыта()
+    {
+        var animator = Started(Board(24, [3, 5], rollId: 1, byHuman: false));
+        var target = WithHighlights(Board(21, [3, 5], rollId: 1, byHuman: false), 21);
+
+        animator.SetTarget(target);
+
+        Assert.NotNull(animator.Flight);
+        Assert.Empty(animator.Display.MovablePoints);
+    }
+
+    [Fact]
+    public void После_полёта_шашек_подсветка_следующего_хода_появляется()
+    {
+        var animator = Started(Board(24, [3, 5], rollId: 1, byHuman: false));
+        var target = WithHighlights(Board(21, [3, 5], rollId: 1, byHuman: false), 21);
+        animator.SetTarget(target);
+
+        animator.Advance(MotionPacing.FlightMs(byHuman: false));
+
+        Assert.Same(target, animator.Display);
+    }
+
+    [Fact]
+    public void Во_время_броска_кубиков_человека_после_хода_соперника_подсветка_скрыта()
+    {
+        var animator = Started(Board(24, [3], rollId: 1, byHuman: false));
+        var target = WithHighlights(Board(21, [6, 2], rollId: 2, byHuman: true), 21);
+        animator.SetTarget(target);
+
+        animator.Advance(MotionPacing.FlightMs(byHuman: false));
+
+        Assert.NotNull(animator.DiceThrow);
+        Assert.Empty(animator.Display.MovablePoints);
+    }
+
+    [Fact]
+    public void После_броска_кубиков_человека_после_хода_соперника_подсветка_появляется()
+    {
+        var animator = Started(Board(24, [3], rollId: 1, byHuman: false));
+        var target = WithHighlights(Board(21, [6, 2], rollId: 2, byHuman: true), 21);
+        animator.SetTarget(target);
+        animator.Advance(MotionPacing.FlightMs(byHuman: false));
+
+        animator.Advance(DiceRollAnimation.ThrowDurationMs(DieThrow.Human));
+
+        Assert.Same(target, animator.Display);
     }
 }

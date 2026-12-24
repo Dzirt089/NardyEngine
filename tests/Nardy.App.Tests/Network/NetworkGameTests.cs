@@ -323,4 +323,38 @@ public sealed class NetworkGameTests
         Assert.True(pair.Host.ViewModel.IsNetworkGame);
         Assert.False(pair.Host.ViewModel.IsAiThinking);
     }
+
+    [Fact]
+    public async Task Гость_получает_номер_броска_ведущего()
+    {
+        var pair = await SetupAsync();
+
+        Assert.Equal(pair.Host.ViewModel.Board.RollId, pair.Guest.ViewModel.Board.RollId);
+    }
+
+    [Fact]
+    public async Task Снимок_после_шага_ведущего_сохраняет_номер_броска_гостя()
+    {
+        var pair = await SetupAsync();
+        var rollId = pair.Guest.ViewModel.Board.RollId;
+        var move = pair.Host.ViewModel.Game.GetLegalMoves()[0];
+
+        var result = pair.Host.ViewModel.PlayMove(move);
+        await Pump(pair.Host, pair.Guest);
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Equal(rollId, pair.Guest.ViewModel.Board.RollId);
+    }
+
+    [Fact]
+    public async Task В_свой_ход_гость_помечает_бросок_как_человеческий()
+    {
+        var pair = await SetupAsync();
+        await PlayHostTurnUntilAwaitingAsync(pair);
+
+        pair.Host.ViewModel.EndTurn();
+        await Pump(pair.Host, pair.Guest);
+
+        Assert.True(pair.Guest.ViewModel.Board.RollByHuman);
+    }
 }

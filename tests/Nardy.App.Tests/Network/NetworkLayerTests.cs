@@ -133,6 +133,46 @@ public sealed class NetworkLayerTests
     }
 
     [Fact]
+    public void Сетевой_ход_выброса_чёрной_шашки_восстанавливается_в_ход_ядра()
+    {
+        var move = Move.BearOff(Point.FromNumber(19), 6);
+
+        var restored = NetworkMove.FromMove(move).ToMove();
+
+        Assert.Equal(move, restored);
+    }
+
+    [Fact]
+    public void Снимок_с_выбросом_шашки_восстанавливается()
+    {
+        var rules = new ShortRules();
+        var initial = Board.CreateEmpty()
+            .WithPoint(Point.FromNumber(19), PlayerColor.Black, 1)
+            .WithPoint(Point.FromNumber(22), PlayerColor.Black, 1)
+            .WithHome(PlayerColor.Black, 13);
+        var state = new GameState(rules, initial, PlayerColor.Black);
+        var dice = Dice.TryCreate(6, 5).Value;
+        Assert.True(state.Roll(dice).IsSuccess);
+        var applied = state.ApplyMove(Move.BearOff(Point.FromNumber(19), 6));
+        Assert.True(applied.IsSuccess, applied.Error);
+        var snapshot = new NetworkGameSnapshot
+        {
+            Variant = NardyVariant.Short.Name,
+            CurrentPlayer = state.CurrentPlayer.Name,
+            TurnActor = PlayerColor.Black.Name,
+            Board = NetworkBoardCodec.Encode(state.Board),
+            TurnStartBoard = NetworkBoardCodec.Encode(initial),
+            TurnStartDice = new[] { dice.First, dice.Second },
+            TurnMoves = new List<NetworkMove> { NetworkMove.FromMove(applied.Move) },
+        };
+
+        var restored = snapshot.Restore(rules);
+
+        Assert.True(restored.IsSuccess, restored.Error);
+        Assert.Equal(state.Board, restored.Value.Board);
+    }
+
+    [Fact]
     public void Снимок_с_расхождением_доски_отклоняется()
     {
         var snapshot = StartSnapshot();
