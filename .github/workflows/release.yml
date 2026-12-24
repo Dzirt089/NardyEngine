@@ -113,8 +113,9 @@ jobs:
           - { rid: win-x64, os: windows-latest, smoke: true }
           - { rid: linux-x64, os: ubuntu-latest, smoke: true }
           - { rid: osx-arm64, os: macos-latest, smoke: true }
-          # Сборка x64 для macOS идёт на arm64-раннере; запуск на нём не проверяется.
-          - { rid: osx-x64, os: macos-latest, smoke: false }
+          # osx-x64 — на Intel-раннере (macos-15-intel): arm64-пул GitHub периодически не выдаёт раннеры,
+          # и джоба отменялась по capacity. На Intel сборка родная, но --smoke по-прежнему не запускается.
+          - { rid: osx-x64, os: macos-15-intel, smoke: false }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
