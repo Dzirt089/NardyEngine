@@ -15,7 +15,7 @@
 
 - [ ] `git push origin main` (при необходимости вместе с тегом `vX.Y.Z`); для stable-релиза тег указывает ровно на `HEAD` `main`, иначе job `version` остановит выпуск.
 - [ ] Job `verify` (Linux, `NARDY_STRENGTH=1`, `check.sh --restore`) успешен до `publish`, `android`, `release`.
-- [ ] `publish` собрал и подписал `win-x64`, `linux-x64`, `osx-arm64`, `osx-x64`; установщик Windows содержит приложение и 4 модели; macOS прошёл `codesign --verify --deep --strict`; Linux/macOS/Windows `--smoke` успешны (кроме отключённого `osx-x64`).
+- [ ] `publish` собрал и подписал `win-x64`, `linux-x64`, `osx-arm64`, `osx-x64`; установщик Windows содержит приложение и 4 модели; macOS прошёл `codesign --verify --deep --strict`; `--smoke` успешен для Linux, Windows и `osx-x64` (родной Intel-раннер); для `osx-arm64` (кросс-сборка) `--smoke` не запускается.
 - [ ] `android` собрал Release только с постоянным ключом; `apksigner` подтвердил отпечаток `015fe30682a0e146548921c1128eed519295308c4eabab9fca8dababe7d2b0aa`; `aapt2` подтвердил `versionName`/`versionCode`; в APK все 4 модели и `libonnxruntime.so` для двух ABI.
 - [ ] `release` создал обычный (не prerelease) GitHub Release с `--latest`, приложил zip, установщик, APK, `update.json`, `update.json.asc`, `nardy-release-key.asc`, `SHA256SUMS.txt` и `.asc`; `latest/update.json` указывает на этот тег.
 
