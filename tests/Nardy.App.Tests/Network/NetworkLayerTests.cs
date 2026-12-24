@@ -197,7 +197,8 @@ public sealed class NetworkLayerTests
             new RoomAnnouncement { RoomCode = "4321", TcpPort = 47820, HostName = "Хост", Variant = NardyVariant.Short.Name },
             new[] { System.Net.IPAddress.Loopback },
             watcher.LocalPort,
-            TimeSpan.FromMilliseconds(50));
+            // Одно объявление: часы подменяются, и повторная рассылка после сдвига делала бы комнату свежей (гонка на CI).
+            TimeSpan.FromHours(1));
         announcer.Start();
 
         await found.Task.WaitAsync(Wait);
