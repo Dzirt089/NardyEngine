@@ -173,7 +173,7 @@ Android: нейроуровни теперь доступны и на телеф
 
 ## Продакшен-инженерия (этап 22, D-029)
 
-**Версия.** Единый источник — корневой `Directory.Build.props` (`VersionPrefix 0.2.0`, без суффикса, этап 29); `src/Directory.Build.props` и `tests/Directory.Build.props` импортируют его. `AppVersion.Display` = «Версия 0.2.0», строка показывается внизу шторки «Подробности»; Android defaults `ApplicationDisplayVersion 0.2.0` / `ApplicationVersion 2` (в CI переопределяются версией из тега/запуска).
+**Версия.** Единый источник — корневой `Directory.Build.props` (`VersionPrefix 0.2.1`, без суффикса, этапы 29 и 35); `src/Directory.Build.props` и `tests/Directory.Build.props` импортируют его. `AppVersion.Display` = «Версия 0.2.1», строка показывается внизу шторки «Подробности»; Android defaults `ApplicationDisplayVersion 0.2.1` / `ApplicationVersion 2` (в CI переопределяются версией из запуска).
 
 **Журнал сбоев.** `CrashLog` пишет `crash-ГГГГММДД.log` в первый доступный каталог (Desktop: `%APPDATA%\NardyEngine`, `%LOCALAPPDATA%\NardyEngine`, временный; Android: `FilesDir`, кэш), хранит 14 последних файлов, ошибки записи не бросает. `CrashLogLogger` дублирует в него всё, что писалось в журнал с уровнем Error и выше; дневной `logs\nardy-ГГГГММДД.log` остаётся.
 
@@ -193,12 +193,12 @@ Android: нейроуровни теперь доступны и на телеф
 
 **Репозиторий.** <https://github.com/Dzirt089/NardyEngine> (public), remote `origin`, ветка `main`. `Initial commit` GitHub (LICENSE MIT «Copyright (c) 2026 Илья», README) влит в локальную историю. В git не хранятся `Xamarin/`, `NativeLibs/`, `artifacts/`, `.dotnet-home/` и любые ключи/пароли.
 
-**Как выпускается версия (этап 29).** Каждый push или слияние в `main` запускает `.github/workflows/release.yml`:
-- job `version` для push в `main` даёт preview `0.2-preview.<run_number>` и тег `v0.2-preview.<run_number>` (prerelease); тег `vX.Y.Z` (только на текущем `HEAD` main) и ручной `workflow_dispatch` дают заданный/стабильный релиз (`--latest` для stable, `--prerelease` для версии с `-`); для Android — `versionName` (`X.Y.Z` или `0.2.N`) и `versionCode = GITHUB_RUN_NUMBER`;
+**Как выпускается версия (этапы 29, 35).** Каждый push или слияние в `main` запускает `.github/workflows/release.yml` и выпускает следующий стабильный патч; превью-релизов больше нет:
+- job `version` для push в `main` находит в `origin` последний стабильный тег `vX.Y.Z` и увеличивает patch (`v0.2.0` → `0.2.1`), тег `vX.Y.(Z+1)` создаёт job `release`; ручной `workflow_dispatch` принимает только стабильную версию `X.Y.Z`; для Android — `versionName = X.Y.Z` и `versionCode = GITHUB_RUN_NUMBER` (SemVer и `versionCode` растут монотонно вместе, поэтому Android-установщик принимает обновление поверх предыдущей сборки, включая старые preview);
 - job `verify` (Ubuntu, `check.sh --restore`, `NARDY_STRENGTH=1`) прогоняет сборку, тесты, `--smoke`, `--render`; `publish`, `android`, `release` без него не стартуют;
 - `publish` собирает self-contained архивы Desktop (`win-x64`, `linux-x64`, `osx-arm64`, `osx-x64`) с `-p:Version=<версия>`, подписывает exe и установщик Windows и гоняет `--smoke` (на macOS — только `osx-x64` на `macos-15-intel`; `osx-arm64` — кросс-сборка без `--smoke`); проверяет сертификат и штамп времени Authenticode;
 - `android` без всех четырёх секретов падает (отладочный ключ в релизе запрещён), восстанавливает `libonnxruntime.so` из полного `Microsoft.ML.OnnxRuntime`, собирает Release с постоянным ключом и проверяет APK: `apksigner`, закреплённый SHA-256 `015fe306…b0aa`, `aapt2` `versionName`/`versionCode`, 4 модели и `libonnxruntime.so` для двух ABI;
-- `release` формирует `update.json`, подписывает GPG все `NardyEngine-*`, `SHA256SUMS.txt` и `update.json`, создаёт GitHub Release со всеми ассетами; `latest/update.json` обновляется только для стабильного релиза. Порядок — `docs/release-checklist.md`, ограничения — `docs/08-known-issues.md`.
+- `release` формирует `update.json`, подписывает GPG все `NardyEngine-*`, `SHA256SUMS.txt` и `update.json`, создаёт стабильный GitHub Release с `--latest` и обновляет `latest/update.json` (плавающий релиз `latest` создаётся с `--prerelease`, чтобы не занимать метку Latest). Порядок — `docs/release-checklist.md`, ограничения — `docs/08-known-issues.md`.
 
 **CI.** `.github/workflows/ci.yml`: push в `main` и pull request — `check.ps1`/`check.sh` на Windows/Ubuntu (сборка, тесты по проектам, `--smoke`, `--render`), отдельный Android-job с тем же восстановлением `NativeLibs` и без `continue-on-error`. Тесты в `check.ps1`/`check.sh` запускаются по проектам отдельно (`Nardy.Tests`, `Nardy.App.Tests`), чтобы не ловить гонку таймаута 60 с при запуске по решению.
 

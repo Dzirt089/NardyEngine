@@ -13,8 +13,8 @@ from urllib.parse import quote
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Сформировать update.json обновлений Nardy Engine")
     parser.add_argument("--dist", required=True, help="каталог с ассетами релиза")
-    parser.add_argument("--version", required=True, help="версия без ведущего v, например 0.2-preview.11")
-    parser.add_argument("--tag", required=True, help="тег релиза, например v0.2-preview.11")
+    parser.add_argument("--version", required=True, help="версия без ведущего v, например 0.2.1")
+    parser.add_argument("--tag", required=True, help="тег релиза, например v0.2.1")
     parser.add_argument("--repo", default="Dzirt089/NardyEngine", help="владелец/репозиторий GitHub")
     parser.add_argument("--commit", default="", help="SHA коммита релиза")
     parser.add_argument("--out", required=True, help="куда записать update.json")

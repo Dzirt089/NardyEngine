@@ -99,19 +99,20 @@ dotnet build src\Nardy.App.Android -c Release -m:1
 | `models/` | модели wildbg (CC0 1.0) |
 | `tools/`, `store/` | иконки (`make-icons.ps1`), материалы для магазинов |
 | `docs/` | спеки, планы, `docs/05-development.md`, `docs/release-signing.md`, `docs/release-checklist.md`, `docs/08-known-issues.md` |
-| `DECISIONS.md` | принятые решения D-001…D-036 |
+| `DECISIONS.md` | принятые решения D-001…D-041 |
 
 ## Релизы и CI/CD
 
 - **CI** (`.github/workflows/ci.yml`): каждый push в `main` и pull request — сборка, тесты, `--smoke`, `--render`
   на Ubuntu и Windows; отдельно — сборка Android Release.
-- **Release** (`.github/workflows/release.yml`): каждый push/слияние в `main` выпускает preview
-  `0.2-preview.<номер запуска>` и тег `v0.2-preview.<номер запуска>`, а тег `vX.Y.Z` на текущем `HEAD` `main` —
-  стабильный релиз. Перед сборкой job `verify` прогоняет `check.sh --restore` с `NARDY_STRENGTH=1`; без зелёных
-  тестов релиз не собирается. В стабильном GitHub Release (метка Latest) прикладываются архивы Desktop
-  (win-x64, linux-x64, osx-arm64, osx-x64), установщик Windows `NardyEngine-Setup-<тег>.exe` (Inno Setup 6,
-  с моделями внутри), подписанный Android APK, `update.json`, GPG-подписи `.asc` всех файлов, `SHA256SUMS.txt`
-  с подписью и публичный ключ. Канал `latest/update.json` обновляют только стабильные релизы.
+- **Release** (`.github/workflows/release.yml`): каждый push/слияние в `main` выпускает следующий стабильный
+  релиз `vX.Y.Z` — patch увеличивается от последнего стабильного тега (например, `v0.2.0` → `v0.2.1`); превью-релизов
+  нет, тег создаёт сам workflow, а ручной `workflow_dispatch` может задать версию `X.Y.Z`. Перед сборкой job `verify`
+  прогоняет `check.sh --restore` с `NARDY_STRENGTH=1`; без зелёных тестов релиз не собирается. В GitHub Release
+  (метка Latest) прикладываются архивы Desktop (win-x64, linux-x64, osx-arm64, osx-x64), установщик Windows
+  `NardyEngine-Setup-<тег>.exe` (Inno Setup 6, с моделями внутри), подписанный Android APK, `update.json`,
+  GPG-подписи `.asc` всех файлов, `SHA256SUMS.txt` с подписью и публичный ключ. Канал `latest/update.json`
+  обновляется каждым стабильным релизом.
   Порядок выпуска — `docs/release-checklist.md`, ограничения — `docs/08-known-issues.md`,
   подписи — `docs/release-signing.md` и `docs/05-development.md`.
 

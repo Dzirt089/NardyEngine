@@ -25,7 +25,7 @@ public sealed class ProductionTests
     [Fact]
     public void Версия_приложения_берётся_из_сборки()
     {
-        Assert.Equal("Версия 0.2.0", AppVersion.Display);
+        Assert.Equal("Версия 0.2.1", AppVersion.Display);
     }
 
     [Fact]
@@ -149,10 +149,27 @@ public sealed class ProductionTests
         Assert.All(
             new[]
             {
-                "tools/make-update-manifest.py", "if: needs.version.outputs.prerelease == 'false'",
-                "dist/update.json.asc", "gh release upload latest", "--clobber",
+                "tools/make-update-manifest.py", "dist/update.json.asc",
+                "gh release upload latest", "--clobber",
             },
             token => Assert.Contains(token, workflow));
+        Assert.DoesNotContain("needs.version.outputs.prerelease", workflow);
+    }
+
+    [Fact]
+    public void Релизный_workflow_выпускает_следующий_стабильный_релиз_из_main()
+    {
+        var workflow = RepoFile(".github/workflows/release.yml");
+
+        Assert.All(
+            new[]
+            {
+                "git ls-remote --tags --refs origin", "sort -V", "$((patch + 1))",
+                "--generate-notes --latest", "branches: [main]",
+            },
+            token => Assert.Contains(token, workflow));
+        Assert.DoesNotContain("0.2-preview.", workflow);
+        Assert.DoesNotContain("tags: ['v*']", workflow);
     }
 
     [Fact]
@@ -164,7 +181,7 @@ public sealed class ProductionTests
             new[]
             {
                 "verify:", "bash ./check.sh --restore", "NARDY_STRENGTH: '1'",
-                "needs: [version, verify]", "должен быть формата vX.Y.Z", "текущий HEAD main",
+                "needs: [version, verify]", "Стабильная версия должна быть формата X.Y.Z",
             },
             token => Assert.Contains(token, workflow));
     }
@@ -252,10 +269,14 @@ public sealed class ProductionTests
         var project = RepoFile("src/Nardy.App.Android/Nardy.App.Android.csproj");
         var manifest = RepoFile("src/Nardy.App.Android/AndroidManifest.xml");
         var workflow = RepoFile(".github/workflows/release.yml");
+        var props = RepoFile("Directory.Build.props");
 
         Assert.All(
-            new[] { ">0.2.0</ApplicationDisplayVersion>", ">2</ApplicationVersion>" },
-            token => Assert.Contains(token, project));
+            new[]
+            {
+                "<VersionPrefix>0.2.1</VersionPrefix>", ">0.2.1</ApplicationDisplayVersion>", ">2</ApplicationVersion>",
+            },
+            token => Assert.Contains(token, props + project));
         // В манифесте версии не заданы: их подставляет сборка из ApplicationVersion/ApplicationDisplayVersion,
         // а CI переопределяет их параметрами -p: (иначе жёсткие атрибуты манифеста перекрывали бы параметры).
         Assert.DoesNotContain("android:versionName=", manifest);

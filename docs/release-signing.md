@@ -23,7 +23,7 @@ D:\Harness\Work\NardyEngine-keys\
 - Отпечаток SHA-256 из `credentials.txt` должен совпадать с `Signer #1 certificate SHA-256 digest` из
   `apksigner verify --print-certs` у APK из GitHub Release.
 
-Автовыпуск: каждый push в `main` запускает `.github/workflows/release.yml`, который подписывает Android APK
+Автовыпуск: каждый push в `main` запускает `.github/workflows/release.yml`, который выпускает следующий стабильный релиз `vX.Y.(Z+1)`, подписывает Android APK
 постоянным ключом из секретов, перечисленных в §3, и прикладывает его к GitHub Release вместе с Desktop-архивами.
 
 Локальная сборка с постоянным ключом из резервной копии (подставить пароли из `credentials.txt`):

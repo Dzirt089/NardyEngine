@@ -3,11 +3,10 @@ name: Release
 on:
   push:
     branches: [main]
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       version:
-        description: 'Версия релиза (например 0.2.0 или 0.2-preview.1); пусто — авто по номеру запуска'
+        description: 'Версия стабильного релиза X.Y.Z (например 0.2.2); пусто — следующий патч от последнего стабильного тега'
         required: false
         default: ''
 
@@ -24,7 +23,6 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
-      prerelease: ${{ steps.v.outputs.prerelease }}
       android_version_name: ${{ steps.v.outputs.android_name }}
       android_version_code: ${{ steps.v.outputs.android_code }}
     steps:
@@ -36,46 +34,34 @@ jobs:
         shell: bash
         env:
           INPUT_VERSION: ${{ inputs.version }}
-          REF_TYPE: ${{ github.ref_type }}
         run: |
           set -euo pipefail
-          if [[ "${REF_TYPE}" == "tag" ]]; then
-            tag="${GITHUB_REF_NAME}"
-            if [[ ! "${tag}" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-              echo "::error::Стабильный тег должен быть формата vX.Y.Z (например v0.2.0), получен: ${tag}"
+          if [[ -n "${INPUT_VERSION}" ]]; then
+            version="${INPUT_VERSION#v}"
+            if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Стабильная версия должна быть формата X.Y.Z (например 0.2.1), получено: ${INPUT_VERSION}"
               exit 1
             fi
-            version="${tag#v}"
-            git fetch --no-tags --depth=1 origin main
-            main_sha="$(git rev-parse FETCH_HEAD)"
-            if [[ "${GITHUB_SHA}" != "${main_sha}" ]]; then
-              echo "::error::Стабильный тег ${tag} должен указывать на текущий HEAD main (${main_sha}), а не на ${GITHUB_SHA}."
-              exit 1
-            fi
-          elif [[ -n "${INPUT_VERSION}" ]]; then
-            version="${INPUT_VERSION}"
             tag="v${version}"
-            if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.-]+)?$ ]]; then
-              echo "::error::Некорректная версия для ручного запуска: ${version}"
+          else
+            # Каждый push в main выпускает следующий стабильный патч от последнего стабильного тега в origin.
+            latest="$(git ls-remote --tags --refs origin 'refs/tags/v*' \
+              | sed -E 's#.*refs/tags/v##' \
+              | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
+              | sort -V | tail -n 1 || true)"
+            if [[ -z "${latest}" ]]; then
+              echo "::error::В origin не найден стабильный тег vX.Y.Z — не от чего отсчитывать следующий патч"
               exit 1
             fi
-          else
-            version="0.2-preview.${GITHUB_RUN_NUMBER}"
+            IFS='.' read -r major minor patch <<< "${latest}"
+            version="${major}.${minor}.$((patch + 1))"
             tag="v${version}"
           fi
-          if [[ "$version" == *-* ]]; then prerelease="true"; else prerelease="false"; fi
-          if [[ "$version" =~ ^([0-9]+)\.([0-9]+)-preview\.([0-9]+)$ ]]; then
-            android_name="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
-          elif [[ "$version" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
-            android_name="$version"
-          else
-            android_name="0.2.${GITHUB_RUN_NUMBER}"
-          fi
+          android_name="${version}"
           android_code="${GITHUB_RUN_NUMBER}"
           {
             echo "version=${version}"
             echo "tag=${tag}"
-            echo "prerelease=${prerelease}"
             echo "android_name=${android_name}"
             echo "android_code=${android_code}"
           } >> "$GITHUB_OUTPUT"
@@ -83,7 +69,6 @@ jobs:
             echo "### Версия релиза"
             echo "- версия: \`${version}\`"
             echo "- тег: \`${tag}\`"
-            echo "- prerelease: \`${prerelease}\`"
             echo "- Android: \`${android_name}\` (код ${android_code})"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -447,22 +432,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
           VERSION: ${{ needs.version.outputs.version }}
-          PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
           set -euo pipefail
-          flags=()
-          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); else flags+=(--latest); fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
           elif gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
             gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
-              --title "Nardy Engine ${TAG}" --generate-notes "${flags[@]}"
+              --title "Nardy Engine ${TAG}" --generate-notes --latest
           else
             gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title "Nardy Engine ${TAG}" --generate-notes "${flags[@]}"
+              --target "$GITHUB_SHA" --title "Nardy Engine ${TAG}" --generate-notes --latest
           fi
-      - name: Опубликовать стабильный манифест обновлений latest
-        if: needs.version.outputs.prerelease == 'false'
+      - name: Опубликовать манифест обновлений latest
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,9 +1,9 @@
 <Project>
 
-  <!-- Версия продукта (спека 22, §3; этап 29): единый источник для сборки Nardy.App и AppVersion.
-       Релизный workflow всё равно передаёт версию через -p:Version из тега (стабильная) или 0.2-preview.N (main). -->
+  <!-- Версия продукта (спека 22, §3; этапы 29, 35): единый источник для сборки Nardy.App и AppVersion.
+       Релизный workflow передаёт версию через -p:Version — следующий стабильный патч от последнего тега vX.Y.Z. -->
   <PropertyGroup>
-    <VersionPrefix>0.2.0</VersionPrefix>
+    <VersionPrefix>0.2.1</VersionPrefix>
   </PropertyGroup>
 
 </Project>
