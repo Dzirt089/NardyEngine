@@ -6,8 +6,11 @@ using Android.Net.Wifi;
 using Android.OS;
 using Android.Util;
 using Android.Views;
+using AndroidX.Core.View;
 using Avalonia;
 using Avalonia.Android;
+using Avalonia.Controls;
+using Avalonia.Controls.Platform;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Nardy.App;
@@ -25,19 +28,28 @@ namespace Nardy.App.Android;
 /// настройки лежат во внутреннем каталоге приложения, модели коротких нард — ассетами APK (D-017),
 /// журнал пишется в файл (D-011). Меню, лобби и шторки остаются вертикальными, а арена с доской
 /// переключается в горизонтальную ориентацию (SensorLandscape, D-038) с полноэкранной доской.
+/// После фона активность пересоздаётся (D-040): так новый EGL-таргет получает актуальный ANativeWindow.
 /// </summary>
 [Activity(Label = "Нарды", MainLauncher = true,
+    LaunchMode = LaunchMode.SingleInstance,
     Theme = "@style/Theme.AppCompat.NoActionBar",
     ScreenOrientation = global::Android.Content.PM.ScreenOrientation.Portrait,
-    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
+    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode
+        | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density
+        | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.Navigation
+        | ConfigChanges.LayoutDirection | ConfigChanges.FontScale | ConfigChanges.Locale
+        | ConfigChanges.Touchscreen)]
 public sealed class MainActivity : AvaloniaMainActivity
 {
     private const string SettingsFile = "settings.json";
     private const string HistoryFile = "history.json";
     private const string LogsFolder = "logs";
     private const string LogTag = "Nardy";
+    // Пересозданная активность не получает модель представления через CreateAppBuilder — держим общую ссылку.
+    private static MainViewModel? s_viewModel;
+    private static MainActivity? s_currentActivity;
     private WifiManager.MulticastLock? _multicastLock;
-    private MainViewModel? _viewModel;
+    private bool _wasStopped;
 
     /// <summary>
     /// Создаёт активность. После базовой инициализации включает режим «не гасить экран» на время работы приложения
@@ -46,12 +58,14 @@ public sealed class MainActivity : AvaloniaMainActivity
     /// <param name="savedInstanceState">Сохранённое состояние активности.</param>
     protected override void OnCreate(Bundle? savedInstanceState)
     {
+        s_currentActivity = this;
+        _wasStopped = false;
         base.OnCreate(savedInstanceState);
         // Меню и лобби вертикальные; арена с доской — горизонтальная (D-038). Активность не пересоздаётся
         // на поворот (ConfigurationChanges), Avalonia получает новый размер и перестраивает раскладку.
-        if (_viewModel is not null)
+        if (s_viewModel is not null)
         {
-            _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+            s_viewModel.PropertyChanged += OnViewModelPropertyChanged;
         }
 
         ApplyOrientation();
@@ -72,11 +86,52 @@ public sealed class MainActivity : AvaloniaMainActivity
     }
 
     /// <inheritdoc />
+    protected override void OnStop()
+    {
+        _wasStopped = true;
+        base.OnStop();
+    }
+
+    /// <inheritdoc />
+    protected override void OnResume()
+    {
+        base.OnResume();
+        if (_wasStopped && !IsFinishing && !IsChangingConfigurations)
+        {
+            _wasStopped = false;
+            // Обход бага Avalonia 11.3 Android (issue #18995/#21816): после фона SurfaceView получает новый
+            // ANativeWindow, а EGL-таргет помнит старый handle и пересоздаёт поверхность каждый кадр до падения
+            // decStrong. Пересоздание активности даёт новый TopLevelImpl с актуальным handle; партия живёт в
+            // MainViewModel и переживает пересоздание вида.
+            Recreate();
+            return;
+        }
+
+        RestoreFullscreen();
+    }
+
+    /// <inheritdoc />
+    public override void OnWindowFocusChanged(bool hasFocus)
+    {
+        base.OnWindowFocusChanged(hasFocus);
+        if (hasFocus)
+        {
+            // После шторки уведомлений, диалога или разблокировки системные панели снова видны — скрываем.
+            RestoreFullscreen();
+        }
+    }
+
+    /// <inheritdoc />
     protected override void OnDestroy()
     {
-        if (_viewModel is not null)
+        if (s_viewModel is not null)
         {
-            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            s_viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        }
+
+        if (ReferenceEquals(s_currentActivity, this))
+        {
+            s_currentActivity = null;
         }
 
         if (_multicastLock?.IsHeld == true)
@@ -94,8 +149,7 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         base.OnConfigurationChanged(newConfig);
         // Системная навигационная панель при повороте сбрасывает цвет и режим полного экрана — возвращаем состояние.
-        ApplySystemBarColor();
-        ApplyFullscreen(IsGameLandscape());
+        RestoreFullscreen();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -107,11 +161,17 @@ public sealed class MainActivity : AvaloniaMainActivity
     }
 
     /// <summary>Арена с доской и её шторки «Настройки»/«Подробности» — горизонтальные на полный экран; меню и лобби — вертикальные.</summary>
-    private bool IsGameLandscape() => _viewModel is { IsArenaOpen: true };
+    private bool IsGameLandscape() => s_viewModel is { IsArenaOpen: true };
+
+    private void RestoreFullscreen()
+    {
+        ApplySystemBarColor();
+        ApplyFullscreen(IsGameLandscape());
+    }
 
     private void ApplyOrientation()
     {
-        if (_viewModel is null)
+        if (s_viewModel is null)
         {
             return;
         }
@@ -134,24 +194,72 @@ public sealed class MainActivity : AvaloniaMainActivity
     /// </summary>
     private void ApplyFullscreen(bool fullscreen)
     {
-        var decor = Window?.DecorView;
-        if (decor is null)
+        var window = Window;
+        var decor = window?.DecorView;
+        if (window is null || decor is null)
         {
             return;
         }
 
-        // Флаги SystemUiFlags устарели в API 30, но по-прежнему работают на всех версиях Android 24+;
-        // один путь без ветвлений надёжнее для разных прошивок (Huawei EMUI и др.).
-#pragma warning disable CA1422
-        decor.SystemUiFlags = fullscreen
-            ? SystemUiFlags.LayoutStable
-              | SystemUiFlags.LayoutHideNavigation
-              | SystemUiFlags.LayoutFullscreen
-              | SystemUiFlags.HideNavigation
-              | SystemUiFlags.Fullscreen
-              | SystemUiFlags.ImmersiveSticky
-            : SystemUiFlags.Visible;
-#pragma warning restore CA1422
+        // Устаревшие SystemUiFlags не годятся: Avalonia при показе вида (в том числе пересозданного)
+        // вызывает AndroidInsetsManager.ApplyStatusBarState() → WindowInsetsControllerCompat.Show(systemBars),
+        // и запрошенная видимость панелей перебивает флаги, а повторная установка тех же флагов — no-op.
+        // Синхронизируем состояние с самим AndroidInsetsManager: тогда его повторные применения
+        // в OnResume/OnVisibilityChanged скрывают панели, а не показывают их.
+        WindowCompat.SetDecorFitsSystemWindows(window, !fullscreen);
+        var controller = WindowCompat.GetInsetsController(window, decor);
+        var insets = TryGetAvaloniaInsetsManager(decor);
+        if (insets is not null)
+        {
+            insets.IsSystemBarVisible = !fullscreen;
+        }
+        else if (controller is not null)
+        {
+            var bars = WindowInsetsCompat.Type.StatusBars() | WindowInsetsCompat.Type.NavigationBars();
+            if (fullscreen)
+            {
+                controller.Hide(bars);
+            }
+            else
+            {
+                controller.Show(bars);
+            }
+        }
+
+        if (controller is not null)
+        {
+            controller.SystemBarsBehavior = fullscreen
+                ? WindowInsetsControllerCompat.BehaviorShowTransientBarsBySwipe
+                : WindowInsetsControllerCompat.BehaviorDefault;
+        }
+    }
+
+    private static IInsetsManager? TryGetAvaloniaInsetsManager(View decor)
+    {
+        var avaloniaView = FindAvaloniaView(decor);
+        var topLevel = TopLevel.GetTopLevel(avaloniaView?.Content as Visual);
+        return topLevel?.InsetsManager;
+    }
+
+    private static AvaloniaView? FindAvaloniaView(View? view)
+    {
+        switch (view)
+        {
+            case AvaloniaView avaloniaView:
+                return avaloniaView;
+            case ViewGroup group:
+                for (var i = 0; i < group.ChildCount; i++)
+                {
+                    if (FindAvaloniaView(group.GetChildAt(i)) is { } found)
+                    {
+                        return found;
+                    }
+                }
+
+                break;
+        }
+
+        return null;
     }
 
     private void ApplySystemBarColor()
@@ -196,9 +304,9 @@ public sealed class MainActivity : AvaloniaMainActivity
             services.AddSingleton<IPlayerNameProvider, AndroidPlayerNameProvider>();
             services.AddSingleton<ILocalAddressProvider>(_ => new AndroidLocalAddressProvider(ApplicationContext!));
             services.AddSingleton<IUpdateInstaller>(_ => new AndroidUpdateInstaller(ApplicationContext!));
-            services.AddSingleton<ILinkSharer>(_ => new AndroidLinkSharer(ApplicationContext!, () => this));
+            services.AddSingleton<ILinkSharer>(_ => new AndroidLinkSharer(ApplicationContext!, () => s_currentActivity));
         });
-        return AppComposition.CreateAppBuilder(provider, viewModel => _viewModel = viewModel).UseAndroid();
+        return AppComposition.CreateAppBuilder(provider, viewModel => s_viewModel = viewModel).UseAndroid();
     }
 
     private Stream? OpenAsset(string name)

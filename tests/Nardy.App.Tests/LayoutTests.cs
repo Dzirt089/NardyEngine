@@ -399,7 +399,28 @@ public sealed class LayoutTests
     {
         var activity = ReadRepoFile("src/Nardy.App.Android/MainActivity.cs");
 
-        Assert.All(new[] { "SystemUiFlags.ImmersiveSticky", "SystemUiFlags.HideNavigation", "ApplyFullscreen" }, token => Assert.Contains(token, activity));
+        Assert.All(
+            new[]
+            {
+                "WindowCompat.GetInsetsController", "WindowInsetsControllerCompat", "BehaviorShowTransientBarsBySwipe",
+                "TopLevel.GetTopLevel", "InsetsManager", "IsSystemBarVisible", "ApplyFullscreen",
+            },
+            token => Assert.Contains(token, activity));
+        Assert.DoesNotContain("decor.SystemUiFlags", activity);
+    }
+
+    [Fact]
+    public void Android_возвращает_полный_экран_и_пересоздаёт_активность_после_фона()
+    {
+        var activity = ReadRepoFile("src/Nardy.App.Android/MainActivity.cs");
+
+        Assert.All(
+            new[]
+            {
+                "LaunchMode = LaunchMode.SingleInstance", "ConfigChanges.ScreenLayout", "ConfigChanges.SmallestScreenSize",
+                "OnStop", "OnResume", "OnWindowFocusChanged", "Recreate()", "RestoreFullscreen",
+            },
+            token => Assert.Contains(token, activity));
     }
 
     [Fact]
