@@ -925,6 +925,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _turnSteps.Clear();
         _lastMovePoints.Clear();
         _lastMoveArrows.Clear();
+        _plannedAiArrows = Array.Empty<HintArrow>();
         ResetMoveLog();
         _lastMover = null;
         _movesPlayed = 0;
@@ -981,6 +982,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _turnSteps.Clear();
         _lastMovePoints.Clear();
         _lastMoveArrows.Clear();
+        _plannedAiArrows = Array.Empty<HintArrow>();
         ResetMoveLog();
         _lastMover = null;
         _movesPlayed = 0;
@@ -1179,6 +1181,7 @@ public sealed partial class MainViewModel : ViewModelBase
             return;
         }
 
+        _plannedAiArrows = Array.Empty<HintArrow>();
         var roll = preset is { } presetDice ? _game.Roll(presetDice) : _game.Roll(_diceRandom);
         if (roll.IsSuccess)
         {
@@ -1271,6 +1274,14 @@ public sealed partial class MainViewModel : ViewModelBase
             return;
         }
 
+        var planned = BuildPlannedArrows(plan.Moves);
+        if (planned.Count > 0)
+        {
+            // Спека 44: сначала показываем стрелки запланированного хода на доске до хода, затем применяем шаги.
+            _plannedAiArrows = planned;
+            Refresh();
+        }
+
         var played = new List<string>();
         var error = plan.Error;
         foreach (var move in plan.Moves)
@@ -1288,6 +1299,7 @@ public sealed partial class MainViewModel : ViewModelBase
             played.Add(move.ToString());
         }
 
+        _plannedAiArrows = Array.Empty<HintArrow>();
         AppendAiMoveLog(played);
         _isAiThinking = false;
         OnPropertyChanged(nameof(IsAiThinking));
@@ -1467,6 +1479,7 @@ public sealed partial class MainViewModel : ViewModelBase
             BarMovable = barMovable,
             HintArrows = hintArrows,
             OpponentArrows = hintActive ? Array.Empty<HintArrow>() : OpponentArrows,
+            PlannedArrows = hintActive ? Array.Empty<HintArrow>() : CurrentPlannedArrows,
             Style = _selectedBoardStyle.Style,
             Speed = _selectedAnimationSpeed.Speed,
             ShowPointNumbers = _showPointNumbers,

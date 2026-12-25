@@ -20,6 +20,7 @@ public sealed partial class MainViewModel
     };
 
     private readonly List<HintArrow> _lastMoveArrows = new();
+    private IReadOnlyList<HintArrow> _plannedAiArrows = Array.Empty<HintArrow>();
     private IGameFeedback _feedback = new NullGameFeedback();
     private BoardStyleOption _selectedBoardStyle = new(BoardStyle.Wood, BoardStyleTitles[BoardStyle.Wood]);
     private AnimationSpeedOption _selectedAnimationSpeed = new(AnimationSpeed.Normal, SpeedTitles[AnimationSpeed.Normal]);
@@ -138,6 +139,10 @@ public sealed partial class MainViewModel
             ? (_lastMover is null ? Array.Empty<HintArrow>() : HintArrow.Chain(_lastMoveArrows))
             : _lastMover == _ai ? HintArrow.Chain(_lastMoveArrows) : Array.Empty<HintArrow>();
 
+    private IReadOnlyList<HintArrow> CurrentPlannedArrows => !_showOpponentArrows || IsNetworkGame
+        ? Array.Empty<HintArrow>()
+        : _plannedAiArrows;
+
     private void InitFeel(IGameFeedback feedback)
     {
         ArgumentNullException.ThrowIfNull(feedback);
@@ -186,6 +191,20 @@ public sealed partial class MainViewModel
         var from = move.IsBarEntry ? HintArrow.Bar : move.From.Number;
         var to = move.IsBearOff ? HintArrow.Home : move.To.Number;
         _lastMoveArrows.Add(new HintArrow(from, to));
+    }
+
+    private static IReadOnlyList<HintArrow> BuildPlannedArrows(IReadOnlyList<Move> moves)
+    {
+        var arrows = new List<HintArrow>(moves.Count);
+        foreach (var move in moves)
+        {
+            if (!move.IsPass)
+            {
+                arrows.Add(HintArrow.From(move));
+            }
+        }
+
+        return HintArrow.Chain(arrows.AsReadOnly());
     }
 
     /// <summary>Новая партия: базовые значения сигналов заново берутся из первого Refresh, без звука.</summary>

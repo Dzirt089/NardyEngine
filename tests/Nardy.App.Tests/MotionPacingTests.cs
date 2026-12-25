@@ -47,6 +47,18 @@ public sealed class MotionPacingTests
         Assert.Equal(0, MotionPacing.PauseAfterDiceMs(byHuman: true) + MotionPacing.PauseBetweenStepsMs(byHuman: true));
     }
 
+    [Fact]
+    public void Перед_полётом_по_стрелкам_намерения_есть_пауза()
+    {
+        Assert.True(MotionPacing.IntentPauseMs(byHuman: false) > MotionPacing.PauseAfterDiceMs(byHuman: false));
+    }
+
+    [Fact]
+    public void У_человека_нет_паузы_намерения()
+    {
+        Assert.Equal(0, MotionPacing.IntentPauseMs(byHuman: true));
+    }
+
     [Theory]
     [InlineData(0f, 0f)]
     [InlineData(0.5f, 0.5f)]

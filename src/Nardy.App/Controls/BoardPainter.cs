@@ -97,6 +97,7 @@ public static class BoardPainter
     private const float HintAnchorShare = 0.55f;
     private const byte HintAlpha = 230;
     private const byte OpponentArrowAlpha = 170;
+    private const byte PlannedArrowAlpha = 200;
     private const float BendShare = 0.9f;
     private const float MarkerRingWidth = 1.5f;
     private const float TargetCorner = 4f;
@@ -147,6 +148,7 @@ public static class BoardPainter
         DrawBar(canvas, layout, snapshot, colors);
         DrawHome(canvas, layout, snapshot, colors);
         DrawArrows(canvas, layout, snapshot.OpponentArrows, colors.LastMove, OpponentArrowAlpha);
+        DrawArrows(canvas, layout, snapshot.PlannedArrows, colors.LastMove, PlannedArrowAlpha);
         DrawArrows(canvas, layout, snapshot.HintArrows, colors.Hint, HintAlpha);
         DrawDice(canvas, layout, snapshot, colors, diceThrow);
         if (flight is not null)

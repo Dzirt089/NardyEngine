@@ -18,6 +18,7 @@ public sealed class BoardAnimator
     private int _waitMs;
     private DiceThrowState? _diceThrow;
     private BoardSnapshot? _diceSnapshot;
+    private IReadOnlyList<HintArrow> _intentArrows = Array.Empty<HintArrow>();
     private bool _initialized;
 
     /// <summary>Анимации уменьшены: каждый снимок показывается сразу в покое.</summary>
@@ -61,6 +62,11 @@ public sealed class BoardAnimator
             }
 
             _pending.Clear();
+        }
+
+        if (snapshot.PlannedArrows.Count > 0)
+        {
+            _intentArrows = snapshot.PlannedArrows;
         }
 
         var previousTarget = _target;
@@ -163,13 +169,26 @@ public sealed class BoardAnimator
         if (_steps.Count == 0)
         {
             _resting = snapshot;
+            if (snapshot.PlannedArrows.Count == 0)
+            {
+                _intentArrows = Array.Empty<HintArrow>();
+            }
+
             Display = _diceThrow is null
                 ? snapshot
                 : WithCheckersOf(WithDiceOf(WithoutInteractiveHighlights(snapshot), _diceSnapshot ?? snapshot), _resting);
         }
         else if (_diceThrow is null)
         {
-            BeginNextStep();
+            if (_intentArrows.Count > 0)
+            {
+                _waitMs = MotionPacing.IntentPauseMs(_target.RollByHuman, _target.Speed);
+                Display = IntentDisplay();
+            }
+            else
+            {
+                BeginNextStep();
+            }
         }
         else
         {
@@ -204,14 +223,26 @@ public sealed class BoardAnimator
             remaining = next - duration;
             if (_activeStep is null && _steps.Count > 0)
             {
-                // Кубики соперника легли: пауза, чтобы было видно выпавшие значения, затем первый полёт.
-                _waitMs = MotionPacing.PauseAfterDiceMs(_target.RollByHuman, _target.Speed);
+                // Кубики соперника легли: пауза, чтобы было видно выпавшие значения и стрелки намерения, затем первый полёт.
+                if (_intentArrows.Count > 0)
+                {
+                    _waitMs = MotionPacing.IntentPauseMs(_target.RollByHuman, _target.Speed);
+                    Display = IntentDisplay();
+                }
+                else
+                {
+                    _waitMs = MotionPacing.PauseAfterDiceMs(_target.RollByHuman, _target.Speed);
+                }
             }
             else if (_steps.Count == 0)
             {
                 // Полётов нет (пропуск хода соперника): после посадки кубиков показываем покой целевого снимка.
                 _resting = _target;
                 Display = _target;
+                if (_target.PlannedArrows.Count == 0)
+                {
+                    _intentArrows = Array.Empty<HintArrow>();
+                }
             }
         }
 
@@ -258,6 +289,7 @@ public sealed class BoardAnimator
             _flightElapsedMs = 0;
             if (_steps.Count == 0)
             {
+                _intentArrows = Array.Empty<HintArrow>();
                 _resting = _target;
                 Display = _target;
                 ReplayPending();
@@ -292,6 +324,7 @@ public sealed class BoardAnimator
         _waitMs = 0;
         _diceThrow = null;
         _diceSnapshot = null;
+        _intentArrows = Array.Empty<HintArrow>();
         _resting = snapshot;
         _target = snapshot;
         Display = snapshot;
@@ -301,8 +334,14 @@ public sealed class BoardAnimator
     {
         _activeStep = _steps.Dequeue();
         _flightElapsedMs = 0;
+        _intentArrows = Array.Empty<HintArrow>();
         Display = _activeStep.DrawSnapshot;
     }
+
+    private BoardSnapshot IntentDisplay() => WithoutInteractiveHighlights(_resting) with
+    {
+        PlannedArrows = _intentArrows,
+    };
 
     private static BoardSnapshot WithCheckersOf(BoardSnapshot target, BoardSnapshot source) => target with
     {
@@ -331,6 +370,7 @@ public sealed class BoardAnimator
         BarMovable = false,
         HintArrows = Array.Empty<HintArrow>(),
         OpponentArrows = Array.Empty<HintArrow>(),
+        PlannedArrows = Array.Empty<HintArrow>(),
         LastMovePoints = Array.Empty<int>(),
     };
 }

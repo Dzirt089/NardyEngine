@@ -18,6 +18,9 @@ public static class MotionPacing
     /// <summary>Пауза между шагами хода соперника, мс.</summary>
     public const int OpponentPauseBetweenStepsMs = 280;
 
+    /// <summary>Пауза намерения: показ стрелок запланированного хода соперника до первого полёта, мс.</summary>
+    public const int OpponentIntentPauseMs = 900;
+
     private const float Half = 0.5f;
     private const float EaseCubeScale = 4f;
     private const float EaseTailScale = 2f;
@@ -37,6 +40,11 @@ public static class MotionPacing
     /// <returns>Миллисекунды; у человека 0.</returns>
     public static int PauseBetweenStepsMs(bool byHuman) => byHuman ? 0 : OpponentPauseBetweenStepsMs;
 
+    /// <summary>Пауза показа стрелок запланированного хода до первого полёта.</summary>
+    /// <param name="byHuman">Ходит человек.</param>
+    /// <returns>Миллисекунды; у человека 0.</returns>
+    public static int IntentPauseMs(bool byHuman) => byHuman ? 0 : OpponentIntentPauseMs;
+
     /// <summary>Полёт шашки с учётом скорости анимаций.</summary>
     /// <param name="byHuman">Ходит человек.</param>
     /// <param name="speed">Скорость.</param>
@@ -54,6 +62,12 @@ public static class MotionPacing
     /// <param name="speed">Скорость.</param>
     /// <returns>Миллисекунды.</returns>
     public static int PauseBetweenStepsMs(bool byHuman, Nardy.App.Services.AnimationSpeed speed) => Scaled(PauseBetweenStepsMs(byHuman), speed);
+
+    /// <summary>Пауза намерения с учётом скорости.</summary>
+    /// <param name="byHuman">Ходит человек.</param>
+    /// <param name="speed">Скорость.</param>
+    /// <returns>Миллисекунды.</returns>
+    public static int IntentPauseMs(bool byHuman, Nardy.App.Services.AnimationSpeed speed) => Scaled(IntentPauseMs(byHuman), speed);
 
     private static int Scaled(int milliseconds, Nardy.App.Services.AnimationSpeed speed)
     {

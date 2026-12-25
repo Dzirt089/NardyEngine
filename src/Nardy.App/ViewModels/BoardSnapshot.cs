@@ -53,6 +53,9 @@ public sealed record BoardSnapshot(
     /// <summary>Стрелки последнего хода соперника (спека 20); пусто, если последним ходил человек.</summary>
     public IReadOnlyList<HintArrow> OpponentArrows { get; init; } = Array.Empty<HintArrow>();
 
+    /// <summary>Стрелки запланированного хода ИИ: показываются после броска кубиков и до полёта шашек (спека 44).</summary>
+    public IReadOnlyList<HintArrow> PlannedArrows { get; init; } = Array.Empty<HintArrow>();
+
     /// <summary>Отделка доски.</summary>
     public Nardy.App.Services.BoardStyle Style { get; init; } = Nardy.App.Services.BoardStyle.Wood;
 

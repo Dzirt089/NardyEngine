@@ -694,4 +694,93 @@ public sealed class BoardAnimatorTests
 
         Assert.Same(target, animator.Display);
     }
+
+    [Fact]
+    public void Во_время_броска_кубиков_стрелки_намерения_скрыты()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        var rolled = Board(24, [3, 5], rollId: 1, byHuman: false);
+        animator.SetTarget(rolled);
+        animator.SetTarget(rolled with { PlannedArrows = new[] { new HintArrow(24, 21) } });
+        animator.SetTarget(Board(21, [], rollId: 1, byHuman: false));
+
+        animator.Advance(HalfThrowMs);
+
+        Assert.Empty(animator.Display.PlannedArrows);
+    }
+
+    [Fact]
+    public void После_посадки_кубиков_видны_стрелки_намерения_и_полёта_ещё_нет()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        var rolled = Board(24, [3, 5], rollId: 1, byHuman: false);
+        animator.SetTarget(rolled);
+        animator.SetTarget(rolled with { PlannedArrows = new[] { new HintArrow(24, 21) } });
+        animator.SetTarget(Board(21, [], rollId: 1, byHuman: false));
+
+        animator.Advance(DiceRollAnimation.ThrowDurationMs(DieThrow.Opponent));
+
+        Assert.NotEmpty(animator.Display.PlannedArrows);
+        Assert.Null(animator.Flight);
+    }
+
+    [Fact]
+    public void С_началом_полёта_стрелки_намерения_скрываются()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        var rolled = Board(24, [3, 5], rollId: 1, byHuman: false);
+        animator.SetTarget(rolled);
+        animator.SetTarget(rolled with { PlannedArrows = new[] { new HintArrow(24, 21) } });
+        animator.SetTarget(Board(21, [], rollId: 1, byHuman: false));
+        animator.Advance(DiceRollAnimation.ThrowDurationMs(DieThrow.Opponent));
+
+        animator.Advance(MotionPacing.IntentPauseMs(byHuman: false) - 1);
+        Assert.NotEmpty(animator.Display.PlannedArrows);
+        Assert.Null(animator.Flight);
+
+        animator.Advance(1);
+        Assert.NotNull(animator.Flight);
+        Assert.Empty(animator.Display.PlannedArrows);
+    }
+
+    [Fact]
+    public void Стрелки_намерения_появляются_если_план_пришёл_после_посадки_кубиков()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        var rolled = Board(24, [3, 5], rollId: 1, byHuman: false);
+        animator.SetTarget(rolled);
+        animator.Advance(DiceRollAnimation.ThrowDurationMs(DieThrow.Opponent));
+        animator.SetTarget(rolled with { PlannedArrows = new[] { new HintArrow(24, 21) } });
+        animator.SetTarget(Board(21, [], rollId: 1, byHuman: false));
+
+        Assert.True(animator.IsActive);
+        Assert.NotEmpty(animator.Display.PlannedArrows);
+        Assert.Null(animator.Flight);
+
+        animator.Advance(MotionPacing.IntentPauseMs(byHuman: false));
+
+        Assert.NotNull(animator.Flight);
+        Assert.Empty(animator.Display.PlannedArrows);
+    }
+
+    [Fact]
+    public void После_хода_со_стрелками_намерения_остаются_только_стрелки_последнего_хода()
+    {
+        var animator = Started(Board(24, [], rollId: 0));
+        var rolled = Board(24, [3, 5], rollId: 1, byHuman: false);
+        animator.SetTarget(rolled);
+        animator.SetTarget(rolled with { PlannedArrows = new[] { new HintArrow(24, 21) } });
+        var target = Board(21, [], rollId: 1, byHuman: false) with
+        {
+            OpponentArrows = new[] { new HintArrow(24, 21) },
+        };
+        animator.SetTarget(target);
+        animator.Advance(DiceRollAnimation.ThrowDurationMs(DieThrow.Opponent) + MotionPacing.IntentPauseMs(byHuman: false));
+
+        animator.Advance(MotionPacing.FlightMs(byHuman: false));
+
+        Assert.Same(target, animator.Display);
+        Assert.Empty(animator.Display.PlannedArrows);
+        Assert.NotEmpty(animator.Display.OpponentArrows);
+    }
 }
