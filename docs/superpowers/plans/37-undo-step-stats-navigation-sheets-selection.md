@@ -11,3 +11,6 @@
 - [x] Шаг 7: компактные шторки в `GameScreen.axaml.cs`, тесты раскладки/размеров.
 - [x] Шаг 8: защита выбора шашки в `OnBoardClick`; тесты всех режимов.
 - [x] Шаг 9: сборка, тесты, `check.ps1` (`--smoke`, `--render`), записать результаты в спеку.
+- [x] Шаг 10: версия `0.2.3` (`Directory.Build.props`, Android csproj, `ProductionTests`, `docs/05-development.md`, `docs/08-known-issues.md`), полная проверка `NARDY_STRENGTH=1 .\check.ps1 -Restore`.
+- [x] Шаг 11: коммит и push в `main`; проверить CI и Release workflow, выпуск `v0.2.3`, ассеты и `latest/update.json`; при падении исправить и повторить.
+- [x] Шаг 12: обновить спеку/план результатами релиза и запушить документацию с `[skip ci]`.

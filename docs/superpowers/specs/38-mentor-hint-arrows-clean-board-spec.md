@@ -26,3 +26,4 @@
 - `BoardAnimator.WithoutInteractiveHighlights`: очищает также `OpponentArrows` и `LastMovePoints`.
 - Тесты: `HintArrowTests` — 5/5; `MentorTests` — 2 новых сценария (скрытие прошлых стрелок/маркеров подсказкой и возврат после снятия); `BoardAnimatorTests` — 2 новых сценария; затронутые тесты — 105/105.
 - `check.ps1 -Incremental`: сборка — 0 ошибок, 0 предупреждений; `Nardy.Tests` — 553 пройдено, 6 пропущено; `Nardy.App.Tests` — 772/772; `SMOKE: OK`; `RENDER` `artifacts/check.png` 1100×660; «ПРОВЕРКА ПРОЙДЕНА».
+- Релиз 25.12.2026 (совместно с этапом 37): `v0.2.3`, коммит `754a347`; CI `51833742078` — success, Release `51833742021` — success; APK `versionName 0.2.3` / `versionCode 32`; подробности — в спеке этапа 37.
