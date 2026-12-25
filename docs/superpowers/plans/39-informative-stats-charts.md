@@ -7,3 +7,4 @@
 - [x] Шаг 3: `MainViewModel.Stats.cs` — новые свойства и форматирование; `StatsTrendChart`.
 - [x] Шаг 4: `StatsView.axaml` — новые карточки и графики; `LayoutTests`.
 - [x] Шаг 5: тесты статистики, сборка, `check.ps1`, результаты в спеку.
+- [x] Шаг 6: версия `0.2.4`, полная проверка `NARDY_STRENGTH=1 .\check.ps1 -Restore`, коммит/push, CI и Release `v0.2.4` — success, документация `[skip ci]`.
