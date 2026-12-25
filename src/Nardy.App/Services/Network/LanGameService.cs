@@ -19,6 +19,9 @@ public interface ILanGameService : IAsyncDisposable
     /// <summary>Гость попросил завершить ход.</summary>
     event Action? EndTurnRequested;
 
+    /// <summary>Гость попросил отменить последний шаг хода.</summary>
+    event Action? UndoRequested;
+
     /// <summary>Гость получил снимок состояния.</summary>
     event Action<NetworkGameSnapshot>? StateReceived;
 
@@ -103,6 +106,11 @@ public interface ILanGameService : IAsyncDisposable
     /// <returns>Успех или отказ.</returns>
     Task<Result> SendEndTurnRequestAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Отправляет запрос отмены последнего шага хода ведущему.</summary>
+    /// <param name="cancellationToken">Отмена.</param>
+    /// <returns>Успех или отказ.</returns>
+    Task<Result> SendUndoRequestAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Закрывает соединение и комнату, не останавливая наблюдение за комнатами.</summary>
     /// <returns>Задача.</returns>
     Task LeaveAsync();
@@ -138,6 +146,9 @@ public sealed class LanGameService : ILanGameService, IDisposable
 
     /// <inheritdoc />
     public event Action? EndTurnRequested;
+
+    /// <inheritdoc />
+    public event Action? UndoRequested;
 
     /// <inheritdoc />
     public event Action<NetworkGameSnapshot>? StateReceived;
@@ -217,6 +228,7 @@ public sealed class LanGameService : ILanGameService, IDisposable
             host.JoinRequested += OnJoinRequested;
             host.MoveRequested += OnMoveRequested;
             host.EndTurnRequested += OnEndTurnRequested;
+            host.UndoRequested += OnUndoRequested;
             host.Disconnected += OnDisconnected;
             var started = await host.StartAsync(NetworkOptions.DefaultTcpPort, cancellationToken).ConfigureAwait(false);
             if (started.IsFailure)
@@ -319,6 +331,13 @@ public sealed class LanGameService : ILanGameService, IDisposable
     }
 
     /// <inheritdoc />
+    public async Task<Result> SendUndoRequestAsync(CancellationToken cancellationToken = default)
+    {
+        var client = _client;
+        return client is null ? Result.Fail("Нет подключения к комнате.") : await client.SendUndoRequestAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task LeaveAsync()
     {
         await _gate.WaitAsync().ConfigureAwait(false);
@@ -342,6 +361,7 @@ public sealed class LanGameService : ILanGameService, IDisposable
                 host.JoinRequested -= OnJoinRequested;
                 host.MoveRequested -= OnMoveRequested;
                 host.EndTurnRequested -= OnEndTurnRequested;
+                host.UndoRequested -= OnUndoRequested;
                 host.Disconnected -= OnDisconnected;
                 await host.DisposeAsync().ConfigureAwait(false);
             }
@@ -379,6 +399,8 @@ public sealed class LanGameService : ILanGameService, IDisposable
     private void OnMoveRequested(IReadOnlyList<NetworkMove> moves) => MoveRequested?.Invoke(moves);
 
     private void OnEndTurnRequested() => EndTurnRequested?.Invoke();
+
+    private void OnUndoRequested() => UndoRequested?.Invoke();
 
     private void OnStateReceived(NetworkGameSnapshot state) => StateReceived?.Invoke(state);
 

@@ -111,13 +111,16 @@ public sealed class TurnFlowTests
     }
 
     [Fact]
-    public void Отмена_после_всех_шагов_возвращает_оба_кубика()
+    public void Отмена_после_всех_шагов_возвращает_кубики_по_одному()
     {
         var fixture = AutoFixture();
         PlayAllSteps(fixture.ViewModel);
 
         fixture.ViewModel.Undo();
+        var afterFirst = fixture.ViewModel.Game.RemainingDice.Count;
+        fixture.ViewModel.Undo();
 
+        Assert.Equal(1, afterFirst);
         Assert.Equal(2, fixture.ViewModel.Game.RemainingDice.Count);
     }
 

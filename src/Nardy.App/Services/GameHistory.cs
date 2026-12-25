@@ -4,7 +4,7 @@ namespace Nardy.App.Services;
 public static class GameHistory
 {
     /// <summary>Сколько последних партий хранится; старые вытесняются, файл не растёт бесконечно.</summary>
-    public const int MaxRecords = 200;
+    public const int MaxRecords = 500;
 
     /// <summary>Добавляет запись в конец и отбрасывает самые старые сверх <see cref="MaxRecords"/>.</summary>
     /// <param name="records">Прежняя история (от старых к новым).</param>

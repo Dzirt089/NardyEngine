@@ -13,6 +13,8 @@ internal sealed class FakeLanGameService : ILanGameService
 
     public event Action? EndTurnRequested;
 
+    public event Action? UndoRequested;
+
     public event Action<NetworkGameSnapshot>? StateReceived;
 
     public event Action<string>? RequestRejected;
@@ -45,9 +47,13 @@ internal sealed class FakeLanGameService : ILanGameService
 
     public int EndTurnRequests { get; private set; }
 
+    public int UndoRequests { get; private set; }
+
     public Func<NetworkGameSnapshot, Task<Result>>? OnSendState { get; set; }
 
     public Func<Task<Result>>? OnSendEndTurn { get; set; }
+
+    public Func<Task<Result>>? OnSendUndo { get; set; }
 
     public Func<IReadOnlyList<NetworkMove>, Task<Result>>? OnSendMoveRequest { get; set; }
 
@@ -123,6 +129,12 @@ internal sealed class FakeLanGameService : ILanGameService
         return OnSendEndTurn is null ? Result.Ok() : await OnSendEndTurn().ConfigureAwait(false);
     }
 
+    public async Task<Result> SendUndoRequestAsync(CancellationToken cancellationToken = default)
+    {
+        UndoRequests++;
+        return OnSendUndo is null ? Result.Ok() : await OnSendUndo().ConfigureAwait(false);
+    }
+
     public Task LeaveAsync()
     {
         LeaveCalls++;
@@ -157,6 +169,8 @@ internal sealed class FakeLanGameService : ILanGameService
     public void RaiseMoveRequested(IReadOnlyList<NetworkMove> moves) => MoveRequested?.Invoke(moves);
 
     public void RaiseEndTurnRequested() => EndTurnRequested?.Invoke();
+
+    public void RaiseUndoRequested() => UndoRequested?.Invoke();
 
     public void RaiseStateReceived(NetworkGameSnapshot state) => StateReceived?.Invoke(state);
 

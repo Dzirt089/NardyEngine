@@ -1,0 +1,195 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nardy.App.ViewModels"
+             xmlns:ctl="using:Nardy.App.Controls"
+             x:Class="Nardy.App.Views.StatsView"
+             x:DataType="vm:MainViewModel"
+             Background="{DynamicResource AppWindowBackgroundBrush}">
+  <!-- Экран подробной статистики (спека 37): сводка, диаграммы по режимам/уровням/вариантам и последние партии. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.menu-title">
+      <Setter Property="FontSize" Value="28" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="Border.menu-card">
+      <Setter Property="Background" Value="{DynamicResource AppCardBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="14,12" />
+    </Style>
+    <Style Selector="Border.stat-tile">
+      <Setter Property="Background" Value="{DynamicResource AppPanelBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppPanelBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="12,10" />
+    </Style>
+    <Style Selector="TextBlock.stat-value">
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.stat-caption">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.menu-section">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.menu-note">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}" />
+    </Style>
+    <Style Selector="Button.icon">
+      <Setter Property="Width" Value="48" />
+      <Setter Property="Height" Value="48" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppControlHoverBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel MaxWidth="640" Margin="20" Spacing="14" HorizontalAlignment="Center">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Button x:Name="StatsBackButton" Classes="icon" Command="{Binding GoBackCommand}" AutomationProperties.Name="Назад">
+          <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource AppPrimaryTextBrush}"
+                Data="M20,11 H7.83 L13.42,5.41 L12,4 L4,12 L12,20 L13.41,18.59 L7.83,13 H20 Z" />
+        </Button>
+        <TextBlock Grid.Column="1" Classes="menu-title" Text="Статистика" VerticalAlignment="Center" Margin="6,0,0,0" />
+        <Border Grid.Column="2" Width="44" />
+      </Grid>
+
+      <Border Classes="menu-card" IsVisible="{Binding !HasStats}">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="menu-section" Text="Партий пока нет" />
+          <TextBlock Classes="menu-note" Text="Сыграйте первую партию — здесь появится подробная статистика: режимы, уровни ИИ, победы и поражения, графики." />
+        </StackPanel>
+      </Border>
+
+      <StackPanel Spacing="14" IsVisible="{Binding HasStats}">
+        <UniformGrid Columns="2" RowSpacing="8" ColumnSpacing="8">
+          <Border Classes="stat-tile">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="stat-value" Text="{Binding StatsGamesText}" />
+              <TextBlock Classes="stat-caption" Text="Всего партий" />
+            </StackPanel>
+          </Border>
+          <Border Classes="stat-tile">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="stat-value" Text="{Binding StatsWinRateText}" />
+              <TextBlock Classes="stat-caption" Text="Доля побед" />
+            </StackPanel>
+          </Border>
+          <Border Classes="stat-tile">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="stat-value" Text="{Binding StatsWinsText}" />
+              <TextBlock Classes="stat-caption" Text="Побед" />
+            </StackPanel>
+          </Border>
+          <Border Classes="stat-tile">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="stat-value" Text="{Binding StatsLossesText}" />
+              <TextBlock Classes="stat-caption" Text="Поражений" />
+            </StackPanel>
+          </Border>
+        </UniformGrid>
+
+        <Border Classes="menu-card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="menu-section" Text="Победы и поражения" />
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+              <ctl:StatsDonutChart Width="120" Height="120"
+                                   Wins="{Binding StatsWinsValue}"
+                                   Losses="{Binding StatsLossesValue}"
+                                   WinsBrush="{DynamicResource AppAccentBrush}"
+                                   LossesBrush="{DynamicResource AppMutedTextBrush}"
+                                   TextBrush="{DynamicResource AppPrimaryTextBrush}"
+                                   AutomationProperties.Name="Доля побед" />
+              <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Border Width="14" Height="10" VerticalAlignment="Center" Background="{DynamicResource AppAccentBrush}" />
+                  <TextBlock Classes="menu-note" Text="Победы" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Border Width="14" Height="10" VerticalAlignment="Center" Background="{DynamicResource AppMutedTextBrush}" />
+                  <TextBlock Classes="menu-note" Text="Поражения" />
+                </StackPanel>
+                <TextBlock Classes="menu-note" Text="В партии с другом победа засчитывается Белым." />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="menu-card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="menu-section" Text="По режимам" />
+            <ctl:StatsBarChart Height="132"
+                               Items="{Binding StatsModeItems}"
+                               WinsBrush="{DynamicResource AppAccentBrush}"
+                               LossesBrush="{DynamicResource AppMutedTextBrush}"
+                               LabelBrush="{DynamicResource AppPrimaryTextBrush}"
+                               AutomationProperties.Name="Итоги по режимам" />
+            <TextBlock Classes="menu-note" Text="Полоса: доля побед и поражений, справа — побед из партий." />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="menu-card" IsVisible="{Binding HasStatsLevels}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="menu-section" Text="Против уровней ИИ" />
+            <ctl:StatsBarChart Height="180"
+                               Items="{Binding StatsLevelItems}"
+                               WinsBrush="{DynamicResource AppAccentBrush}"
+                               LossesBrush="{DynamicResource AppMutedTextBrush}"
+                               LabelBrush="{DynamicResource AppPrimaryTextBrush}"
+                               AutomationProperties.Name="Итоги по уровням ИИ" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="menu-card" IsVisible="{Binding HasStatsVariants}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="menu-section" Text="По вариантам нард" />
+            <ctl:StatsBarChart Height="100"
+                               Items="{Binding StatsVariantItems}"
+                               WinsBrush="{DynamicResource AppAccentBrush}"
+                               LossesBrush="{DynamicResource AppMutedTextBrush}"
+                               LabelBrush="{DynamicResource AppPrimaryTextBrush}"
+                               AutomationProperties.Name="Итоги по вариантам" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="menu-card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="menu-section" Text="Последние партии" />
+            <ctl:StatsTimelineChart Height="76"
+                                    Outcomes="{Binding StatsRecentOutcomes}"
+                                    WinBrush="{DynamicResource AppAccentBrush}"
+                                    LossBrush="{DynamicResource AppMutedTextBrush}"
+                                    AxisBrush="{DynamicResource AppPanelBorderBrush}"
+                                    AutomationProperties.Name="Последние партии" />
+            <TextBlock Classes="menu-note" Text="Слева направо от старых к новым: высокий столбик — победа, низкий — поражение." />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="menu-card">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="menu-section" Text="Подробнее" />
+            <TextBlock Classes="menu-note" Text="{Binding StatsDetailsText}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

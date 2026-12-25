@@ -194,11 +194,14 @@ public sealed class FriendGameTests
         Assert.Equal("Победа белых", viewModel.ResultTitle);
         Assert.Contains("Белые", viewModel.ResultDetails, StringComparison.Ordinal);
         Assert.Contains("Чёрные", viewModel.ResultDetails, StringComparison.Ordinal);
-        Assert.Empty(history.Load());
+        var record = Assert.Single(history.Load());
+        Assert.Equal(GameModes.Friend, record.Mode);
+        Assert.True(record.Won);
+        Assert.Equal(PlayerColor.White.Name, record.WinnerColor);
     }
 
     [Fact]
-    public void Партия_с_другом_не_пишется_в_историю_уровня()
+    public void Партия_с_другом_пишется_в_общую_историю_но_не_в_историю_уровня()
     {
         var history = new MemoryGameHistoryStore();
         var viewModel = Fixture(history: history).ViewModel;
@@ -206,8 +209,10 @@ public sealed class FriendGameTests
 
         viewModel.PlayMove(viewModel.Game.GetLegalMoves()[0]);
 
-        Assert.Empty(history.Load());
-        Assert.False(viewModel.HasRecentGames);
+        var record = Assert.Single(history.Load());
+        Assert.Equal(string.Empty, record.Level);
+        Assert.True(viewModel.HasRecentGames);
+        Assert.Equal("Против этого соперника партий ещё не было", viewModel.LevelRecordText);
     }
 
     [Fact]

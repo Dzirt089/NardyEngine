@@ -322,6 +322,9 @@
     <!-- Окно «О программе» (спека 33): версия, обновления и ссылка на последний релиз. -->
     <local:AboutView IsVisible="{Binding IsAboutOpen}" />
 
+    <!-- Экран подробной статистики (спека 37): режимы, уровни ИИ, победы и графики. -->
+    <local:StatsView IsVisible="{Binding IsStatsOpen}" />
+
     <!-- Экран-арена (спека 16, §4, D-021). Строки и колонки для портрета и широкого экрана задаёт GameScreen.axaml.cs. -->
     <Grid x:Name="Arena" IsVisible="{Binding IsArenaOpen}" RowDefinitions="56,64,*,76" ColumnDefinitions="*,0">
 

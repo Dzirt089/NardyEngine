@@ -28,8 +28,12 @@ public sealed partial class GameScreen : UserControl
     private const double PlateVerticalMargin = 4;
     private const double PlateSideMargin = 8;
     private const double SheetCornerRadius = 18;
-    private const double SheetMaxWidthPortrait = 560;
-    private const double SheetHeightShare = 0.85;
+    private const double SheetMaxWidthPortrait = 420;
+    private const double SheetHeightShare = 0.62;
+    private const double SheetShortWidth = 340;
+    private const double SheetShortMargin = 12;
+    private const double SheetWideMargin = 16;
+    private const double SheetPortraitMargin = 12;
     private const double ActionEdgeMargin = 12;
     private const double ActionBottomMargin = 10;
     private const double PrimaryActionMobileHeight = 52;
@@ -147,6 +151,11 @@ public sealed partial class GameScreen : UserControl
         base.OnAttachedToVisualTree(e);
         _keyboardSource = TopLevel.GetTopLevel(this);
         _keyboardSource?.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        if (_keyboardSource is not null)
+        {
+            _keyboardSource.BackRequested += OnBackRequested;
+        }
+
         BindColorDrawTimer(DataContext as MainViewModel);
         BindMoveLog(DataContext as MainViewModel);
     }
@@ -155,6 +164,11 @@ public sealed partial class GameScreen : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _keyboardSource?.RemoveHandler(KeyDownEvent, OnKeyDown);
+        if (_keyboardSource is not null)
+        {
+            _keyboardSource.BackRequested -= OnBackRequested;
+        }
+
         _keyboardSource = null;
         BindColorDrawTimer(null);
         BindMoveLog(null);
@@ -255,12 +269,64 @@ public sealed partial class GameScreen : UserControl
         }
     }
 
-    private void OnKeyDown(object? sender, KeyEventArgs e)
+    private void OnBackRequested(object? sender, RoutedEventArgs e)
     {
-        if (e.Key == Key.Escape && _sheetOverlay.IsVisible)
+        if (_sheetOverlay.IsVisible)
         {
             CloseSheet();
             e.Handled = true;
+            return;
+        }
+
+        // Спека 37: «Назад» возвращает в предыдущее окно вплоть до главного, а не сворачивает игру.
+        if (DataContext is MainViewModel viewModel && viewModel.GoBack())
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            if (_sheetOverlay.IsVisible)
+            {
+                CloseSheet();
+                e.Handled = true;
+                return;
+            }
+
+            if (DataContext is MainViewModel escapeViewModel)
+            {
+                if (escapeViewModel.IsArenaOpen && escapeViewModel.ClearSelectionIfAny())
+                {
+                    e.Handled = true;
+                    return;
+                }
+
+                if (escapeViewModel.GoBack())
+                {
+                    e.Handled = true;
+                }
+            }
+
+            return;
+        }
+
+        if (e.Key == Key.Left && e.KeyModifiers.HasFlag(KeyModifiers.Alt) && DataContext is MainViewModel backViewModel)
+        {
+            if (_sheetOverlay.IsVisible)
+            {
+                CloseSheet();
+                e.Handled = true;
+                return;
+            }
+
+            if (backViewModel.GoBack())
+            {
+                e.Handled = true;
+            }
+
             return;
         }
 
@@ -329,13 +395,12 @@ public sealed partial class GameScreen : UserControl
             {
                 ArrangePortrait();
             }
-
-            ArrangeSheet(wide, shortLandscape);
         }
 
-        _sheetCard.MaxHeight = wide && !shortLandscape
-            ? double.PositiveInfinity
-            : height * (shortLandscape ? 1.0 : SheetHeightShare);
+        ArrangeSheet(wide, shortLandscape);
+        _sheetCard.MaxHeight = wide
+            ? Math.Max(120, height - (2 * (shortLandscape ? SheetShortMargin : SheetWideMargin)))
+            : Math.Max(120, height * SheetHeightShare);
         if (_hostSize.Width <= 0 || _hostSize.Height <= 0)
         {
             var (areaWidth, areaHeight) = GameLayout.ArenaBoardArea(width, height, wide);
@@ -590,28 +655,33 @@ public sealed partial class GameScreen : UserControl
     {
         if (wide && shortLandscape)
         {
-            // Телефон в горизонтальной арене: шторка — горизонтальный лист на всю ширину (карточки в две колонки).
-            _sheetCard.HorizontalAlignment = HorizontalAlignment.Stretch;
-            _sheetCard.VerticalAlignment = VerticalAlignment.Bottom;
-            _sheetCard.Width = double.NaN;
+            // Телефон в горизонтальной арене (спека 37): компактная боковая карточка справа, не на весь экран.
+            _sheetCard.HorizontalAlignment = HorizontalAlignment.Right;
+            _sheetCard.VerticalAlignment = VerticalAlignment.Center;
+            _sheetCard.Width = Math.Min(SheetShortWidth, Math.Max(280, _screenWidth * 0.45));
             _sheetCard.MaxWidth = double.PositiveInfinity;
-            _sheetCard.CornerRadius = new CornerRadius(SheetCornerRadius, SheetCornerRadius, 0, 0);
+            _sheetCard.Margin = new Thickness(0, SheetShortMargin, SheetShortMargin, SheetShortMargin);
+            _sheetCard.CornerRadius = new CornerRadius(SheetCornerRadius);
         }
         else if (wide)
         {
+            // Широкий экран (Desktop): компактная карточка справа по центру с отступами.
             _sheetCard.HorizontalAlignment = HorizontalAlignment.Right;
-            _sheetCard.VerticalAlignment = VerticalAlignment.Stretch;
+            _sheetCard.VerticalAlignment = VerticalAlignment.Center;
             _sheetCard.Width = GameLayout.SheetWidth;
             _sheetCard.MaxWidth = double.PositiveInfinity;
-            _sheetCard.CornerRadius = new CornerRadius(SheetCornerRadius, 0, 0, SheetCornerRadius);
+            _sheetCard.Margin = new Thickness(0, SheetWideMargin, SheetWideMargin, SheetWideMargin);
+            _sheetCard.CornerRadius = new CornerRadius(SheetCornerRadius);
         }
         else
         {
-            _sheetCard.HorizontalAlignment = HorizontalAlignment.Stretch;
+            // Портрет: компактный нижний лист по центру, не больше 62 % высоты экрана.
+            _sheetCard.HorizontalAlignment = HorizontalAlignment.Center;
             _sheetCard.VerticalAlignment = VerticalAlignment.Bottom;
             _sheetCard.Width = double.NaN;
             _sheetCard.MaxWidth = SheetMaxWidthPortrait;
-            _sheetCard.CornerRadius = new CornerRadius(SheetCornerRadius, SheetCornerRadius, 0, 0);
+            _sheetCard.Margin = new Thickness(SheetPortraitMargin);
+            _sheetCard.CornerRadius = new CornerRadius(SheetCornerRadius);
         }
     }
 

@@ -21,8 +21,8 @@ public static class GameLayout
     /// <summary>Ширина полосы под плавающую панель действий в широкой раскладке, точки.</summary>
     public const double ArenaActionRailWidth = 200;
 
-    /// <summary>Ширина боковой шторки в широкой раскладке, точки.</summary>
-    public const double SheetWidth = 380;
+    /// <summary>Ширина компактной шторки в широкой раскладке, точки (спека 37).</summary>
+    public const double SheetWidth = 360;
 
     /// <summary>Отношение ширины доски к высоте (поле нард вытянуто по горизонтали).</summary>
     public const double BoardAspect = 1.5;

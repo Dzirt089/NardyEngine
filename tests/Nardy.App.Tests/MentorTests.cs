@@ -1,4 +1,5 @@
 using Nardy.AI;
+using Nardy.App.Controls;
 using Nardy.App.Services;
 using Nardy.App.Tests.Support;
 using Nardy.App.ViewModels;
@@ -40,6 +41,30 @@ public sealed class MentorTests
             await fixture.Dispatcher.WaitForPostAsync(Wait);
             fixture.Dispatcher.RunAll();
         }
+    }
+
+    private static async Task<ViewModelFixture> OpponentMovedFixtureAsync()
+    {
+        var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble);
+        fixture.ViewModel.SelectedLevel = fixture.ViewModel.Levels[0];
+        fixture.ForceHumanColor(PlayerColor.White);
+        fixture.ViewModel.Roll();
+        while (fixture.ViewModel.Game.CurrentPlayer == fixture.ViewModel.HumanPlayer
+               && fixture.ViewModel.Game.GetLegalMoves() is { Count: > 0 } legal)
+        {
+            fixture.ViewModel.PlayMove(legal[0]);
+        }
+
+        fixture.ViewModel.EndTurn();
+        await PumpUntilAsync(
+            fixture,
+            () => !fixture.ViewModel.IsAiThinking && fixture.ViewModel.Game.CurrentPlayer == fixture.ViewModel.HumanPlayer);
+        if (fixture.ViewModel.Game.Dice is null)
+        {
+            fixture.ViewModel.Roll();
+        }
+
+        return fixture;
     }
 
     [Fact]
@@ -144,6 +169,32 @@ public sealed class MentorTests
         fixture.ViewModel.PlayMove(fixture.ViewModel.Game.GetLegalMoves()[0]);
 
         Assert.Empty(fixture.ViewModel.Board.HintArrows);
+    }
+
+    [Fact]
+    public async Task Подсказка_скрывает_стрелки_и_маркеры_прошлого_хода_соперника()
+    {
+        var fixture = await OpponentMovedFixtureAsync();
+        Assert.NotEmpty(fixture.ViewModel.Board.OpponentArrows);
+        fixture.ViewModel.ShowHint();
+        await PumpUntilAsync(fixture, () => fixture.ViewModel.Board.HintArrows.Count > 0);
+
+        Assert.Empty(fixture.ViewModel.Board.OpponentArrows);
+        Assert.Empty(fixture.ViewModel.Board.LastMovePoints);
+    }
+
+    [Fact]
+    public async Task После_снятия_подсказки_стрелки_соперника_возвращаются()
+    {
+        var fixture = await OpponentMovedFixtureAsync();
+        fixture.ViewModel.ShowHint();
+        await PumpUntilAsync(fixture, () => fixture.ViewModel.Board.HintArrows.Count > 0);
+        var source = fixture.ViewModel.Game.GetLegalMoves().First(move => !move.IsPass && !move.IsBarEntry).From.Number;
+
+        fixture.ViewModel.OnBoardClick(BoardHit.OfPoint(source));
+
+        Assert.Empty(fixture.ViewModel.Board.HintArrows);
+        Assert.NotEmpty(fixture.ViewModel.Board.OpponentArrows);
     }
 
     [Fact]

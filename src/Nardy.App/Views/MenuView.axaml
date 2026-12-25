@@ -5,7 +5,7 @@
              x:Class="Nardy.App.Views.MenuView"
              x:DataType="vm:MainViewModel"
              Background="{DynamicResource AppWindowBackgroundBrush}">
-  <!-- Меню приложения (спека 24, по образцу Go Engine): возврат на главную, настройки, «О программе» и выход. -->
+  <!-- Меню приложения (спека 24, 37): возврат на главную, настройки, статистика и выход. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.menu-title">
       <Setter Property="FontSize" Value="28" />
@@ -71,7 +71,7 @@
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel MaxWidth="640" Margin="20" Spacing="14" HorizontalAlignment="Center">
       <Grid ColumnDefinitions="Auto,*,Auto">
-        <Button x:Name="MenuBackButton" Classes="icon" Command="{Binding OpenHomeCommand}" AutomationProperties.Name="Назад">
+        <Button x:Name="MenuBackButton" Classes="icon" Command="{Binding GoBackCommand}" AutomationProperties.Name="Назад">
           <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource AppPrimaryTextBrush}"
                 Data="M20,11 H7.83 L13.42,5.41 L12,4 L4,12 L12,20 L13.41,18.59 L7.83,13 H20 Z" />
         </Button>
@@ -82,8 +82,8 @@
       <!-- Настройки те же, что в шторке арены; кнопка «Новая партия» там скрыта вне арены. -->
       <local:SettingsSheet />
 
-      <Button Content="О программе" Command="{Binding OpenAboutCommand}" Classes="menu-action"
-              AutomationProperties.Name="О программе" />
+      <Button Content="Статистика" Command="{Binding OpenStatsCommand}" Classes="menu-action"
+              AutomationProperties.Name="Статистика" />
 
       <Button Content="Выход" Command="{Binding ExitCommand}" IsVisible="{Binding CanExit}" Classes="menu-action"
               AutomationProperties.Name="Выход" />

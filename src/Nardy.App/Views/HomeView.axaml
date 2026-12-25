@@ -210,6 +210,20 @@
           </StackPanel>
         </Grid>
       </Button>
+
+      <!-- О программе (спека 37): вынесено из меню, находится сразу под ним. -->
+      <Button x:Name="AboutButton" Classes="home-menu" Command="{Binding OpenAboutCommand}"
+              AutomationProperties.Name="О программе">
+        <Grid ColumnDefinitions="Auto,*">
+          <Border Classes="home-menu-icon">
+            <Path Data="M11,7 h2 v2 h-2 z M11,11 h2 v6 h-2 z M12,2 a10,10 0 1 1 0,20 a10,10 0 1 1 0,-20 z M12,4 a8,8 0 1 0 0,16 a8,8 0 1 0 0,-16 z" />
+          </Border>
+          <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="2" VerticalAlignment="Center">
+            <TextBlock Classes="home-menu-title" Text="О программе" />
+            <TextBlock Classes="home-menu-caption" Text="Версия, обновления и ссылка на релиз" />
+          </StackPanel>
+        </Grid>
+      </Button>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

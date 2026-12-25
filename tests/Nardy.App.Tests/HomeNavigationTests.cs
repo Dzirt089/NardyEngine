@@ -67,16 +67,85 @@ public sealed class HomeNavigationTests
     }
 
     [Fact]
-    public void Команда_о_программе_открывает_окно_и_возвращает_в_меню()
+    public void Команда_о_программе_открывает_окно_с_главного_и_назад_возвращает_на_главный()
     {
         var viewModel = Model();
-        viewModel.OpenMenuCommand.Execute(null);
+        viewModel.OpenHomeCommand.Execute(null);
 
         viewModel.OpenAboutCommand.Execute(null);
-        var opened = viewModel.IsAboutOpen && !viewModel.IsMenuOpen && !viewModel.IsHomeOpen && !viewModel.IsArenaOpen;
+        var opened = viewModel.IsAboutOpen && !viewModel.IsHomeOpen && !viewModel.IsArenaOpen;
+        var back = viewModel.GoBack();
 
+        Assert.True(opened && back && viewModel.IsHomeOpen && !viewModel.IsAboutOpen);
+    }
+
+    [Fact]
+    public void Статистика_открывается_из_меню_и_назад_возвращает_в_меню()
+    {
+        var viewModel = Model();
+        viewModel.OpenHomeCommand.Execute(null);
         viewModel.OpenMenuCommand.Execute(null);
-        Assert.True(opened && viewModel.IsMenuOpen && !viewModel.IsAboutOpen);
+
+        viewModel.OpenStatsCommand.Execute(null);
+        var opened = viewModel.IsStatsOpen && !viewModel.IsMenuOpen;
+        var back = viewModel.GoBack();
+
+        Assert.True(opened && back && viewModel.IsMenuOpen && !viewModel.IsStatsOpen);
+    }
+
+    [Fact]
+    public void Кнопка_назад_из_арены_возвращает_в_лобби()
+    {
+        var viewModel = Model();
+        viewModel.OpenShortAiCommand.Execute(null);
+        viewModel.PlayCommand.Execute(null);
+
+        var handled = viewModel.GoBack();
+
+        Assert.True(handled && viewModel.IsLobbyOpen && !viewModel.IsArenaOpen);
+    }
+
+    [Fact]
+    public void Возврат_с_арены_в_лобби_сохраняет_партию_для_продолжения()
+    {
+        var viewModel = Model();
+        viewModel.OpenShortAiCommand.Execute(null);
+        viewModel.PlayCommand.Execute(null);
+
+        viewModel.GoBack();
+
+        Assert.True(viewModel.CanContinue);
+    }
+
+    [Fact]
+    public void Кнопка_назад_из_лобби_возвращает_на_главный_экран()
+    {
+        var viewModel = Model();
+        viewModel.OpenHomeCommand.Execute(null);
+        viewModel.OpenShortAiCommand.Execute(null);
+
+        var handled = viewModel.GoBack();
+
+        Assert.True(handled && viewModel.IsHomeOpen && !viewModel.IsLobbyOpen);
+    }
+
+    [Fact]
+    public void Кнопка_назад_на_главном_экране_не_перехватывается()
+    {
+        var viewModel = Model();
+        viewModel.OpenHomeCommand.Execute(null);
+
+        Assert.False(viewModel.GoBack());
+    }
+
+    [Fact]
+    public void Кнопка_назад_с_арены_без_истории_возвращает_на_главный_экран()
+    {
+        var viewModel = Model();
+
+        var handled = viewModel.GoBack();
+
+        Assert.True(handled && viewModel.IsHomeOpen && !viewModel.IsArenaOpen);
     }
 
     [Fact]

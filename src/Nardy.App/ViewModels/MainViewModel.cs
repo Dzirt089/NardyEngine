@@ -54,6 +54,7 @@ public sealed partial class MainViewModel : ViewModelBase
     private PlayerColor _turnActor = PlayerColor.White;
     private readonly IGameHistoryStore _history;
     private readonly TimeProvider _time;
+    private DateTimeOffset _gameStartedAt;
     private PlayerColor _ai = PlayerColor.Black;
     private PlayerColor? _lastMover;
     private GameState _game;
@@ -61,6 +62,7 @@ public sealed partial class MainViewModel : ViewModelBase
     private Random _diceRandom;
     private Random _aiRandom;
     private TurnStart? _turnStart;
+    private readonly List<TurnStep> _turnSteps = [];
     private int _gameVersion;
     private int _movesPlayed;
     private int _hitsWhite;
@@ -450,12 +452,33 @@ public sealed partial class MainViewModel : ViewModelBase
     public bool CanPass => !IsAiThinking && !IsGameOver && IsHumanTurn && !_awaitingEndTurn && _game.Dice is not null && _game.GetLegalMoves().Count == 0;
 
     /// <summary>
-    /// Можно отменить шаги текущего хода. Ограничение: возврат только к началу собственного хода (после броска, те же кубики);
-    /// отменить ход ИИ или прошлые ходы нельзя — <see cref="GameState"/> отмену не поддерживает (docs/05-development.md).
+    /// Можно отменить последний шаг текущего хода (по одному кубику). Прошлые ходы и ход ИИ не отменяются.
+    /// В сетевой партии ведущий отменяет свой шаг сам, гость отправляет запрос ведущему.
     /// </summary>
-    public bool CanUndo =>
-        !IsNetworkGame && !IsAiThinking && !IsGameOver && _turnStart is { } start
-        && (_awaitingEndTurn || (IsHumanTurn && _game.Dice is not null && !_game.Board.Equals(start.Board)));
+    public bool CanUndo
+    {
+        get
+        {
+            if (IsAiThinking || IsGameOver || _networkDisconnected)
+            {
+                return false;
+            }
+
+            if (IsNetworkGame)
+            {
+                if (_networkRequestPending || _turnActor != _human)
+                {
+                    return false;
+                }
+
+                return IsNetworkHost
+                    ? _networkTurnMoves.Count > 0 && _turnSteps.Count > 0
+                    : _networkTurnMoves.Count > 0;
+            }
+
+            return _turnSteps.Count > 0 && _game.CanUndoLastMove;
+        }
+    }
 
     /// <summary>Кубики сыграны, ход ждёт подтверждения «Закончить ход» (спека 17, §3.3).</summary>
     public bool CanEndTurn =>
@@ -564,6 +587,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
 
         _turnStart = null;
+        _turnSteps.Clear();
         if (IsFriendGame)
         {
             StartFriendTurn();
@@ -608,6 +632,7 @@ public sealed partial class MainViewModel : ViewModelBase
         CountRoll(actor, dice);
 
         _turnStart = new TurnStart(_game.Board, dice, _lastMovePoints.ToArray(), _lastMoveArrows.ToArray(), _lastMover, _movesPlayed, _hitsWhite, _hitsBlack, actor);
+        _turnSteps.Clear();
         ClearSelection();
         StatusText = _game.GetLegalMoves().Count == 0
             ? "Ходов нет: нажмите «Пропустить ход»."
@@ -626,36 +651,72 @@ public sealed partial class MainViewModel : ViewModelBase
         PlayMove(Move.Pass());
     }
 
-    /// <summary>Возвращает позицию к началу собственного хода (те же кубики).</summary>
+    /// <summary>Отменяет последний шаг текущего хода (один кубик); повторное нажатие откатывает предыдущий шаг.</summary>
     public void Undo()
     {
-        if (!CanUndo || _turnStart is not { } start)
+        if (!CanUndo)
         {
             return;
         }
 
-        _awaitingEndTurn = false;
-        _game = new GameState(_game.Rules, start.Board, start.Actor);
-        _game.Roll(start.Dice);
-        _lastMovePoints.Clear();
-        _lastMovePoints.AddRange(start.LastMovePoints);
-        _lastMoveArrows.Clear();
-        _lastMoveArrows.AddRange(start.LastMoveArrows);
-        _pendingHumanMoves.Clear();
-        _lastMover = start.LastMover;
-        _movesPlayed = start.MovesPlayed;
-        _hitsWhite = start.HitsWhite;
-        _hitsBlack = start.HitsBlack;
-        _previousBoard = start.Board;
-        _previousBarOpponent = start.Board.BarCount(start.Actor.Opponent());
-        if (IsFriendGame)
+        if (IsNetworkGuest)
         {
-            _turnActor = start.Actor;
+            RequestNetworkUndo();
+            return;
         }
 
-        ClearSelection();
-        StatusText = "Ход отменён: выберите шашку.";
+        if (!UndoLastLocalStep())
+        {
+            return;
+        }
+
+        StatusText = "Шаг отменён: выберите шашку.";
         Refresh();
+        if (IsNetworkHost)
+        {
+            BroadcastNetworkState();
+        }
+    }
+
+    /// <summary>Откатывает последний шаг локального хода и сопутствующие счётчики; возвращает <see langword="false"/>, если шага нет.</summary>
+    private bool UndoLastLocalStep()
+    {
+        if (_turnSteps.Count == 0 || !_game.CanUndoLastMove)
+        {
+            return false;
+        }
+
+        var undone = _game.UndoLastMove();
+        if (undone.IsFailure)
+        {
+            return false;
+        }
+
+        var step = _turnSteps[^1];
+        _turnSteps.RemoveAt(_turnSteps.Count - 1);
+        _lastMovePoints.Clear();
+        _lastMovePoints.AddRange(step.LastMovePoints);
+        _lastMoveArrows.Clear();
+        _lastMoveArrows.AddRange(step.LastMoveArrows);
+        _lastMover = step.LastMover;
+        _movesPlayed = step.MovesPlayed;
+        _hitsWhite = step.HitsWhite;
+        _hitsBlack = step.HitsBlack;
+        _previousBoard = step.PreviousBoard;
+        _previousBarOpponent = step.PreviousBarOpponent;
+        if (_pendingHumanMoves.Count > step.PendingMoves)
+        {
+            _pendingHumanMoves.RemoveRange(step.PendingMoves, _pendingHumanMoves.Count - step.PendingMoves);
+        }
+
+        if (IsNetworkHost && _networkTurnMoves.Count > 0)
+        {
+            _networkTurnMoves.RemoveAt(_networkTurnMoves.Count - 1);
+        }
+
+        _awaitingEndTurn = false;
+        ClearSelection();
+        return true;
     }
 
     /// <summary>Применяет ход человека (или пропуск). Сыгранный ход ждёт «Закончить ход», пропуск передаёт очередь сразу.</summary>
@@ -690,6 +751,16 @@ public sealed partial class MainViewModel : ViewModelBase
         var passed = false;
         foreach (var move in steps)
         {
+            var step = new TurnStep(
+                _lastMovePoints.ToArray(),
+                _lastMoveArrows.ToArray(),
+                _lastMover,
+                _movesPlayed,
+                _hitsWhite,
+                _hitsBlack,
+                _previousBoard,
+                _previousBarOpponent,
+                _pendingHumanMoves.Count);
             result = _game.ApplyMove(move);
             if (!result.IsSuccess)
             {
@@ -697,6 +768,11 @@ public sealed partial class MainViewModel : ViewModelBase
                 StatusText = result.Error;
                 Refresh();
                 return result;
+            }
+
+            if (!move.IsPass)
+            {
+                _turnSteps.Add(step);
             }
 
             if (IsNetworkHost)
@@ -802,6 +878,36 @@ public sealed partial class MainViewModel : ViewModelBase
         }
 
         var legal = _game.GetLegalMoves();
+        var isBarSelected = hit.Kind == BoardHitKind.Bar && _barSelected;
+        var isPointSelected = hit.Kind == BoardHitKind.Point && _selectedFrom == Point.FromNumber(hit.PointNumber);
+        var canSelectBar = hit.Kind == BoardHitKind.Bar && legal.Any(m => m.IsBarEntry);
+        var canSelectPoint = hit.Kind == BoardHitKind.Point
+            && legal.Any(m => !m.IsBarEntry && m.From == Point.FromNumber(hit.PointNumber));
+
+        // Спека 37: тап по другой своей шашке (или бару), которой сейчас можно ходить, переключает выбор
+        // и никогда не выполняет ход первой шашкой — даже если этот пункт является целью для неё.
+        if ((canSelectBar && !isBarSelected) || (canSelectPoint && !isPointSelected))
+        {
+            ClearSelection();
+            if (canSelectBar)
+            {
+                _barSelected = true;
+            }
+            else
+            {
+                _selectedFrom = Point.FromNumber(hit.PointNumber);
+            }
+
+            Refresh();
+            return;
+        }
+
+        if (isBarSelected || isPointSelected)
+        {
+            // Повторный тап по выбранному источнику оставляет его выбранным: это нужно для перетаскивания.
+            return;
+        }
+
         if (FindRoute(hit) is { } route)
         {
             PlaySteps(route.Steps);
@@ -809,16 +915,20 @@ public sealed partial class MainViewModel : ViewModelBase
         }
 
         ClearSelection();
-        if (hit.Kind == BoardHitKind.Bar && legal.Any(m => m.IsBarEntry))
+        Refresh();
+    }
+
+    /// <summary>Снимает выделение шашки или бара, если оно есть; возвращает <see langword="true"/>, если выбор был снят.</summary>
+    public bool ClearSelectionIfAny()
+    {
+        if (_selectedFrom is null && !_barSelected)
         {
-            _barSelected = true;
-        }
-        else if (hit.Kind == BoardHitKind.Point && legal.Any(m => !m.IsBarEntry && m.From == Point.FromNumber(hit.PointNumber)))
-        {
-            _selectedFrom = Point.FromNumber(hit.PointNumber);
+            return false;
         }
 
+        ClearSelection();
         Refresh();
+        return true;
     }
 
     /// <summary>Ставит заданную позицию и очередь хода. Только для тестов: так проверяются редкие случаи (нет ходов) без подбора seed.</summary>
@@ -833,6 +943,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _turnActor = mover;
         ClearSelection();
         _turnStart = null;
+        _turnSteps.Clear();
         _lastMovePoints.Clear();
         _lastMoveArrows.Clear();
         ResetMoveLog();
@@ -844,6 +955,7 @@ public sealed partial class MainViewModel : ViewModelBase
         ResetMentor();
         ResetProgress();
         _game = new GameState(_game.Rules, board, mover);
+        _gameStartedAt = _time.GetUtcNow();
         _previousBoard = _game.Board;
         _previousBarOpponent = _game.Board.BarCount(mover.Opponent());
         StatusText = "Позиция загружена.";
@@ -887,6 +999,7 @@ public sealed partial class MainViewModel : ViewModelBase
         ResetMentor();
         ResetProgress();
         _turnStart = null;
+        _turnSteps.Clear();
         _lastMovePoints.Clear();
         _lastMoveArrows.Clear();
         ResetMoveLog();
@@ -905,6 +1018,7 @@ public sealed partial class MainViewModel : ViewModelBase
         var variant = SelectedVariant.Variant;
         var rules = _rulesFactory.Create(variant);
         _game = new GameState(rules, PlayerColor.White);
+        _gameStartedAt = _time.GetUtcNow();
         _previousBoard = _game.Board;
         _previousBarOpponent = 0;
         _diceRandom = _randomFactory.CreateDice();
@@ -1349,6 +1463,8 @@ public sealed partial class MainViewModel : ViewModelBase
             }
         }
 
+        var hintArrows = BuildHintArrows();
+        var hintActive = hintArrows.Count > 0;
         return new BoardSnapshot(
             white,
             black,
@@ -1361,15 +1477,17 @@ public sealed partial class MainViewModel : ViewModelBase
             _barSelected,
             targets.AsReadOnly(),
             homeIsTarget,
-            _lastMovePoints.Distinct().ToList().AsReadOnly(),
+            // Спека 38: при активной подсказке наставника прошлые стрелки и маркеры ходов скрываются,
+            // чтобы доска не была «перечёркнута» несколькими ходами сразу.
+            hintActive ? Array.Empty<int>() : _lastMovePoints.Distinct().ToList().AsReadOnly(),
             _human == PlayerColor.White)
         {
             RollId = _rollId,
             RollByHuman = _rollByHuman,
             MovablePoints = movable.AsReadOnly(),
             BarMovable = barMovable,
-            HintArrows = BuildHintArrows(),
-            OpponentArrows = OpponentArrows,
+            HintArrows = hintArrows,
+            OpponentArrows = hintActive ? Array.Empty<HintArrow>() : OpponentArrows,
             Style = _selectedBoardStyle.Style,
             Speed = _selectedAnimationSpeed.Speed,
             ShowPointNumbers = _showPointNumbers,
@@ -1395,6 +1513,17 @@ public sealed partial class MainViewModel : ViewModelBase
     }
 
     private sealed record TurnStart(Board Board, Dice Dice, IReadOnlyList<int> LastMovePoints, IReadOnlyList<HintArrow> LastMoveArrows, PlayerColor? LastMover, int MovesPlayed, int HitsWhite, int HitsBlack, PlayerColor Actor);
+
+    private sealed record TurnStep(
+        IReadOnlyList<int> LastMovePoints,
+        IReadOnlyList<HintArrow> LastMoveArrows,
+        PlayerColor? LastMover,
+        int MovesPlayed,
+        int HitsWhite,
+        int HitsBlack,
+        Board? PreviousBoard,
+        int PreviousBarOpponent,
+        int PendingMoves);
 
     private sealed record AiTurnPlan(IReadOnlyList<Move> Moves, string? Error)
     {

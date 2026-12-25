@@ -12,6 +12,7 @@ public sealed partial class MainViewModel
     private const string FriendSetupSubtitle = "Играйте вдвоём на одном устройстве: Белые и Чёрные ходят по очереди.";
     private const string TitleSuffix = " с ИИ";
 
+    private readonly List<AppScreen> _screenHistory = [];
     private AppScreen _screen = AppScreen.Arena;
     private bool _lobbyFriendMode;
     private bool _gameFriendMode;
@@ -20,7 +21,9 @@ public sealed partial class MainViewModel
     private DelegateCommand? _openFriendGameCommand;
     private DelegateCommand? _openMenuCommand;
     private DelegateCommand? _openAboutCommand;
+    private DelegateCommand? _openStatsCommand;
     private DelegateCommand? _openHomeCommand;
+    private DelegateCommand? _goBackCommand;
     private DelegateCommand? _exitCommand;
 
     private enum AppScreen
@@ -31,6 +34,7 @@ public sealed partial class MainViewModel
         NetworkLobby,
         Menu,
         About,
+        Stats,
     }
 
     /// <summary>Открыт главный экран с выбором режимов.</summary>
@@ -41,6 +45,9 @@ public sealed partial class MainViewModel
 
     /// <summary>Открыто окно «О программе».</summary>
     public bool IsAboutOpen => _screen == AppScreen.About;
+
+    /// <summary>Открыт экран подробной статистики.</summary>
+    public bool IsStatsOpen => _screen == AppScreen.Stats;
 
     /// <summary>Открыта арена идущей партии.</summary>
     public bool IsArenaOpen => _screen == AppScreen.Arena;
@@ -78,11 +85,17 @@ public sealed partial class MainViewModel
     /// <summary>Команда карточки «Меню».</summary>
     public DelegateCommand OpenMenuCommand => _openMenuCommand ??= new DelegateCommand(_ => OpenMenu());
 
-    /// <summary>Команда перехода из меню в окно «О программе».</summary>
+    /// <summary>Команда открытия окна «О программе».</summary>
     public DelegateCommand OpenAboutCommand => _openAboutCommand ??= new DelegateCommand(_ => OpenAbout());
+
+    /// <summary>Команда открытия экрана подробной статистики.</summary>
+    public DelegateCommand OpenStatsCommand => _openStatsCommand ??= new DelegateCommand(_ => OpenStats());
 
     /// <summary>Команда возврата на главный экран.</summary>
     public DelegateCommand OpenHomeCommand => _openHomeCommand ??= new DelegateCommand(_ => OpenHome());
+
+    /// <summary>Команда возврата в предыдущее окно (кнопка «Назад»).</summary>
+    public DelegateCommand GoBackCommand => _goBackCommand ??= new DelegateCommand(_ => GoBack());
 
     /// <summary>Команда «Выход» в меню (только для настольного приложения).</summary>
     public DelegateCommand ExitCommand => _exitCommand ??= new DelegateCommand(_ => Exit(), _ => CanExit);
@@ -97,7 +110,8 @@ public sealed partial class MainViewModel
             _ = LeaveNetworkSafelyAsync();
         }
 
-        SetScreen(AppScreen.Home);
+        _screenHistory.Clear();
+        SetScreen(AppScreen.Home, recordHistory: false);
     }
 
     /// <summary>Показывает меню приложения.</summary>
@@ -105,6 +119,42 @@ public sealed partial class MainViewModel
 
     /// <summary>Показывает окно «О программе».</summary>
     public void OpenAbout() => SetScreen(AppScreen.About);
+
+    /// <summary>Показывает экран подробной статистики.</summary>
+    public void OpenStats() => SetScreen(AppScreen.Stats);
+
+    /// <summary>
+    /// Возвращает в предыдущее окно по истории переходов (кнопка «Назад»). На главном экране возвращает
+    /// <see langword="false"/> — тогда система обрабатывает «Назад» как обычно (сворачивание приложения).
+    /// </summary>
+    /// <returns><see langword="true"/>, если переход назад был выполнен.</returns>
+    public bool GoBack()
+    {
+        if (_screen != AppScreen.Home && _screenHistory.Count == 0)
+        {
+            SetScreen(AppScreen.Home, recordHistory: false);
+            return true;
+        }
+
+        if (_screenHistory.Count == 0)
+        {
+            return false;
+        }
+
+        var previous = _screenHistory[^1];
+        _screenHistory.RemoveAt(_screenHistory.Count - 1);
+        if (_screen == AppScreen.Arena && IsNetworkGame)
+        {
+            // Сетевая партия не продолжается после выхода с арены: закрываем сессию и возвращаемся в лобби.
+            _screenHistory.Clear();
+            BackFromNetworkLobby();
+            _screenHistory.Clear();
+            return true;
+        }
+
+        SetScreen(previous, recordHistory: false);
+        return true;
+    }
 
     private void OpenAiSetup(NardyVariant variant)
     {
@@ -121,11 +171,18 @@ public sealed partial class MainViewModel
         OpenLobby();
     }
 
-    private void SetScreen(AppScreen screen)
+    private void SetScreen(AppScreen screen) => SetScreen(screen, recordHistory: true);
+
+    private void SetScreen(AppScreen screen, bool recordHistory)
     {
         if (_screen == screen)
         {
             return;
+        }
+
+        if (recordHistory && (_screenHistory.Count == 0 || _screenHistory[^1] != _screen))
+        {
+            _screenHistory.Add(_screen);
         }
 
         _screen = screen;
@@ -137,6 +194,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(IsHomeOpen));
         OnPropertyChanged(nameof(IsMenuOpen));
         OnPropertyChanged(nameof(IsAboutOpen));
+        OnPropertyChanged(nameof(IsStatsOpen));
         OnPropertyChanged(nameof(IsArenaOpen));
         OnPropertyChanged(nameof(IsLobbyOpen));
         OnPropertyChanged(nameof(IsNetworkLobbyOpen));

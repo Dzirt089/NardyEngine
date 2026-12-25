@@ -330,5 +330,7 @@ public sealed class BoardAnimator
         MovablePoints = Array.Empty<int>(),
         BarMovable = false,
         HintArrows = Array.Empty<HintArrow>(),
+        OpponentArrows = Array.Empty<HintArrow>(),
+        LastMovePoints = Array.Empty<int>(),
     };
 }

@@ -7,6 +7,7 @@ namespace Nardy.Core;
 public sealed class GameState
 {
     private readonly List<int> _remainingDice = [];
+    private readonly List<StepSnapshot> _history = [];
 
     /// <summary>Начинает партию с стартовой расстановки.</summary>
     /// <param name="rules">Правила варианта (D-001).</param>
@@ -46,6 +47,9 @@ public sealed class GameState
 
     /// <summary>Ещё не использованные значения кубиков.</summary>
     public IReadOnlyList<int> RemainingDice => _remainingDice.AsReadOnly();
+
+    /// <summary>В текущем ходе есть применённый шаг, который можно отменить.</summary>
+    public bool CanUndoLastMove => _history.Count > 0;
 
     /// <summary>Статус партии.</summary>
     public GameStatus Status { get; private set; }
@@ -116,6 +120,7 @@ public sealed class GameState
             }
 
             Board = Board.ApplyMove(move, CurrentPlayer);
+            _history.Clear();
             EndTurn();
             return MoveResult.Success(move, false, true);
         }
@@ -133,6 +138,8 @@ public sealed class GameState
 
         // Применяется ход из списка легальных: только он несёт служебные признаки правил (например, шаг с головы).
         move = legal[legalIndex];
+        var step = new StepSnapshot(move, Board, CurrentPlayer, Dice, _remainingDice.ToArray(), Status, Winner);
+        _history.Add(step);
 
         var captured = !move.IsBearOff && Board.GetCheckers(move.To, CurrentPlayer.Opponent()) == 1;
         Board = Board.ApplyMove(move, CurrentPlayer);
@@ -155,6 +162,31 @@ public sealed class GameState
         return MoveResult.Success(move, captured, turnCompleted);
     }
 
+    /// <summary>
+    /// Отменяет последний применённый в текущем ходе шаг: возвращает доску, кубик, игрока и статус к состоянию до него.
+    /// Пропуск хода и прошлые ходы не отменяются; новый бросок очищает историю шагов.
+    /// </summary>
+    /// <returns>Отменённый шаг или причина отказа.</returns>
+    public Result<Move> UndoLastMove()
+    {
+        if (_history.Count == 0)
+        {
+            return Result<Move>.Fail("Отменять нечего: в этом ходе ещё не было шагов.");
+        }
+
+        var index = _history.Count - 1;
+        var step = _history[index];
+        _history.RemoveAt(index);
+        Board = step.Board;
+        CurrentPlayer = step.CurrentPlayer;
+        Dice = step.Dice;
+        _remainingDice.Clear();
+        _remainingDice.AddRange(step.RemainingDice);
+        Status = step.Status;
+        Winner = step.Winner;
+        return Result<Move>.Ok(step.Move);
+    }
+
     /// <summary>Сдача партии.</summary>
     /// <param name="loser">Сдающийся игрок.</param>
     /// <returns>Успех или причина отказа.</returns>
@@ -168,6 +200,7 @@ public sealed class GameState
 
         Status = GameStatus.FinishedByResign;
         Winner = loser.Opponent();
+        _history.Clear();
         ClearDice();
         return Result<Unit>.Ok(Unit.Value);
     }
@@ -195,6 +228,7 @@ public sealed class GameState
         Dice = dice;
         _remainingDice.Clear();
         _remainingDice.AddRange(dice.Values());
+        _history.Clear();
         return Result<Dice>.Ok(dice);
     }
 
@@ -225,4 +259,13 @@ public sealed class GameState
         Dice = null;
         _remainingDice.Clear();
     }
+
+    private sealed record StepSnapshot(
+        Move Move,
+        Board Board,
+        PlayerColor CurrentPlayer,
+        Dice? Dice,
+        IReadOnlyList<int> RemainingDice,
+        GameStatus Status,
+        PlayerColor? Winner);
 }

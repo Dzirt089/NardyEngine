@@ -50,6 +50,11 @@ public sealed class NetworkGameTests
             hostService.RaiseEndTurnRequested();
             return Task.FromResult(Result.Ok());
         };
+        guestService.OnSendUndo = () =>
+        {
+            hostService.RaiseUndoRequested();
+            return Task.FromResult(Result.Ok());
+        };
 
         var host = new ViewModelFixture(1, networkService: hostService);
         var guest = new ViewModelFixture(1, networkService: guestService);
@@ -356,5 +361,42 @@ public sealed class NetworkGameTests
         await Pump(pair.Host, pair.Guest);
 
         Assert.True(pair.Guest.ViewModel.Board.RollByHuman);
+    }
+
+    [Fact]
+    public async Task Ведущий_отменяет_последний_шаг_и_гость_видит_откат()
+    {
+        var pair = await SetupAsync();
+        var before = pair.Host.ViewModel.Game.Board;
+        pair.Host.ViewModel.PlayMove(pair.Host.ViewModel.Game.GetLegalMoves()[0]);
+        await Pump(pair.Host, pair.Guest);
+        Assert.True(pair.Host.ViewModel.CanUndo);
+
+        pair.Host.ViewModel.Undo();
+        await Pump(pair.Host, pair.Guest);
+
+        Assert.Equal(before, pair.Host.ViewModel.Game.Board);
+        Assert.Equal(before, pair.Guest.ViewModel.Game.Board);
+        Assert.Equal(pair.Host.ViewModel.Game.RemainingDice, pair.Guest.ViewModel.Game.RemainingDice);
+    }
+
+    [Fact]
+    public async Task Гость_отменяет_свой_шаг_через_запрос_ведущему()
+    {
+        var pair = await SetupAsync();
+        await PlayHostTurnUntilAwaitingAsync(pair);
+        pair.Host.ViewModel.EndTurn();
+        await Pump(pair.Host, pair.Guest);
+        var before = pair.Guest.ViewModel.Game.Board;
+        pair.Guest.ViewModel.PlayMove(pair.Guest.ViewModel.Game.GetLegalMoves()[0]);
+        await Pump(pair.Host, pair.Guest);
+        Assert.True(pair.Guest.ViewModel.CanUndo);
+
+        pair.Guest.ViewModel.Undo();
+        await Pump(pair.Host, pair.Guest);
+
+        Assert.Equal(1, pair.GuestService.UndoRequests);
+        Assert.Equal(before, pair.Guest.ViewModel.Game.Board);
+        Assert.Equal(before, pair.Host.ViewModel.Game.Board);
     }
 }

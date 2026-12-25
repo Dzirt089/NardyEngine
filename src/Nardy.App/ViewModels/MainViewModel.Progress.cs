@@ -57,6 +57,7 @@ public sealed partial class MainViewModel
     {
         _records = _history.Load();
         _recentGames = BuildRecentGames();
+        RefreshMatchStats();
     }
 
     private void ResetProgress()
@@ -93,23 +94,36 @@ public sealed partial class MainViewModel
     private void RecordGame()
     {
         _gameRecorded = true;
-        if (IsFriendGame || IsNetworkGame)
-        {
-            return;
-        }
-
+        var mode = IsNetworkGame ? GameModes.Network : IsFriendGame ? GameModes.Friend : GameModes.Ai;
+        var isAi = mode == GameModes.Ai;
+        var won = IsFriendGame ? _game.Winner == PlayerColor.White : _game.Winner == _human;
+        var now = _time.GetUtcNow();
+        var duration = Math.Max(0, (int)(now - _gameStartedAt).TotalSeconds);
         var record = new GameRecord(
-            _time.GetUtcNow(),
+            now,
             SelectedVariant.Variant.Name,
             SelectedVariant.Title,
-            SelectedLevel.Level.Name,
-            SelectedLevel.Label,
-            _game.Winner == _human,
+            isAi ? SelectedLevel.Level.Name : string.Empty,
+            isAi ? SelectedLevel.Label : string.Empty,
+            won,
             _movesPlayed,
             _mistakes,
             _inaccuracies,
             _humanDice.Pips,
-            _opponentDice.Pips);
+            _opponentDice.Pips)
+        {
+            Mode = mode,
+            HumanColor = _human.Name,
+            WinnerColor = _game.Winner?.Name ?? string.Empty,
+            DurationSeconds = duration,
+            HitsHuman = HitsBy(_human),
+            HitsOpponent = HitsBy(_human.Opponent()),
+            RollsHuman = _humanDice.Rolls,
+            RollsOpponent = _opponentDice.Rolls,
+            DoublesHuman = _humanDice.Doubles,
+            DoublesOpponent = _opponentDice.Doubles,
+            HintsUsed = _hintsUsed,
+        };
         var saved = _history.Append(record);
         if (!saved.IsSuccess)
         {

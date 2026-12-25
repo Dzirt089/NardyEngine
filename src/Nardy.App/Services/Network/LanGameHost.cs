@@ -64,6 +64,9 @@ public sealed class LanGameHost : IAsyncDisposable
     /// <summary>Гость попросил завершить ход.</summary>
     public event Action? EndTurnRequested;
 
+    /// <summary>Гость попросил отменить последний шаг хода.</summary>
+    public event Action? UndoRequested;
+
     /// <summary>Связь с гостем потеряна или гость вышел.</summary>
     public event Action<string>? Disconnected;
 
@@ -431,6 +434,9 @@ public sealed class LanGameHost : IAsyncDisposable
                         break;
                     case NetworkMessageTypes.EndTurnRequest:
                         EndTurnRequested?.Invoke();
+                        break;
+                    case NetworkMessageTypes.UndoRequest:
+                        UndoRequested?.Invoke();
                         break;
                     case NetworkMessageTypes.Ping:
                         await WriteMessageAsync(stream, NetworkMessage.CreatePong(), cancellationToken).ConfigureAwait(false);

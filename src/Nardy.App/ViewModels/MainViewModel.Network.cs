@@ -52,6 +52,7 @@ public sealed partial class MainViewModel
         _network.Disconnected += reason => _dispatcher.Post(() => OnNetworkDisconnected(reason));
         _network.MoveRequested += moves => _dispatcher.Post(() => OnNetworkMoveRequested(moves));
         _network.EndTurnRequested += () => _dispatcher.Post(OnNetworkEndTurnRequested);
+        _network.UndoRequested += () => _dispatcher.Post(OnNetworkUndoRequested);
     }
 
     private void PrepareNetworkHostGame()
@@ -69,6 +70,7 @@ public sealed partial class MainViewModel
         ResetMentor();
         ResetProgress();
         _turnStart = null;
+        _turnSteps.Clear();
         _lastMovePoints.Clear();
         _lastMoveArrows.Clear();
         ResetMoveLog();
@@ -104,6 +106,7 @@ public sealed partial class MainViewModel
         // Ведущий по протоколу — Белые и всегда ходит первым; розыгрыш первого хода в сетевой партии не нужен.
         var first = PlayerColor.White;
         _game = new GameState(rules, first);
+        _gameStartedAt = _time.GetUtcNow();
         _previousBoard = _game.Board;
         _previousBarOpponent = 0;
         var rolled = _game.Roll(dice);
@@ -171,6 +174,8 @@ public sealed partial class MainViewModel
         _diceRandom = _randomFactory.CreateDice();
         _aiRandom = _randomFactory.Create();
         _turnStart = null;
+        _turnSteps.Clear();
+        _gameStartedAt = _time.GetUtcNow();
         ResetDiceStats();
         ResetMentor();
         ResetProgress();
@@ -180,6 +185,7 @@ public sealed partial class MainViewModel
     private void BeginNetworkTurnWithDice(Dice dice, PlayerColor player, bool broadcast)
     {
         _networkTurnMoves.Clear();
+        _turnSteps.Clear();
         _rollId++;
         _rollByHuman = player == _human;
         CountRoll(player, dice);
@@ -339,7 +345,9 @@ public sealed partial class MainViewModel
         _networkRequestPending = false;
         _networkDisconnected = false;
         _networkDisconnectText = string.Empty;
+        _turnSteps.Clear();
         _networkTurnMoves.Clear();
+        _networkTurnMoves.AddRange(snapshot.TurnMoves);
         _lastMovePoints.Clear();
         _lastMovePoints.AddRange(snapshot.LastMovePoints);
         _lastMover = null;
@@ -604,6 +612,64 @@ public sealed partial class MainViewModel
         HostCompleteNetworkTurn();
     }
 
+    private void OnNetworkUndoRequested()
+    {
+        if (!IsNetworkHost)
+        {
+            return;
+        }
+
+        if (_game.Status.IsFinished || _turnActor != _ai || _networkTurnMoves.Count == 0 || _turnSteps.Count == 0)
+        {
+            _ = RejectNetworkRequestAsync("Сейчас шаг отменить нельзя.");
+            return;
+        }
+
+        if (!UndoLastLocalStep())
+        {
+            _ = RejectNetworkRequestAsync("Сейчас шаг отменить нельзя.");
+            return;
+        }
+
+        StatusText = "Соперник отменил шаг.";
+        Refresh();
+        BroadcastNetworkState();
+    }
+
+    private void RequestNetworkUndo()
+    {
+        if (_networkRequestPending)
+        {
+            return;
+        }
+
+        _networkRequestPending = true;
+        StatusText = "Отмена шага отправлена…";
+        Refresh();
+        RefreshNetworkGameState();
+        _ = SendNetworkUndoRequestAsync();
+    }
+
+    private async Task SendNetworkUndoRequestAsync()
+    {
+        try
+        {
+            var result = await _network.SendUndoRequestAsync().ConfigureAwait(true);
+            if (result.IsFailure)
+            {
+                _networkRequestPending = false;
+                StatusText = result.Error;
+                Refresh();
+                RefreshNetworkGameState();
+            }
+        }
+        catch (Exception ex)
+        {
+            MainViewModelLog.NetworkCleanupFailed(_logger, ex.Message);
+            MarkNetworkDisconnected(ex.Message);
+        }
+    }
+
     private void HostCompleteNetworkTurn()
     {
         if (!_awaitingEndTurn)
@@ -681,6 +747,7 @@ public sealed partial class MainViewModel
         _networkDisconnected = false;
         _networkDisconnectText = string.Empty;
         _networkTurnMoves.Clear();
+        _turnSteps.Clear();
         _isNetworkJoinRequestVisible = false;
         _pendingGuestName = string.Empty;
         _isNetworkBusy = false;

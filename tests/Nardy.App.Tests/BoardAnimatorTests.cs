@@ -661,4 +661,37 @@ public sealed class BoardAnimatorTests
 
         Assert.Same(target, animator.Display);
     }
+
+    [Fact]
+    public void Во_время_полёта_шашек_стрелки_и_маркеры_прошлого_хода_скрыты()
+    {
+        var animator = Started(Board(24, [3, 5], rollId: 1, byHuman: false));
+        var target = WithHighlights(Board(21, [3, 5], rollId: 1, byHuman: false), 21) with
+        {
+            OpponentArrows = new[] { new HintArrow(24, 21) },
+            LastMovePoints = new[] { 24, 21 },
+        };
+
+        animator.SetTarget(target);
+
+        Assert.NotNull(animator.Flight);
+        Assert.Empty(animator.Display.OpponentArrows);
+        Assert.Empty(animator.Display.LastMovePoints);
+    }
+
+    [Fact]
+    public void После_полёта_шашек_стрелки_и_маркеры_прошлого_хода_возвращаются()
+    {
+        var animator = Started(Board(24, [3, 5], rollId: 1, byHuman: false));
+        var target = WithHighlights(Board(21, [3, 5], rollId: 1, byHuman: false), 21) with
+        {
+            OpponentArrows = new[] { new HintArrow(24, 21) },
+            LastMovePoints = new[] { 24, 21 },
+        };
+        animator.SetTarget(target);
+
+        animator.Advance(MotionPacing.FlightMs(byHuman: false));
+
+        Assert.Same(target, animator.Display);
+    }
 }

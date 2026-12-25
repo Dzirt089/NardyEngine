@@ -135,8 +135,8 @@ public sealed partial class MainViewModel
     private IReadOnlyList<HintArrow> OpponentArrows => !_showOpponentArrows || IsNetworkGame
         ? Array.Empty<HintArrow>()
         : IsFriendGame
-            ? (_lastMover is null ? Array.Empty<HintArrow>() : _lastMoveArrows.ToList().AsReadOnly())
-            : _lastMover == _ai ? _lastMoveArrows.ToList().AsReadOnly() : Array.Empty<HintArrow>();
+            ? (_lastMover is null ? Array.Empty<HintArrow>() : HintArrow.Chain(_lastMoveArrows))
+            : _lastMover == _ai ? HintArrow.Chain(_lastMoveArrows) : Array.Empty<HintArrow>();
 
     private void InitFeel(IGameFeedback feedback)
     {

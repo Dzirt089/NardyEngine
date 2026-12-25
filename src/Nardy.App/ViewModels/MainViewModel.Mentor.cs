@@ -197,7 +197,7 @@ public sealed partial class MainViewModel
     private void ClearHint() => _hintMoves = Array.Empty<Move>();
 
     private IReadOnlyList<HintArrow> BuildHintArrows() =>
-        _hintMoves.Where(move => !move.IsPass).Select(HintArrow.From).ToList().AsReadOnly();
+        HintArrow.Chain(_hintMoves.Where(move => !move.IsPass).Select(HintArrow.From).ToList());
 
     private void RefreshMentor()
     {

@@ -178,6 +178,12 @@ public sealed class LanGameClient : IAsyncDisposable
     public Task<Result> SendEndTurnRequestAsync(CancellationToken cancellationToken = default) =>
         SendAsync(NetworkMessage.CreateEndTurnRequest(), cancellationToken);
 
+    /// <summary>Отправляет ведущему запрос отмены последнего шага хода.</summary>
+    /// <param name="cancellationToken">Отмена.</param>
+    /// <returns>Успех или отказ.</returns>
+    public Task<Result> SendUndoRequestAsync(CancellationToken cancellationToken = default) =>
+        SendAsync(NetworkMessage.CreateUndoRequest(), cancellationToken);
+
     /// <summary>Корректно покидает комнату.</summary>
     /// <returns>Задача завершения.</returns>
     public async Task LeaveAsync()

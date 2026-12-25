@@ -20,6 +20,9 @@ public static class NetworkMessageTypes
     /// <summary>Гость просит завершить ход.</summary>
     public const string EndTurnRequest = "end_turn_request";
 
+    /// <summary>Гость просит отменить последний шаг текущего хода.</summary>
+    public const string UndoRequest = "undo_request";
+
     /// <summary>Хост присылает новый снимок состояния.</summary>
     public const string StateUpdate = "state_update";
 
@@ -116,6 +119,14 @@ public sealed class NetworkMessage
     public static NetworkMessage CreateEndTurnRequest() => new()
     {
         Type = NetworkMessageTypes.EndTurnRequest,
+        Protocol = NetworkOptions.ProtocolVersion,
+    };
+
+    /// <summary>Создаёт запрос отмены последнего шага хода.</summary>
+    /// <returns>Сообщение.</returns>
+    public static NetworkMessage CreateUndoRequest() => new()
+    {
+        Type = NetworkMessageTypes.UndoRequest,
         Protocol = NetworkOptions.ProtocolVersion,
     };
 

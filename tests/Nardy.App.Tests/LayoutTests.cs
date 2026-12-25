@@ -69,34 +69,37 @@ public sealed class LayoutTests
                 "<local:LobbyView", "IsVisible=\"{Binding IsLobbyOpen}\"",
                 "<local:MenuView", "IsVisible=\"{Binding IsMenuOpen}\"",
                 "<local:AboutView", "IsVisible=\"{Binding IsAboutOpen}\"",
+                "<local:StatsView", "IsVisible=\"{Binding IsStatsOpen}\"",
                 "x:Name=\"Arena\"", "IsVisible=\"{Binding IsArenaOpen}\"",
             },
             token => Assert.Contains(token, view));
     }
 
     [Fact]
-    public void Главный_экран_предлагает_пять_пунктов()
+    public void Главный_экран_предлагает_шесть_пунктов()
     {
         var home = ReadRepoFile(Home);
 
         Assert.All(
             new[]
             {
-                "Короткие нарды с ИИ", "Длинные нарды с ИИ", "Обучение нардам", "Партия с другом", "Меню",
-                "OpenShortAiCommand", "OpenLongAiCommand", "OpenTutorialCommand", "OpenFriendGameCommand", "OpenMenuCommand",
+                "Короткие нарды с ИИ", "Длинные нарды с ИИ", "Обучение нардам", "Партия с другом", "Меню", "О программе",
+                "OpenShortAiCommand", "OpenLongAiCommand", "OpenTutorialCommand", "OpenFriendGameCommand", "OpenMenuCommand", "OpenAboutCommand",
             },
             token => Assert.Contains(token, home));
-        Assert.Equal(5, Regex.Matches(home, "AutomationProperties\\.Name=\"[^\"]+\"").Count);
+        Assert.Equal(6, Regex.Matches(home, "AutomationProperties\\.Name=\"[^\"]+\"").Count);
     }
 
     [Fact]
-    public void Меню_показывает_настройки_о_программе_и_выход()
+    public void Меню_показывает_настройки_статистику_и_выход()
     {
         var menu = ReadRepoFile(Menu);
 
         Assert.All(
-            new[] { "SettingsSheet", "OpenAboutCommand", "ExitCommand", "OpenHomeCommand", "О программе", "CanExit" },
+            new[] { "SettingsSheet", "OpenStatsCommand", "ExitCommand", "GoBackCommand", "Статистика", "CanExit" },
             token => Assert.Contains(token, menu));
+        Assert.DoesNotContain("OpenAboutCommand", menu);
+        Assert.DoesNotContain("О программе", menu);
         Assert.All(
             new[] { "VersionText", "Обновления", "CheckUpdatesCommand", "UpdateStatus", "UpdateActionCommand" },
             token => Assert.DoesNotContain(token, menu));
@@ -110,7 +113,7 @@ public sealed class LayoutTests
         Assert.All(
             new[]
             {
-                "OpenMenuCommand", "VersionText", "Обновления", "CheckUpdatesCommand", "UpdateStatus", "UpdateActionCommand",
+                "GoBackCommand", "VersionText", "Обновления", "CheckUpdatesCommand", "UpdateStatus", "UpdateActionCommand",
                 "UpdateProgress", "LatestReleaseUrl", "ShareReleaseLinkCommand", "ReleaseLinkStatusText",
             },
             token => Assert.Contains(token, about));
@@ -122,7 +125,7 @@ public sealed class LayoutTests
         var lobby = ReadRepoFile(Lobby);
 
         Assert.All(
-            new[] { "SetupTitle", "SetupSubtitle", "IsAiSetup", "IsFriendSetup", "OpenHomeCommand" },
+            new[] { "SetupTitle", "SetupSubtitle", "IsAiSetup", "IsFriendSetup", "GoBackCommand" },
             token => Assert.Contains(token, lobby));
     }
 
@@ -392,6 +395,34 @@ public sealed class LayoutTests
         var code = ReadRepoFile(ScreenCode);
 
         Assert.All(new[] { "ArrangeShortLandscape", "56,*,196", "SetColorDrawCompact" }, token => Assert.Contains(token, code));
+    }
+
+    [Fact]
+    public void Шторки_в_арене_компактные_и_не_на_весь_экран()
+    {
+        var code = ReadRepoFile(ScreenCode);
+        var layout = ReadRepoFile("src/Nardy.App/Views/GameLayout.cs");
+
+        Assert.All(
+            new[]
+            {
+                "SheetMaxWidthPortrait = 420", "SheetHeightShare = 0.62", "SheetShortWidth = 340",
+                "HorizontalAlignment.Right", "VerticalAlignment.Center", "SheetCornerRadius",
+            },
+            token => Assert.Contains(token, code));
+        Assert.Contains("SheetWidth = 360", layout);
+        Assert.DoesNotContain("SheetHeightShare = 0.85", code);
+        Assert.DoesNotContain("лист на всю ширину", code);
+    }
+
+    [Fact]
+    public void Кнопка_назад_обрабатывается_системой_и_клавишами()
+    {
+        var code = ReadRepoFile(ScreenCode);
+
+        Assert.All(
+            new[] { "BackRequested", "OnBackRequested", "GoBack", "ClearSelectionIfAny", "KeyModifiers.Alt" },
+            token => Assert.Contains(token, code));
     }
 
     [Fact]

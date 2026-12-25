@@ -70,7 +70,7 @@
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel MaxWidth="640" Margin="20" Spacing="14" HorizontalAlignment="Center">
       <Grid ColumnDefinitions="Auto,*,Auto">
-        <Button x:Name="AboutBackButton" Classes="icon" Command="{Binding OpenMenuCommand}" AutomationProperties.Name="Назад">
+        <Button x:Name="AboutBackButton" Classes="icon" Command="{Binding GoBackCommand}" AutomationProperties.Name="Назад">
           <Path Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource AppPrimaryTextBrush}"
                 Data="M20,11 H7.83 L13.42,5.41 L12,4 L4,12 L12,20 L13.41,18.59 L7.83,13 H20 Z" />
         </Button>

@@ -15,6 +15,7 @@ public sealed partial class MainViewModel
         _awaitingEndTurn = false;
         ClearSelection();
         _turnStart = null;
+        _turnSteps.Clear();
         if (_autoRoll)
         {
             Roll();
