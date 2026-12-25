@@ -71,6 +71,8 @@ public sealed partial class MainViewModel : ViewModelBase
     private int _previousBarOpponent;
     private Point? _selectedFrom;
     private bool _barSelected;
+    private CompositeRoute? _pendingRoute;
+    private DelegateCommand? _pendingMoveCommand;
     private bool _isAiThinking;
     private long _rollId;
     private bool _rollByHuman = true;
@@ -503,6 +505,28 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>Команда клика по доске; параметр — <see cref="BoardHit"/>.</summary>
     public DelegateCommand BoardClickCommand => _boardClickCommand;
 
+    /// <summary>Есть отложенный ход на свою шашку, которую только что выбрали вместо предыдущей.</summary>
+    public bool HasPendingMove => _pendingRoute is not null;
+
+    /// <summary>Подпись кнопки подтверждения отложенного хода, например «Пойти 24→20».</summary>
+    public string PendingMoveText
+    {
+        get
+        {
+            if (_pendingRoute is not { } route)
+            {
+                return string.Empty;
+            }
+
+            var first = route.Steps[0];
+            var from = first.IsBarEntry ? "Бар" : first.From.Number.ToString(CultureInfo.CurrentCulture);
+            return string.Create(CultureInfo.CurrentCulture, $"Пойти {from}→{route.TargetNumber}");
+        }
+    }
+
+    /// <summary>Команда подтверждения хода на свою шашку, выбранную вместо предыдущей.</summary>
+    public DelegateCommand PendingMoveCommand => _pendingMoveCommand ??= new DelegateCommand(_ => ConfirmPendingMove());
+
     private bool IsHumanTurn => IsFriendGame
         ? !IsGameOver && !_awaitingEndTurn
         : IsNetworkGame
@@ -883,9 +907,11 @@ public sealed partial class MainViewModel : ViewModelBase
         var canSelectBar = hit.Kind == BoardHitKind.Bar && legal.Any(m => m.IsBarEntry);
         var canSelectPoint = hit.Kind == BoardHitKind.Point
             && legal.Any(m => !m.IsBarEntry && m.From == Point.FromNumber(hit.PointNumber));
+        var pendingRoute = FindRoute(hit);
 
-        // Спека 37: тап по другой своей шашке (или бару), которой сейчас можно ходить, переключает выбор
-        // и никогда не выполняет ход первой шашкой — даже если этот пункт является целью для неё.
+        // Спека 37, 40: тап по другой своей шашке (или бару), которой сейчас можно ходить, переключает выбор
+        // и никогда не выполняет ход первой шашкой — даже если этот пункт является целью для неё. Если ход на эту
+        // шашку был легален, он запоминается и доступен кнопкой подтверждения в панели действий.
         if ((canSelectBar && !isBarSelected) || (canSelectPoint && !isPointSelected))
         {
             ClearSelection();
@@ -896,6 +922,7 @@ public sealed partial class MainViewModel : ViewModelBase
             else
             {
                 _selectedFrom = Point.FromNumber(hit.PointNumber);
+                _pendingRoute = pendingRoute;
             }
 
             Refresh();
@@ -1163,7 +1190,22 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         _selectedFrom = null;
         _barSelected = false;
+        _pendingRoute = null;
         ClearHint();
+    }
+
+    private void ConfirmPendingMove()
+    {
+        if (_pendingRoute is not { } route || !IsHumanTurn || IsAiThinking || _game.Dice is null || _game.Status.IsFinished)
+        {
+            ClearSelection();
+            Refresh();
+            return;
+        }
+
+        var steps = route.Steps;
+        ClearSelection();
+        PlaySteps(steps);
     }
 
     private void MarkLastMove(Move move, PlayerColor mover)
@@ -1414,6 +1456,8 @@ public sealed partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanRoll));
         OnPropertyChanged(nameof(CanPass));
         OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(HasPendingMove));
+        OnPropertyChanged(nameof(PendingMoveText));
         RefreshArena();
         RefreshMentor();
         RefreshProgress();

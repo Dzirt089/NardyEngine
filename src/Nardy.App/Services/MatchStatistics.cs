@@ -20,6 +20,16 @@ public sealed record StatsBarItem(string Label, int Wins, int Losses)
 /// <param name="Label">Подпись (режим или дата).</param>
 public sealed record StatsOutcome(bool Won, string Label);
 
+/// <summary>Точка графика накопительной доли побед.</summary>
+/// <param name="GameNumber">Номер партии в окне графика, начиная с 1.</param>
+/// <param name="WinRatePercent">Накопительная доля побед в процентах 0..100.</param>
+public sealed record StatsTrendPoint(int GameNumber, double WinRatePercent);
+
+/// <summary>Кубики одной партии для графика сравнения с соперником.</summary>
+/// <param name="HumanPips">Сумма очков кубиков человека.</param>
+/// <param name="OpponentPips">Сумма очков кубиков соперника.</param>
+public sealed record StatsDicePoint(int HumanPips, int OpponentPips);
+
 /// <summary>Сводка подробной статистики партий.</summary>
 /// <param name="Games">Всего партий.</param>
 /// <param name="Wins">Побед.</param>
@@ -34,6 +44,14 @@ public sealed record StatsOutcome(bool Won, string Label);
 /// <param name="ByLevel">Итоги против уровней ИИ.</param>
 /// <param name="ByVariant">Итоги по вариантам нард.</param>
 /// <param name="Recent">Последние исходы (от старых к новым).</param>
+/// <param name="LastGame">Последняя записанная партия или <see langword="null"/>.</param>
+/// <param name="RecentRecords">Последние партии (новые сверху) для списка на экране.</param>
+/// <param name="WinRateTrend">Накопительная доля побед по последним партиям.</param>
+/// <param name="DiceSeries">Сумма очков кубиков по последним партиям.</param>
+/// <param name="AverageDurationSeconds">Средняя длительность партии, секунды.</param>
+/// <param name="AverageMoves">Среднее число шагов на партию.</param>
+/// <param name="AverageMistakes">Среднее число ошибок и неточностей на партию.</param>
+/// <param name="AverageHints">Среднее число подсказок на партию.</param>
 public sealed record MatchStats(
     int Games,
     int Wins,
@@ -47,7 +65,15 @@ public sealed record MatchStats(
     IReadOnlyList<StatsBarItem> ByMode,
     IReadOnlyList<StatsBarItem> ByLevel,
     IReadOnlyList<StatsBarItem> ByVariant,
-    IReadOnlyList<StatsOutcome> Recent)
+    IReadOnlyList<StatsOutcome> Recent,
+    GameRecord? LastGame,
+    IReadOnlyList<GameRecord> RecentRecords,
+    IReadOnlyList<StatsTrendPoint> WinRateTrend,
+    IReadOnlyList<StatsDicePoint> DiceSeries,
+    double AverageDurationSeconds,
+    double AverageMoves,
+    double AverageMistakes,
+    double AverageHints)
 {
     /// <summary>Пустая статистика.</summary>
     public static MatchStats Empty { get; } = new(
@@ -63,7 +89,15 @@ public sealed record MatchStats(
         Array.Empty<StatsBarItem>(),
         Array.Empty<StatsBarItem>(),
         Array.Empty<StatsBarItem>(),
-        Array.Empty<StatsOutcome>());
+        Array.Empty<StatsOutcome>(),
+        null,
+        Array.Empty<GameRecord>(),
+        Array.Empty<StatsTrendPoint>(),
+        Array.Empty<StatsDicePoint>(),
+        0,
+        0,
+        0,
+        0);
 
     /// <summary>Доля побед от 0 до 1.</summary>
     public double WinRate => Games == 0 ? 0 : (double)Wins / Games;
@@ -74,6 +108,15 @@ public static class MatchStatistics
 {
     /// <summary>Сколько последних исходов показывать на графике динамики.</summary>
     public const int RecentOutcomesShown = 12;
+
+    /// <summary>Сколько последних партий показывать списком.</summary>
+    public const int RecentRecordsShown = 5;
+
+    /// <summary>Сколько последних партий показывать на графике накопительной доли побед.</summary>
+    public const int TrendGamesShown = 20;
+
+    /// <summary>Сколько последних партий показывать на графике кубиков.</summary>
+    public const int DiceSeriesShown = 12;
 
     /// <summary>Считает сводку по истории.</summary>
     /// <param name="records">История от старых к новым.</param>
@@ -96,6 +139,33 @@ public static class MatchStatistics
             .Select(record => new StatsOutcome(record.Won, GameModes.Title(ModeOf(record))))
             .ToList()
             .AsReadOnly();
+        var recentRecords = records
+            .Reverse()
+            .Take(RecentRecordsShown)
+            .ToList()
+            .AsReadOnly();
+        var trendRecords = records.Skip(Math.Max(0, records.Count - TrendGamesShown)).ToList();
+        var trend = new List<StatsTrendPoint>(trendRecords.Count);
+        var cumulativeWins = 0;
+        for (var index = 0; index < trendRecords.Count; index++)
+        {
+            if (trendRecords[index].Won)
+            {
+                cumulativeWins++;
+            }
+
+            trend.Add(new StatsTrendPoint(index + 1, 100.0 * cumulativeWins / (index + 1)));
+        }
+
+        var diceSeries = records
+            .Skip(Math.Max(0, records.Count - DiceSeriesShown))
+            .Select(record => new StatsDicePoint(record.HumanDicePips, record.OpponentDicePips))
+            .ToList()
+            .AsReadOnly();
+        var totalMistakes = records.Sum(record => Math.Max(0, record.Mistakes) + Math.Max(0, record.Inaccuracies));
+        var totalDuration = records.Sum(record => Math.Max(0, record.DurationSeconds));
+        var totalMoves = records.Sum(record => Math.Max(0, record.Moves));
+        var totalHints = records.Sum(record => Math.Max(0, record.HintsUsed));
 
         return new MatchStats(
             records.Count,
@@ -104,13 +174,21 @@ public static class MatchStatistics
             aiGames,
             friendGames,
             networkGames,
-            records.Sum(record => Math.Max(0, record.DurationSeconds)),
-            records.Sum(record => Math.Max(0, record.Moves)),
-            records.Sum(record => Math.Max(0, record.HintsUsed)),
+            totalDuration,
+            totalMoves,
+            totalHints,
             BuildByMode(records),
             BuildByLevel(records),
             BuildByVariant(records),
-            recent);
+            recent,
+            records[^1],
+            recentRecords,
+            trend.AsReadOnly(),
+            diceSeries,
+            (double)totalDuration / records.Count,
+            (double)totalMoves / records.Count,
+            (double)totalMistakes / records.Count,
+            (double)totalHints / records.Count);
     }
 
     /// <summary>Режим записи с учётом старых файлов без поля <see cref="GameRecord.Mode"/>.</summary>

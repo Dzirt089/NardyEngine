@@ -98,4 +98,61 @@ public sealed class MatchStatisticsTests
         Assert.Equal(40, stats.TotalMoves);
         Assert.Equal(2, stats.TotalHints);
     }
+
+    [Fact]
+    public void Сводка_берёт_последнюю_партию_и_последние_пять_записей()
+    {
+        var records = Enumerable.Range(0, 7).Select(index => Record(won: index % 2 == 0, mode: index == 6 ? GameModes.Network : GameModes.Ai)).ToArray();
+
+        var stats = MatchStatistics.Summarize(records);
+
+        Assert.Same(records[^1], stats.LastGame);
+        Assert.Equal(5, stats.RecentRecords.Count);
+        Assert.Same(records[^1], stats.RecentRecords[0]);
+        Assert.Same(records[2], stats.RecentRecords[4]);
+    }
+
+    [Fact]
+    public void Тренд_побед_накопительный_по_последним_двадцати_партиям()
+    {
+        var records = new[]
+        {
+            Record(won: true),
+            Record(won: false),
+            Record(won: true),
+            Record(won: true),
+        };
+
+        var stats = MatchStatistics.Summarize(records);
+
+        Assert.Equal(4, stats.WinRateTrend.Count);
+        Assert.Equal(100, stats.WinRateTrend[0].WinRatePercent);
+        Assert.Equal(50, stats.WinRateTrend[1].WinRatePercent);
+        Assert.Equal(75, stats.WinRateTrend[3].WinRatePercent);
+    }
+
+    [Fact]
+    public void Серия_кубиков_берёт_последние_двенадцать_партий()
+    {
+        var records = Enumerable.Range(0, 15)
+            .Select(index => Record(won: true) with { HumanDicePips = index, OpponentDicePips = 100 + index })
+            .ToArray();
+
+        var stats = MatchStatistics.Summarize(records);
+
+        Assert.Equal(12, stats.DiceSeries.Count);
+        Assert.Equal(3, stats.DiceSeries[0].HumanPips);
+        Assert.Equal(114, stats.DiceSeries[^1].OpponentPips);
+    }
+
+    [Fact]
+    public void Средние_показатели_считаются_по_истории()
+    {
+        var stats = MatchStatistics.Summarize(new[] { Record(won: true), Record(won: false) });
+
+        Assert.Equal(120, stats.AverageDurationSeconds);
+        Assert.Equal(20, stats.AverageMoves);
+        Assert.Equal(3, stats.AverageMistakes);
+        Assert.Equal(1, stats.AverageHints);
+    }
 }

@@ -45,6 +45,61 @@ public sealed class SelectionSafetyTests
 
         Assert.Equal(1, fixture.ViewModel.Game.Board.GetCheckers(Point.FromNumber(14), PlayerColor.White));
         Assert.Equal(1, fixture.ViewModel.Game.Board.GetCheckers(Point.FromNumber(24), PlayerColor.White));
+        Assert.False(fixture.ViewModel.HasPendingMove);
+    }
+
+    [Fact]
+    public void Тап_по_своей_шашке_на_цели_предлагает_подтвердить_ход_на_неё()
+    {
+        var fixture = AiFixture();
+        fixture.ViewModel.OnBoardClick(BoardHit.OfPoint(24));
+        fixture.ViewModel.OnBoardClick(BoardHit.OfPoint(20));
+
+        Assert.True(fixture.ViewModel.HasPendingMove);
+        Assert.Equal("Пойти 24→20", fixture.ViewModel.PendingMoveText);
+    }
+
+    [Fact]
+    public void Подтверждение_переставляет_шашку_на_пункт_с_другой_своей_шашкой()
+    {
+        var fixture = AiFixture();
+        fixture.ViewModel.OnBoardClick(BoardHit.OfPoint(24));
+        fixture.ViewModel.OnBoardClick(BoardHit.OfPoint(20));
+
+        fixture.ViewModel.PendingMoveCommand.Execute(null);
+
+        Assert.Equal(2, fixture.ViewModel.Game.Board.GetCheckers(Point.FromNumber(20), PlayerColor.White));
+        Assert.Equal(0, fixture.ViewModel.Game.Board.GetCheckers(Point.FromNumber(24), PlayerColor.White));
+        Assert.False(fixture.ViewModel.HasPendingMove);
+    }
+
+    [Fact]
+    public void Отложенный_ход_сбрасывается_при_выборе_другой_шашки()
+    {
+        var fixture = AiFixture();
+        fixture.ViewModel.OnBoardClick(BoardHit.OfPoint(24));
+        fixture.ViewModel.OnBoardClick(BoardHit.OfPoint(20));
+
+        fixture.ViewModel.OnBoardClick(BoardHit.OfPoint(24));
+
+        Assert.False(fixture.ViewModel.HasPendingMove);
+        Assert.Equal(24, fixture.ViewModel.Board.SelectedPoint);
+    }
+
+    [Fact]
+    public void Подтверждение_хода_на_свою_шашку_работает_в_партии_с_другом()
+    {
+        var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble);
+        fixture.ViewModel.OpenFriendGameCommand.Execute(null);
+        fixture.ViewModel.PlayCommand.Execute(null);
+        fixture.ViewModel.LoadPosition(TwoCheckersBoard(), PlayerColor.White, Dice.Of(4, 6));
+        fixture.ViewModel.OnBoardClick(BoardHit.OfPoint(24));
+        fixture.ViewModel.OnBoardClick(BoardHit.OfPoint(20));
+
+        fixture.ViewModel.PendingMoveCommand.Execute(null);
+
+        Assert.Equal(2, fixture.ViewModel.Game.Board.GetCheckers(Point.FromNumber(20), PlayerColor.White));
+        Assert.False(fixture.ViewModel.HasPendingMove);
     }
 
     [Fact]

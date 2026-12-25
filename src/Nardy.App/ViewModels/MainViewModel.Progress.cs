@@ -123,6 +123,7 @@ public sealed partial class MainViewModel
             DoublesHuman = _humanDice.Doubles,
             DoublesOpponent = _opponentDice.Doubles,
             HintsUsed = _hintsUsed,
+            PipHistory = _pipHistory.Count == 0 ? null : _pipHistory.Select(point => new GamePipPoint(point.Human, point.Opponent)).ToArray(),
         };
         var saved = _history.Append(record);
         if (!saved.IsSuccess)

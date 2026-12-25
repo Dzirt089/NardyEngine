@@ -69,4 +69,41 @@ public sealed class StatisticsRecordingTests
         Assert.True(second.ViewModel.HasStats);
         Assert.Equal("1", second.ViewModel.StatsWinsText);
     }
+
+    [Fact]
+    public void Запись_партии_хранит_историю_пипсов_и_заполняет_карточку_последней_партии()
+    {
+        var history = new MemoryGameHistoryStore();
+        var fixture = Fixture(history);
+        fixture.ViewModel.LoadPosition(LastCheckerPosition(), PlayerColor.White);
+        fixture.ViewModel.Roll();
+        fixture.ViewModel.PlayMove(fixture.ViewModel.Game.GetLegalMoves()[0]);
+
+        var record = Assert.Single(history.Load());
+        Assert.NotEmpty(record.PipHistory ?? Array.Empty<GamePipPoint>());
+        Assert.True(fixture.ViewModel.HasLastGame);
+        Assert.True(fixture.ViewModel.HasLastGamePips);
+        Assert.NotEmpty(fixture.ViewModel.LastGamePips);
+        Assert.Contains("Последняя партия", fixture.ViewModel.LastGameTitleText, StringComparison.Ordinal);
+        Assert.Equal("Победа", fixture.ViewModel.LastGameResultText);
+        Assert.Contains("вы выбросили", fixture.ViewModel.LastGameDiceText, StringComparison.Ordinal);
+        Assert.Single(fixture.ViewModel.StatsRecentRows);
+        Assert.NotEmpty(fixture.ViewModel.StatsWinRateTrend);
+        Assert.NotEmpty(fixture.ViewModel.StatsDiceSeries);
+    }
+
+    [Fact]
+    public void Средние_показатели_заполняются_после_партии()
+    {
+        var history = new MemoryGameHistoryStore();
+        var fixture = Fixture(history);
+        fixture.ViewModel.LoadPosition(LastCheckerPosition(), PlayerColor.White);
+        fixture.ViewModel.Roll();
+        fixture.ViewModel.PlayMove(fixture.ViewModel.Game.GetLegalMoves()[0]);
+
+        Assert.False(string.IsNullOrWhiteSpace(fixture.ViewModel.StatsAverageDurationText));
+        Assert.False(string.IsNullOrWhiteSpace(fixture.ViewModel.StatsAverageMovesText));
+        Assert.False(string.IsNullOrWhiteSpace(fixture.ViewModel.StatsAverageMistakesText));
+        Assert.False(string.IsNullOrWhiteSpace(fixture.ViewModel.StatsAverageHintsText));
+    }
 }

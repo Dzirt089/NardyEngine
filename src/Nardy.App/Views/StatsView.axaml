@@ -5,7 +5,7 @@
              x:Class="Nardy.App.Views.StatsView"
              x:DataType="vm:MainViewModel"
              Background="{DynamicResource AppWindowBackgroundBrush}">
-  <!-- Экран подробной статистики (спека 37): сводка, диаграммы по режимам/уровням/вариантам и последние партии. -->
+  <!-- Экран подробной статистики (спеки 37, 39): сводка, графики, средние показатели и последняя партия в стиле итога. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.menu-title">
       <Setter Property="FontSize" Value="28" />
@@ -128,8 +128,77 @@
                   <TextBlock Classes="menu-note" Text="Поражения" />
                 </StackPanel>
                 <TextBlock Classes="menu-note" Text="В партии с другом победа засчитывается Белым." />
+                <TextBlock Classes="menu-note" Text="{Binding StatsDetailsText}" />
               </StackPanel>
             </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="menu-card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="menu-section" Text="Динамика побед" />
+            <ctl:StatsTrendChart Height="150"
+                                 Points="{Binding StatsWinRateTrend}"
+                                 LineBrush="{DynamicResource AppAccentBrush}"
+                                 AxisBrush="{DynamicResource AppPanelBorderBrush}"
+                                 LabelBrush="{DynamicResource AppMutedTextBrush}"
+                                 AutomationProperties.Name="График накопительной доли побед" />
+            <TextBlock Classes="menu-note" Text="Накопительная доля побед по последним 20 партиям: 100 % — все победы, 0 % — все поражения." />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="menu-card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="menu-section" Text="Кубики: вы и соперник" />
+            <ctl:PipChart Height="130"
+                          Samples="{Binding StatsDiceSeries}"
+                          HumanBrush="{DynamicResource AppAccentBrush}"
+                          OpponentBrush="{DynamicResource AppMutedTextBrush}"
+                          AxisBrush="{DynamicResource AppPanelBorderBrush}"
+                          AutomationProperties.Name="График очков кубиков" />
+            <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border Width="14" Height="3" VerticalAlignment="Center" Background="{DynamicResource AppAccentBrush}" />
+                <TextBlock Text="вы" FontSize="12" Foreground="{DynamicResource AppMutedTextBrush}" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border Width="14" Height="3" VerticalAlignment="Center" Background="{DynamicResource AppMutedTextBrush}" />
+                <TextBlock Text="соперник" FontSize="12" Foreground="{DynamicResource AppMutedTextBrush}" />
+              </StackPanel>
+            </StackPanel>
+            <TextBlock Classes="menu-note" Text="Сумма очков на кубиках в последних партиях (в партии с другом — Белые и Чёрные)." />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="menu-card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="menu-section" Text="Средние показатели" />
+            <UniformGrid Columns="2" RowSpacing="8" ColumnSpacing="8">
+              <Border Classes="stat-tile">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="stat-value" Text="{Binding StatsAverageDurationText}" />
+                  <TextBlock Classes="stat-caption" Text="Время партии" />
+                </StackPanel>
+              </Border>
+              <Border Classes="stat-tile">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="stat-value" Text="{Binding StatsAverageMovesText}" />
+                  <TextBlock Classes="stat-caption" Text="Ходов за партию" />
+                </StackPanel>
+              </Border>
+              <Border Classes="stat-tile">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="stat-value" Text="{Binding StatsAverageMistakesText}" />
+                  <TextBlock Classes="stat-caption" Text="Ошибок и неточностей" />
+                </StackPanel>
+              </Border>
+              <Border Classes="stat-tile">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="stat-value" Text="{Binding StatsAverageHintsText}" />
+                  <TextBlock Classes="stat-caption" Text="Подсказок за партию" />
+                </StackPanel>
+              </Border>
+            </UniformGrid>
           </StackPanel>
         </Border>
 
@@ -180,13 +249,45 @@
                                     AxisBrush="{DynamicResource AppPanelBorderBrush}"
                                     AutomationProperties.Name="Последние партии" />
             <TextBlock Classes="menu-note" Text="Слева направо от старых к новым: высокий столбик — победа, низкий — поражение." />
+            <ItemsControl ItemsSource="{Binding StatsRecentRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,2"
+                             Foreground="{DynamicResource AppPrimaryTextBrush}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
         </Border>
 
-        <Border Classes="menu-card">
-          <StackPanel Spacing="6">
-            <TextBlock Classes="menu-section" Text="Подробнее" />
-            <TextBlock Classes="menu-note" Text="{Binding StatsDetailsText}" />
+        <Border Classes="menu-card" IsVisible="{Binding HasLastGame}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="menu-section" Text="{Binding LastGameTitleText}" />
+            <TextBlock Text="{Binding LastGameResultText}" FontSize="22" FontWeight="Bold"
+                       Foreground="{DynamicResource AppPrimaryTextBrush}" />
+            <TextBlock Classes="menu-note" Text="{Binding LastGameDetailsText}" />
+            <StackPanel Spacing="4" IsVisible="{Binding HasLastGamePips}">
+              <TextBlock Text="Пипсы по ходам" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppMutedTextBrush}" />
+              <ctl:PipChart Height="84"
+                            Samples="{Binding LastGamePips}"
+                            HumanBrush="{DynamicResource AppAccentBrush}"
+                            OpponentBrush="{DynamicResource AppMutedTextBrush}"
+                            AxisBrush="{DynamicResource AppPanelBorderBrush}"
+                            AutomationProperties.Name="График пипсов последней партии" />
+              <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Border Width="14" Height="3" VerticalAlignment="Center" Background="{DynamicResource AppAccentBrush}" />
+                  <TextBlock Text="{Binding LastGameLegendFirst}" FontSize="12" Foreground="{DynamicResource AppMutedTextBrush}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Border Width="14" Height="3" VerticalAlignment="Center" Background="{DynamicResource AppMutedTextBrush}" />
+                  <TextBlock Text="{Binding LastGameLegendSecond}" FontSize="12" Foreground="{DynamicResource AppMutedTextBrush}" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+            <TextBlock Classes="menu-note" Text="{Binding LastGameMentorText}" />
+            <TextBlock Classes="menu-note" Text="{Binding LastGameDiceText}" />
+            <TextBlock Classes="menu-note" Text="{Binding LastGameRollsText}" />
           </StackPanel>
         </Border>
       </StackPanel>

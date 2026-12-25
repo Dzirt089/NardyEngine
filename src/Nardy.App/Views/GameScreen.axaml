@@ -449,6 +449,9 @@
                       Classes="action" />
               <Button Content="Отмена хода" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}"
                       Classes="action undo" AutomationProperties.Name="Отмена хода" />
+              <Button Content="{Binding PendingMoveText}" Command="{Binding PendingMoveCommand}"
+                      IsVisible="{Binding HasPendingMove}" Classes="action"
+                      AutomationProperties.Name="{Binding PendingMoveText}" />
             </UniformGrid>
           </StackPanel>
         </Border>

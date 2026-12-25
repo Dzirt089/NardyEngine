@@ -499,6 +499,32 @@ public sealed class LayoutTests
     }
 
     [Fact]
+    public void Ход_на_свою_шашку_подтверждается_кнопкой_в_панели()
+    {
+        var view = ReadRepoFile(Screen);
+
+        Assert.All(
+            new[] { "PendingMoveText", "PendingMoveCommand", "HasPendingMove" },
+            token => Assert.Contains(token, view));
+    }
+
+    [Fact]
+    public void Экран_статистики_показывает_расширенные_графики_и_последнюю_партию()
+    {
+        var view = ReadRepoFile("src/Nardy.App/Views/StatsView.axaml");
+
+        Assert.All(
+            new[]
+            {
+                "StatsTrendChart", "StatsWinRateTrend", "PipChart", "StatsDiceSeries",
+                "HasLastGame", "LastGameResultText", "LastGamePips", "LastGameTitleText",
+                "StatsRecentRows", "StatsAverageDurationText", "StatsAverageMovesText",
+                "StatsAverageMistakesText", "StatsAverageHintsText",
+            },
+            token => Assert.Contains(token, view));
+    }
+
+    [Fact]
     public void Карточка_итога_предлагает_новую_партию_и_главную()
     {
         var view = ReadRepoFile(Screen);

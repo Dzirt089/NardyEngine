@@ -23,6 +23,11 @@ public static class GameModes
     };
 }
 
+/// <summary>Точка истории пипсов партии для графика последней партии в статистике (спека 39).</summary>
+/// <param name="Human">Пипсы человека (в партии с другом — Белых).</param>
+/// <param name="Opponent">Пипсы соперника (в партии с другом — Чёрных).</param>
+public sealed record GamePipPoint(int Human, int Opponent);
+
 /// <summary>Запись о сыгранной партии для истории и статистики (спека 19, 37).</summary>
 /// <param name="FinishedAt">Момент окончания (UTC, из <see cref="TimeProvider"/>).</param>
 /// <param name="Variant">Имя варианта (<see cref="NardyVariant"/>.Name) — ключ для подсчёта.</param>
@@ -80,4 +85,7 @@ public sealed record GameRecord(
 
     /// <summary>Сколько подсказок использовано.</summary>
     public int HintsUsed { get; init; }
+
+    /// <summary>История пипсов партии после каждого хода; <see langword="null"/> у старых записей и партий без точек.</summary>
+    public GamePipPoint[]? PipHistory { get; init; }
 }

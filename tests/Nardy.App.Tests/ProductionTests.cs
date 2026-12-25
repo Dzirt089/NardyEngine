@@ -25,7 +25,7 @@ public sealed class ProductionTests
     [Fact]
     public void Версия_приложения_берётся_из_сборки()
     {
-        Assert.Equal("Версия 0.2.3", AppVersion.Display);
+        Assert.Equal("Версия 0.2.4", AppVersion.Display);
     }
 
     [Fact]
@@ -274,7 +274,7 @@ public sealed class ProductionTests
         Assert.All(
             new[]
             {
-                "<VersionPrefix>0.2.3</VersionPrefix>", ">0.2.3</ApplicationDisplayVersion>", ">2</ApplicationVersion>",
+                "<VersionPrefix>0.2.4</VersionPrefix>", ">0.2.4</ApplicationDisplayVersion>", ">2</ApplicationVersion>",
             },
             token => Assert.Contains(token, props + project));
         // В манифесте версии не заданы: их подставляет сборка из ApplicationVersion/ApplicationDisplayVersion,
