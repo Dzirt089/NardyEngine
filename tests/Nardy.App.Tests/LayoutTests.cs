@@ -76,28 +76,44 @@ public sealed class LayoutTests
     }
 
     [Fact]
-    public void Главный_экран_предлагает_шесть_пунктов()
+    public void Главный_экран_предлагает_семь_пунктов()
     {
         var home = ReadRepoFile(Home);
 
         Assert.All(
             new[]
             {
-                "Короткие нарды с ИИ", "Длинные нарды с ИИ", "Обучение нардам", "Партия с другом", "Меню", "О программе",
-                "OpenShortAiCommand", "OpenLongAiCommand", "OpenTutorialCommand", "OpenFriendGameCommand", "OpenMenuCommand", "OpenAboutCommand",
+                "Короткие нарды с ИИ", "Длинные нарды с ИИ", "Обучение нардам", "Партия с другом", "Статистика", "Меню", "О программе",
+                "OpenShortAiCommand", "OpenLongAiCommand", "OpenTutorialCommand", "OpenFriendGameCommand", "OpenStatsCommand", "OpenMenuCommand", "OpenAboutCommand",
             },
             token => Assert.Contains(token, home));
-        Assert.Equal(6, Regex.Matches(home, "AutomationProperties\\.Name=\"[^\"]+\"").Count);
+        Assert.Equal(7, Regex.Matches(home, "AutomationProperties\\.Name=\"[^\"]+\"").Count);
     }
 
     [Fact]
-    public void Меню_показывает_настройки_статистику_и_выход()
+    public void Главное_окно_раскладывает_карточки_в_гармоничную_сетку()
+    {
+        var home = ReadRepoFile(Home);
+
+        Assert.All(
+            new[]
+            {
+                "x:Name=\"StatsCard\"", "<WrapPanel", "Property=\"Width\" Value=\"282\"", "Classes=\"home-card mode\"",
+                "Игра и обучение", "Приложение",
+            },
+            token => Assert.Contains(token, home));
+    }
+
+    [Fact]
+    public void Меню_показывает_настройки_и_выход()
     {
         var menu = ReadRepoFile(Menu);
 
         Assert.All(
-            new[] { "SettingsSheet", "OpenStatsCommand", "ExitCommand", "GoBackCommand", "Статистика", "CanExit" },
+            new[] { "SettingsSheet", "ExitCommand", "GoBackCommand", "CanExit" },
             token => Assert.Contains(token, menu));
+        Assert.DoesNotContain("OpenStatsCommand", menu);
+        Assert.DoesNotContain("Статистика", menu);
         Assert.DoesNotContain("OpenAboutCommand", menu);
         Assert.DoesNotContain("О программе", menu);
         Assert.All(

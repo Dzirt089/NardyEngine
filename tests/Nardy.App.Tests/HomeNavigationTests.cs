@@ -80,17 +80,16 @@ public sealed class HomeNavigationTests
     }
 
     [Fact]
-    public void Статистика_открывается_из_меню_и_назад_возвращает_в_меню()
+    public void Статистика_открывается_с_главного_и_назад_возвращает_на_главный()
     {
         var viewModel = Model();
         viewModel.OpenHomeCommand.Execute(null);
-        viewModel.OpenMenuCommand.Execute(null);
 
         viewModel.OpenStatsCommand.Execute(null);
-        var opened = viewModel.IsStatsOpen && !viewModel.IsMenuOpen;
+        var opened = viewModel.IsStatsOpen && !viewModel.IsHomeOpen;
         var back = viewModel.GoBack();
 
-        Assert.True(opened && back && viewModel.IsMenuOpen && !viewModel.IsStatsOpen);
+        Assert.True(opened && back && viewModel.IsHomeOpen && !viewModel.IsStatsOpen);
     }
 
     [Fact]

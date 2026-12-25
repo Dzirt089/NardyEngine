@@ -5,7 +5,7 @@
              x:Class="Nardy.App.Views.MenuView"
              x:DataType="vm:MainViewModel"
              Background="{DynamicResource AppWindowBackgroundBrush}">
-  <!-- Меню приложения (спека 24, 37): возврат на главную, настройки, статистика и выход. -->
+  <!-- Меню приложения (спеки 24, 37, 43): возврат на главную, настройки и выход; статистика — на главном экране. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.menu-title">
       <Setter Property="FontSize" Value="28" />
@@ -81,9 +81,6 @@
 
       <!-- Настройки те же, что в шторке арены; кнопка «Новая партия» там скрыта вне арены. -->
       <local:SettingsSheet />
-
-      <Button Content="Статистика" Command="{Binding OpenStatsCommand}" Classes="menu-action"
-              AutomationProperties.Name="Статистика" />
 
       <Button Content="Выход" Command="{Binding ExitCommand}" IsVisible="{Binding CanExit}" Classes="menu-action"
               AutomationProperties.Name="Выход" />

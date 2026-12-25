@@ -11,7 +11,7 @@
     <ApplicationId>ru.nardyengine.app</ApplicationId>
     <!-- Версию передаёт CI (Release workflow): -p:ApplicationVersion/-p:ApplicationDisplayVersion. -->
     <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">2</ApplicationVersion>
-    <ApplicationDisplayVersion Condition="'$(ApplicationDisplayVersion)' == ''">0.2.6</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion Condition="'$(ApplicationDisplayVersion)' == ''">0.2.7</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- Только ARM: все целевые устройства (телефоны и планшеты) на ARM; x86 лишь раздувал APK (D-026). -->
