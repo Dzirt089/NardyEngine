@@ -510,6 +510,18 @@ public sealed class LayoutTests
     }
 
     [Fact]
+    public void Диаграмма_статистики_обрезает_длинные_подписи_и_не_накладывает_их_на_полосы()
+    {
+        var chart = ReadRepoFile("src/Nardy.App/Controls/StatsBarChart.cs");
+        var view = ReadRepoFile("src/Nardy.App/Views/StatsView.axaml");
+
+        Assert.All(
+            new[] { "MaxTextWidth", "MaxLineCount = 1", "TextTrimming.CharacterEllipsis", "Math.Clamp(width * 0.45, 80, 200)" },
+            token => Assert.Contains(token, chart));
+        Assert.Contains("Height=\"220\"", view);
+    }
+
+    [Fact]
     public void Экран_статистики_показывает_расширенные_графики_и_последнюю_партию()
     {
         var view = ReadRepoFile("src/Nardy.App/Views/StatsView.axaml");

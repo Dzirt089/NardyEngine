@@ -82,7 +82,8 @@ public sealed class StatsBarChart : Control
         }
 
         var rowHeight = height / items.Count;
-        var labelWidth = Math.Min(140, width * 0.36);
+        // Спека 42: подписи уровней длинные — колонка шире, а текст обрезается многоточием и не заходит на полосу.
+        var labelWidth = Math.Clamp(width * 0.45, 80, 200);
         var barX = Inset + labelWidth + 6;
         var barWidth = Math.Max(12, width - labelWidth - ValueWidth - 14);
         var maxGames = Math.Max(1, items.Max(item => item.Games));
@@ -91,7 +92,12 @@ public sealed class StatsBarChart : Control
         {
             var item = items[index];
             var centerY = Inset + (index * rowHeight) + (rowHeight / 2);
-            var label = new FormattedText(item.Label, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, LabelFontSize, labelBrush);
+            var label = new FormattedText(item.Label, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, LabelFontSize, labelBrush)
+            {
+                MaxTextWidth = Math.Max(1, labelWidth - 8),
+                MaxLineCount = 1,
+                Trimming = TextTrimming.CharacterEllipsis,
+            };
             context.DrawText(label, new Point(Inset, centerY - (label.Height / 2)));
 
             var totalWidth = barWidth * item.Games / maxGames;

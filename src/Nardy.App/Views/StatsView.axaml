@@ -218,7 +218,7 @@
         <Border Classes="menu-card" IsVisible="{Binding HasStatsLevels}">
           <StackPanel Spacing="8">
             <TextBlock Classes="menu-section" Text="Против уровней ИИ" />
-            <ctl:StatsBarChart Height="180"
+            <ctl:StatsBarChart Height="220"
                                Items="{Binding StatsLevelItems}"
                                WinsBrush="{DynamicResource AppAccentBrush}"
                                LossesBrush="{DynamicResource AppMutedTextBrush}"

@@ -3,7 +3,7 @@
   <!-- Версия продукта (спека 22, §3; этапы 29, 35): единый источник для сборки Nardy.App и AppVersion.
        Релизный workflow передаёт версию через -p:Version — следующий стабильный патч от последнего тега vX.Y.Z. -->
   <PropertyGroup>
-    <VersionPrefix>0.2.5</VersionPrefix>
+    <VersionPrefix>0.2.6</VersionPrefix>
   </PropertyGroup>
 
 </Project>
