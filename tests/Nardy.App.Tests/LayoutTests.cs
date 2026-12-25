@@ -499,13 +499,14 @@ public sealed class LayoutTests
     }
 
     [Fact]
-    public void Ход_на_свою_шашку_подтверждается_кнопкой_в_панели()
+    public void Панель_действий_не_показывает_подтверждение_выбора()
     {
         var view = ReadRepoFile(Screen);
 
         Assert.All(
-            new[] { "PendingMoveText", "PendingMoveCommand", "HasPendingMove" },
+            new[] { "HintCommand", "PassCommand", "UndoCommand" },
             token => Assert.Contains(token, view));
+        Assert.DoesNotContain("PendingMove", view);
     }
 
     [Fact]

@@ -13,3 +13,4 @@
 
 **Результаты (25.12.2026).** `MainViewModel.cs` — `_pendingRoute`, `HasPendingMove`, `PendingMoveText`, `PendingMoveCommand`, `ConfirmPendingMove`, сброс в `ClearSelection`, уведомления в `RaiseCommandStates`; `GameScreen.axaml` — кнопка подтверждения в панели действий. Тесты `SelectionSafetyTests` — 5 новых сценариев (подтверждение, сброс при другом выборе, партия с другом), `LayoutTests` — новый тест. Сборка 0 ошибок/0 предупреждений; `Nardy.Tests` — 553 пройдено, 6 пропущено; `Nardy.App.Tests` — 777/777; `SMOKE: OK`; `RENDER` 1100×660; «ПРОВЕРКА ПРОЙДЕНА».
 - Релиз 25.12.2026 (совместно с этапом 39): `v0.2.4`, коммит `0953cd2`; CI `51837690300` — success, Release `51837690205` — success; APK `versionName 0.2.4` / `versionCode 33`; подробности — в спеке этапа 39.
+- **Отменено этапом 41:** подтверждение убрано по просьбе владельца, возвращено стандартное поведение выбора шашки (тап по цели сразу делает ход).
