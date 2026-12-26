@@ -230,8 +230,7 @@ public sealed class MentorTests
         fixture.ViewModel.SelectedLevel = fixture.ViewModel.Levels[0];
         fixture.ViewModel.NewGame();
         fixture.ViewModel.Roll();
-        await fixture.Dispatcher.WaitForPostAsync(Wait);
-        fixture.Dispatcher.RunAll();
+        await fixture.ViewModel.HintWarmupTaskForTests;
         var callsBeforeHint = evaluator.Calls;
 
         fixture.ViewModel.ShowHint();

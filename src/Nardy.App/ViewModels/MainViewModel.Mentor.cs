@@ -15,10 +15,8 @@ public sealed partial class MainViewModel
     private IReadOnlyList<Move> _hintMoves = Array.Empty<Move>();
     private CancellationTokenSource? _hintWarmCancellation;
     private MentorHintKey? _hintWarmKey;
-    private MentorHintKey? _hintCacheKey;
     private MentorHintKey? _hintPendingKey;
-    private IReadOnlyList<Move> _hintCacheMoves = Array.Empty<Move>();
-    private bool _hintCacheValid;
+    private Task<MentorHintOutcome>? _hintWarmTask;
     private DelegateCommand? _hintCommand;
     private bool _hintPending;
     private string? _reviewText;
@@ -30,6 +28,9 @@ public sealed partial class MainViewModel
     private Task<TurnReview?> _pendingReview = NoReview;
 
     private static Task<TurnReview?> NoReview { get; } = Task.FromResult<TurnReview?>(null);
+
+    /// <summary>Фоновая задача предрасчёта подсказки для проверки в тестах.</summary>
+    internal Task HintWarmupTaskForTests => _hintWarmTask ?? Task.CompletedTask;
 
     /// <summary>Показать лучший вариант оставшейся части хода.</summary>
     public DelegateCommand HintCommand => _hintCommand ??= new DelegateCommand(_ => ShowHint(), _ => CanHint);
@@ -82,13 +83,13 @@ public sealed partial class MainViewModel
         }
 
         var key = BuildHintKey();
-        if (_hintCacheValid && _hintCacheKey == key && _hintCacheMoves.Count > 0)
+        if (TryGetPreparedHint(key, out var prepared))
         {
             _hintsUsed++;
             _hintPending = false;
             _hintPendingKey = null;
-            _hintMoves = _hintCacheMoves;
-            StatusText = $"{HintPrefix} {FormatMoves(_hintMoves)}.";
+            _hintMoves = prepared;
+            StatusText = $"{HintPrefix} {FormatMoves(prepared)}.";
             Refresh();
             return;
         }
@@ -98,12 +99,14 @@ public sealed partial class MainViewModel
         _hintPendingKey = key;
         RefreshMentor();
 
-        if (_hintWarmKey == key && _hintWarmCancellation is { IsCancellationRequested: false })
+        if (_hintWarmKey == key && _hintWarmTask is { IsCompleted: false } running)
         {
+            ObserveHintTask(key, running);
             return;
         }
 
-        StartHintComputation(key);
+        var task = StartHintComputation(key);
+        ObserveHintTask(key, task);
     }
 
     /// <summary>Запускает фоновый предрасчёт подсказки для только что изменившегося состояния хода.</summary>
@@ -130,20 +133,23 @@ public sealed partial class MainViewModel
             RefreshMentor();
         }
 
-        if (_hintCacheValid && _hintCacheKey == key)
+        if (_hintWarmKey == key && _hintWarmTask is { } existing)
         {
-            return;
-        }
+            if (!existing.IsCompleted)
+            {
+                return;
+            }
 
-        if (_hintWarmKey == key && _hintWarmCancellation is { IsCancellationRequested: false })
-        {
-            return;
+            if (existing.IsCompletedSuccessfully && existing.Result.Succeeded && existing.Result.Moves.Count > 0)
+            {
+                return;
+            }
         }
 
         StartHintComputation(key);
     }
 
-    private void StartHintComputation(MentorHintKey key)
+    private Task<MentorHintOutcome> StartHintComputation(MentorHintKey key)
     {
         ResetHintWarmup();
         _hintWarmKey = key;
@@ -159,62 +165,91 @@ public sealed partial class MainViewModel
         var prior = _mentorWork;
 
         // Тяжёлый поиск — вне UI-потока; оценщик вызывается последовательно за предыдущей работой Наставника.
-        _mentorWork = Task.Run(async () =>
+        var task = Task.Run(async () =>
         {
-            await prior.ConfigureAwait(false);
             IReadOnlyList<Move> moves = Array.Empty<Move>();
             var succeeded = false;
             try
             {
+                await prior.ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 moves = MentorSearch.BestTurn(rules, board, player, dice, evaluators, random, token);
                 succeeded = true;
             }
             catch (OperationCanceledException)
             {
-                return;
+                return MentorHintOutcome.Failed;
             }
             catch (Exception ex)
             {
                 MainViewModelLog.MentorFailed(_logger, ex);
             }
 
-            _dispatcher.Post(() => ApplyWarmHint(key, moves, succeeded));
+            return new MentorHintOutcome(moves, succeeded);
         });
+        _hintWarmTask = task;
+        _mentorWork = task;
+        return task;
     }
 
-    private void ApplyWarmHint(MentorHintKey key, IReadOnlyList<Move> moves, bool succeeded)
+    private bool TryGetPreparedHint(MentorHintKey key, out IReadOnlyList<Move> moves)
+    {
+        moves = Array.Empty<Move>();
+        if (_hintWarmKey != key || _hintWarmTask is not { IsCompletedSuccessfully: true } task)
+        {
+            return false;
+        }
+
+        var outcome = task.Result;
+        if (!outcome.Succeeded || outcome.Moves.Count == 0)
+        {
+            return false;
+        }
+
+        moves = outcome.Moves;
+        return true;
+    }
+
+    private void ObserveHintTask(MentorHintKey key, Task<MentorHintOutcome> task)
+    {
+        var token = _hintWarmCancellation?.Token ?? CancellationToken.None;
+        _ = task.ContinueWith(
+            completed =>
+            {
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                var outcome = completed.Status == TaskStatus.RanToCompletion ? completed.Result : MentorHintOutcome.Failed;
+                _dispatcher.Post(() => ApplyHintOutcome(key, outcome));
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
+    private void ApplyHintOutcome(MentorHintKey key, MentorHintOutcome outcome)
     {
         if (key.Version != _gameVersion || !CanPrepareHint || BuildHintKey() != key)
         {
             return;
         }
 
-        if (_hintWarmKey == key)
+        if (!_hintPending || _hintPendingKey != key)
         {
-            _hintWarmCancellation = null;
-            _hintWarmKey = null;
+            return;
         }
 
-        if (succeeded && moves.Count > 0)
+        _hintPending = false;
+        _hintPendingKey = null;
+        if (outcome.Succeeded && outcome.Moves.Count > 0)
         {
-            _hintCacheKey = key;
-            _hintCacheMoves = moves;
-            _hintCacheValid = true;
+            _hintMoves = outcome.Moves;
+            StatusText = $"{HintPrefix} {FormatMoves(outcome.Moves)}.";
         }
 
-        if (_hintPending && _hintPendingKey == key)
-        {
-            _hintPending = false;
-            _hintPendingKey = null;
-            if (succeeded && moves.Count > 0)
-            {
-                _hintMoves = moves;
-                StatusText = $"{HintPrefix} {FormatMoves(moves)}.";
-            }
-
-            Refresh();
-        }
+        Refresh();
     }
 
     private MentorHintKey BuildHintKey() => new(
@@ -228,9 +263,7 @@ public sealed partial class MainViewModel
         _hintWarmCancellation?.Cancel();
         _hintWarmCancellation = null;
         _hintWarmKey = null;
-        _hintCacheValid = false;
-        _hintCacheKey = null;
-        _hintCacheMoves = Array.Empty<Move>();
+        _hintWarmTask = null;
     }
 
     private void CancelPreparedHint(bool clearPending)
@@ -341,6 +374,11 @@ public sealed partial class MainViewModel
     private static string FormatMoves(IReadOnlyList<Move> moves) => string.Join(", ", moves);
 
     private readonly record struct MentorHintKey(int Version, Board Board, string Dice, int PlayerId);
+
+    private sealed record MentorHintOutcome(IReadOnlyList<Move> Moves, bool Succeeded)
+    {
+        public static MentorHintOutcome Failed { get; } = new(Array.Empty<Move>(), false);
+    }
 
     private static string WithoutTurnHint(string status)
     {
