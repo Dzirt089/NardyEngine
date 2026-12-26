@@ -464,6 +464,9 @@
                      Foreground="{DynamicResource AppMutedTextBrush}" />
           <TextBlock Text="{Binding MentorSummaryText}" FontSize="14" TextWrapping="Wrap" TextAlignment="Center"
                      Foreground="{DynamicResource AppMutedTextBrush}" />
+          <TextBlock Text="Ведущий может начать новую партию в этой же комнате." FontSize="13" TextWrapping="Wrap"
+                     TextAlignment="Center" IsVisible="{Binding IsNetworkGuest}"
+                     Foreground="{DynamicResource AppMutedTextBrush}" />
           <!-- Итоги (спека 19): пипсы по ходам и удача кубиков. -->
           <StackPanel Spacing="4">
             <TextBlock Text="Пипсы по ходам" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppMutedTextBrush}" />
@@ -484,7 +487,7 @@
                        Foreground="{DynamicResource AppMutedTextBrush}" />
           </StackPanel>
           <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-            <Button Content="Новая партия" Command="{Binding NewGameCommand}" IsVisible="{Binding !IsNetworkGame}" Classes="action primary" />
+            <Button Content="Новая партия" Command="{Binding NewGameCommand}" IsVisible="{Binding CanStartNewGame}" Classes="action primary" />
             <Button Grid.Column="1" Content="На главную" Command="{Binding OpenHomeCommand}" Classes="action" />
           </Grid>
         </StackPanel>

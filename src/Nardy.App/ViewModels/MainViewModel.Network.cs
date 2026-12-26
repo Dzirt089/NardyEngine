@@ -73,6 +73,7 @@ public sealed partial class MainViewModel
         _turnSteps.Clear();
         _lastMovePoints.Clear();
         _lastMoveArrows.Clear();
+        _plannedAiArrows = Array.Empty<HintArrow>();
         ResetMoveLog();
         _lastMover = null;
         _movesPlayed = 0;
@@ -131,6 +132,13 @@ public sealed partial class MainViewModel
         _selector = null;
         Refresh();
         RefreshNetworkGameState();
+    }
+
+    /// <summary>Запускает следующую партию в уже открытой комнате и отправляет её состояние гостю.</summary>
+    private void StartNetworkRematch()
+    {
+        PrepareNetworkHostGame();
+        BroadcastNetworkState();
     }
 
     private bool StartNetworkGuest(NetworkGameSnapshot snapshot)
@@ -332,7 +340,15 @@ public sealed partial class MainViewModel
             return false;
         }
 
+        var startsNewGame = _game.Status.IsFinished && !restored.Value.Status.IsFinished;
         _game = restored.Value;
+        if (startsNewGame)
+        {
+            _gameVersion++;
+            _gameStartedAt = _time.GetUtcNow();
+            ResetProgress();
+        }
+
         _turnActor = NetworkGameSnapshot.ParsePlayer(string.IsNullOrWhiteSpace(snapshot.TurnActor) ? snapshot.CurrentPlayer : snapshot.TurnActor).Value;
         _networkRole = NetworkRole.Guest;
         _human = PlayerColor.Black;

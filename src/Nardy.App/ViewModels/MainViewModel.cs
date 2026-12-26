@@ -510,12 +510,25 @@ public sealed partial class MainViewModel : ViewModelBase
                 && _turnActor == _human && _game.CurrentPlayer == _human && _game.Dice is not null
             : _game.CurrentPlayer == _human;
 
-    /// <summary>Начинает новую партию с выбранными вариантом, уровнем и цветом; если человек играет Чёрными, ИИ ходит первым.</summary>
+    /// <summary>
+    /// Начинает новую партию с выбранными вариантом, уровнем и цветом; если человек играет Чёрными, ИИ ходит первым.
+    /// В Wi-Fi-комнате ведущий после окончания партии запускает следующую в той же комнате, не разрывая соединение.
+    /// </summary>
     public void NewGame()
     {
         if (IsNetworkGame)
         {
-            StatusText = "В сетевой партии новая партия создаётся через экран «Игра по Wi-Fi».";
+            if (IsNetworkHost && IsGameOver && !_networkDisconnected)
+            {
+                StartNetworkRematch();
+                return;
+            }
+
+            StatusText = IsNetworkGuest
+                ? "Новую партию в комнате начинает ведущий."
+                : IsNetworkHost && _networkDisconnected
+                    ? NetworkDisconnectedText
+                    : "Новая партия доступна после окончания текущей.";
             Refresh();
             return;
         }

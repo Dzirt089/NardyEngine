@@ -55,7 +55,13 @@ public sealed partial class MainViewModel
     public DelegateCommand PrimaryActionCommand => _primaryActionCommand ??= new DelegateCommand(_ => RunPrimaryAction(), _ => HasPrimaryAction);
 
     /// <summary>Главная кнопка сейчас нужна: можно бросить кубики, подтвердить ход или партия окончена.</summary>
-    public bool HasPrimaryAction => IsGameOver || CanEndTurn || CanRoll;
+    public bool HasPrimaryAction => (IsGameOver && CanStartNewGame) || CanEndTurn || CanRoll;
+
+    /// <summary>
+    /// Можно запустить новую партию из текущего экрана: в локальных режимах всегда, в сетевой партии — только
+    /// ведущему при живом соединении (гость ждёт новую партию от ведущего).
+    /// </summary>
+    public bool CanStartNewGame => !IsNetworkGame || (IsNetworkHost && !_networkDisconnected);
 
     /// <summary>Текст главной кнопки.</summary>
     public string PrimaryActionText => IsGameOver ? NewGameActionText : CanEndTurn ? EndTurnActionText : RollActionText;
@@ -143,6 +149,7 @@ public sealed partial class MainViewModel
         _continueCommand?.RaiseCanExecuteChanged();
         _primaryActionCommand?.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(CanContinue));
+        OnPropertyChanged(nameof(CanStartNewGame));
         OnPropertyChanged(nameof(HasPrimaryAction));
         OnPropertyChanged(nameof(PrimaryActionText));
         OnPropertyChanged(nameof(HumanPlateTitle));

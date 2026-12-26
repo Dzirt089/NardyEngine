@@ -399,4 +399,82 @@ public sealed class NetworkGameTests
         Assert.Equal(before, pair.Guest.ViewModel.Game.Board);
         Assert.Equal(before, pair.Host.ViewModel.Game.Board);
     }
+
+    private static Board LastCheckerPosition() =>
+        Board.CreateEmpty()
+            .WithHome(PlayerColor.White, 14)
+            .WithPoint(Point.FromNumber(1), PlayerColor.White, 1)
+            .WithPoint(Point.FromNumber(13), PlayerColor.Black, 15);
+
+    private static async Task FinishHostGameAsync(Pair pair)
+    {
+        pair.Host.ViewModel.LoadPosition(LastCheckerPosition(), PlayerColor.White, Dice.Of(1, 2));
+        var result = pair.Host.ViewModel.PlayMove(pair.Host.ViewModel.Game.GetLegalMoves()[0]);
+        Assert.True(result.IsSuccess, result.Error);
+        await Pump(pair.Host, pair.Guest);
+    }
+
+    [Fact]
+    public async Task Ведущий_запускает_новую_партию_в_той_же_комнате()
+    {
+        var pair = await SetupAsync();
+        await FinishHostGameAsync(pair);
+        Assert.True(pair.Host.ViewModel.IsGameOver && pair.Guest.ViewModel.IsGameOver);
+
+        pair.Host.ViewModel.NewGame();
+        await Pump(pair.Host, pair.Guest);
+
+        Assert.False(pair.Host.ViewModel.IsGameOver);
+        Assert.True(pair.Host.ViewModel.IsNetworkHost);
+        Assert.True(pair.HostService.IsHosting);
+        Assert.Equal(0, pair.HostService.LeaveCalls);
+        Assert.Equal(new ShortRules().CreateInitialBoard(), pair.Host.ViewModel.Game.Board);
+        Assert.False(pair.Guest.ViewModel.IsGameOver);
+        Assert.True(pair.Guest.ViewModel.IsNetworkGuest);
+        Assert.Equal(pair.Host.ViewModel.Game.Board, pair.Guest.ViewModel.Game.Board);
+        Assert.Equal(pair.Host.ViewModel.Game.CurrentPlayer, pair.Guest.ViewModel.Game.CurrentPlayer);
+        Assert.Equal(pair.Host.ViewModel.Game.Dice, pair.Guest.ViewModel.Game.Dice);
+        Assert.Equal(0, pair.GuestService.LeaveCalls);
+        Assert.Single(pair.Guest.ViewModel.PipHistory);
+    }
+
+    [Fact]
+    public async Task После_окончания_партии_новую_может_запустить_только_ведущий()
+    {
+        var pair = await SetupAsync();
+        await FinishHostGameAsync(pair);
+
+        Assert.True(pair.Host.ViewModel.CanStartNewGame);
+        Assert.False(pair.Guest.ViewModel.CanStartNewGame);
+        Assert.True(pair.Host.ViewModel.HasPrimaryAction);
+        Assert.False(pair.Guest.ViewModel.HasPrimaryAction);
+
+        pair.Guest.ViewModel.NewGame();
+        await Pump(pair.Host, pair.Guest);
+
+        Assert.True(pair.Guest.ViewModel.IsGameOver);
+        Assert.Equal("Новую партию в комнате начинает ведущий.", pair.Guest.ViewModel.StatusText);
+    }
+
+    [Fact]
+    public async Task Гость_видит_ожидание_новой_партии_и_кнопку_новой_партии_у_ведущего()
+    {
+        var pair = await SetupAsync();
+        await FinishHostGameAsync(pair);
+
+        Assert.False(pair.Guest.ViewModel.IsNetworkHost);
+        Assert.Contains("CanStartNewGame", File.ReadAllText(Path.Combine(RepoRoot(), "src", "Nardy.App", "Views", "GameScreen.axaml")));
+        Assert.Contains("Ведущий может начать новую партию", File.ReadAllText(Path.Combine(RepoRoot(), "src", "Nardy.App", "Views", "GameScreen.axaml")));
+    }
+
+    private static string RepoRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "NardyEngine.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new InvalidOperationException("Не найден корень репозитория.");
+    }
 }
