@@ -562,6 +562,7 @@ public sealed partial class MainViewModel : ViewModelBase
             return;
         }
 
+        CancelPreparedHint(clearPending: true);
         if (IsNetworkGuest)
         {
             _networkRequestPending = true;
@@ -638,6 +639,7 @@ public sealed partial class MainViewModel : ViewModelBase
             ? "Ходов нет: нажмите «Пропустить ход»."
             : "Выберите шашку.";
         Refresh();
+        StartHintWarmup();
     }
 
     /// <summary>Пропускает ход, если легальных ходов нет.</summary>
@@ -672,6 +674,7 @@ public sealed partial class MainViewModel : ViewModelBase
 
         StatusText = "Шаг отменён: выберите шашку.";
         Refresh();
+        StartHintWarmup();
         if (IsNetworkHost)
         {
             BroadcastNetworkState();
@@ -853,6 +856,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
 
         Refresh();
+        StartHintWarmup();
         if (IsNetworkHost)
         {
             BroadcastNetworkState();
@@ -956,6 +960,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _turnStart = new TurnStart(_game.Board, dice, Array.Empty<int>(), Array.Empty<HintArrow>(), null, 0, 0, 0, mover);
         StatusText = "Выберите шашку.";
         Refresh();
+        StartHintWarmup();
     }
 
     private static LevelOption FindOption(IReadOnlyList<LevelOption> options, DifficultyLevel level) =>
@@ -1181,6 +1186,7 @@ public sealed partial class MainViewModel : ViewModelBase
             return;
         }
 
+        CancelPreparedHint(clearPending: true);
         _plannedAiArrows = Array.Empty<HintArrow>();
         var roll = preset is { } presetDice ? _game.Roll(presetDice) : _game.Roll(_diceRandom);
         if (roll.IsSuccess)

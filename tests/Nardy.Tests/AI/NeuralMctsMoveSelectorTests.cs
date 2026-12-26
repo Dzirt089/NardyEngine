@@ -174,4 +174,15 @@ public sealed class NeuralMctsMoveSelectorTests
         var legal = Pos.Rules().MoveGenerator.GenerateLegalMoves(board, Pos.White, TwoDice);
         Assert.Contains(move, legal);
     }
+
+    [Fact]
+    public void Отменённый_поиск_прерывается_до_выбора_шага()
+    {
+        var selector = Create(1, 40, 2);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        Assert.Throws<OperationCanceledException>(
+            () => selector.SelectMove(Fixtures.Start(), TwoDice, Pos.White, cancellation.Token));
+    }
 }

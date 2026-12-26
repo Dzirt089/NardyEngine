@@ -217,4 +217,41 @@ public sealed class MentorTests
     {
         Assert.DoesNotContain("Выберите шашку", RolledFixture().ViewModel.ActionNoteText);
     }
+
+    [Fact]
+    public async Task Подсказка_после_броска_берётся_из_фонового_расчёта()
+    {
+        var evaluator = new CountingEvaluator();
+        var provider = new EvaluatorProvider(new Dictionary<NardyVariant, IPositionEvaluator>
+        {
+            [NardyVariant.Short] = evaluator,
+        });
+        var fixture = new ViewModelFixture(ViewModelFixture.SeedWithoutDouble, provider);
+        fixture.ViewModel.SelectedLevel = fixture.ViewModel.Levels[0];
+        fixture.ViewModel.NewGame();
+        fixture.ViewModel.Roll();
+        await fixture.Dispatcher.WaitForPostAsync(Wait);
+        fixture.Dispatcher.RunAll();
+        var callsBeforeHint = evaluator.Calls;
+
+        fixture.ViewModel.ShowHint();
+
+        Assert.NotEmpty(fixture.ViewModel.Board.HintArrows);
+        Assert.Equal(callsBeforeHint, evaluator.Calls);
+    }
+
+    private sealed class CountingEvaluator : IPositionEvaluator
+    {
+        private int _calls;
+
+        public bool IsReady => true;
+
+        public int Calls => Volatile.Read(ref _calls);
+
+        public float Evaluate(Board board, PlayerColor player)
+        {
+            Interlocked.Increment(ref _calls);
+            return 0f;
+        }
+    }
 }

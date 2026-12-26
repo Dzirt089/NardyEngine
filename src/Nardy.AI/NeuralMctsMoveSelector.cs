@@ -5,7 +5,7 @@ namespace Nardy.AI;
 /// с оценкой листьев только через <see cref="IPositionEvaluator"/>; эвристика как запасной вариант запрещена.
 /// Корень — легальные первые шаги; при глубине 1 перебираются все оптимальные продолжения своего хода,
 /// при глубине больше 1 — ожидание ответа соперника по всем 21 исходам броска и его лучший ход, затем лист.
-/// Бюджет — максимальное число вызовов сети за один <see cref="SelectMove"/> (backend.md §7: без времени).
+/// Бюджет — максимальное число вызовов сети за один выбор шага (backend.md §7: без времени).
 /// Случайность используется только для выбора между равными по оценке ходами через переданный <see cref="Random"/>.
 /// Селектор знает только порт <see cref="IPositionEvaluator"/>, ONNX ему неизвестен (AGENTS_NARDY.md §5).
 /// </summary>
@@ -88,11 +88,16 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
     }
 
     /// <inheritdoc />
-    public Move SelectMove(Board board, IReadOnlyList<int> remainingDice, PlayerColor player)
+    public Move SelectMove(Board board, IReadOnlyList<int> remainingDice, PlayerColor player) =>
+        SelectMove(board, remainingDice, player, CancellationToken.None);
+
+    /// <inheritdoc />
+    public Move SelectMove(Board board, IReadOnlyList<int> remainingDice, PlayerColor player, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(remainingDice);
         ArgumentNullException.ThrowIfNull(player);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var moves = _rules.MoveGenerator.GenerateLegalMoves(board, player, remainingDice);
         if (moves.Count == 0)
@@ -111,7 +116,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
             return moves[_random.Next(moves.Count)];
         }
 
-        var context = new SearchContext(_playoutBudget);
+        var context = new SearchContext(_playoutBudget, cancellationToken);
         var candidates = OrderRootMoves(board, moves, player, context);
         if (candidates.Count == 0)
         {
@@ -146,6 +151,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
         var scored = new List<RootCandidate>(moves.Count);
         for (var index = 0; index < moves.Count; index++)
         {
+            context.ThrowIfCancellationRequested();
             var move = moves[index];
             var after = board.ApplyMove(move, player);
             float value;
@@ -183,6 +189,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
         var seen = new HashSet<Board>();
         foreach (var candidate in allowed)
         {
+            context.ThrowIfCancellationRequested();
             var after = board.ApplyMove(candidate.Move, player);
             if (_rules.HasWon(after, player))
             {
@@ -219,6 +226,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
         var scored = new List<MoveScore>(endpoints.Count);
         foreach (var endpoint in endpoints)
         {
+            context.ThrowIfCancellationRequested();
             if (!context.TryEvaluateForPlayer(endpoint.Board, player, _rules, _evaluator, out var value))
             {
                 break;
@@ -236,6 +244,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
         var ranked = new List<TurnEndpoint>(endpoints.Count);
         foreach (var endpoint in endpoints)
         {
+            context.ThrowIfCancellationRequested();
             var value = context.TryEvaluateForPlayer(endpoint.Board, player, _rules, _evaluator, out var immediate)
                 ? immediate
                 : float.NegativeInfinity;
@@ -251,6 +260,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
         var partialMoves = new List<MoveScore>(selected.Count);
         foreach (var endpoint in selected)
         {
+            context.ThrowIfCancellationRequested();
             var result = AfterTurnValue(endpoint.Board, player, _searchDepth, context);
             if (float.IsNaN(result.Value))
             {
@@ -353,6 +363,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
     /// <summary>Все уникальные позиции, которыми может закончиться оптимальный по числу кубиков ход игрока.</summary>
     private IReadOnlyList<Board> EnumerateTurnEnds(Board board, IReadOnlyList<int> dice, PlayerColor player, SearchContext context)
     {
+        context.ThrowIfCancellationRequested();
         var key = new TurnKey(board, EncodeDice(dice), player.Id);
         if (context.TurnMemo.TryGetValue(key, out var cached))
         {
@@ -371,6 +382,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
         var seen = new HashSet<Board>();
         foreach (var move in moves)
         {
+            context.ThrowIfCancellationRequested();
             var after = board.ApplyMove(move, player);
             if (_rules.HasWon(after, player))
             {
@@ -399,6 +411,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
 
             foreach (var end in EnumerateTurnEnds(after, remaining, player, context))
             {
+                context.ThrowIfCancellationRequested();
                 if (ends.Count >= MaxTurnEndpoints)
                 {
                     break;
@@ -415,6 +428,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
     /// <summary>Оценка позиции после завершённого хода <paramref name="mover"/> с учётом оставшейся глубины.</summary>
     private SearchValue AfterTurnValue(Board board, PlayerColor mover, int turnsAhead, SearchContext context)
     {
+        context.ThrowIfCancellationRequested();
         if (_rules.HasWon(board, mover))
         {
             return SearchValue.FromValue(1f);
@@ -446,6 +460,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
         int turnsAhead,
         SearchContext context)
     {
+        context.ThrowIfCancellationRequested();
         var ends = EnumerateTurnEnds(board, dice, player, context);
         if (ends.Count == 0)
         {
@@ -458,6 +473,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
             var complete = true;
             foreach (var end in ends)
             {
+                context.ThrowIfCancellationRequested();
                 if (!context.TryEvaluateForPlayer(end, player, _rules, _evaluator, out var value))
                 {
                     complete = false;
@@ -476,6 +492,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
         var scored = new List<(Board End, float Immediate, int Order)>(ends.Count);
         for (var index = 0; index < ends.Count; index++)
         {
+            context.ThrowIfCancellationRequested();
             var end = ends[index];
             var value = context.TryEvaluateForPlayer(end, player, _rules, _evaluator, out var immediate)
                 ? immediate
@@ -492,6 +509,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
         var allComplete = true;
         foreach (var item in selected)
         {
+            context.ThrowIfCancellationRequested();
             var deep = AfterTurnValue(item.End, player, turnsAhead, context);
             if (!deep.Complete)
             {
@@ -518,6 +536,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
         var selectedCount = Math.Min(_opponentRollLimit, Outcomes.Length);
         for (var index = 0; index < selectedCount; index++)
         {
+            context.ThrowIfCancellationRequested();
             var outcome = Outcomes[OutcomeOrder[index]];
             var value = EvaluateTurnValue(board, outcome.Values, player, turnsAhead, context);
             if (!value.Complete)
@@ -642,15 +661,21 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
         private readonly Dictionary<EvalKey, float> _evaluations = new();
         private int _remaining;
 
-        public SearchContext(int evaluationBudget)
+        public SearchContext(int evaluationBudget, CancellationToken cancellationToken)
         {
             _remaining = evaluationBudget;
+            CancellationToken = cancellationToken;
         }
+
+        public CancellationToken CancellationToken { get; }
 
         public Dictionary<TurnKey, IReadOnlyList<Board>> TurnMemo { get; } = new();
 
+        public void ThrowIfCancellationRequested() => CancellationToken.ThrowIfCancellationRequested();
+
         public bool TryEvaluate(Board board, PlayerColor player, IPositionEvaluator evaluator, out float value)
         {
+            ThrowIfCancellationRequested();
             var key = new EvalKey(board, player.Id);
             if (_evaluations.TryGetValue(key, out value))
             {
@@ -676,6 +701,7 @@ public sealed class NeuralMctsMoveSelector : IMoveSelector
             IPositionEvaluator evaluator,
             out float value)
         {
+            ThrowIfCancellationRequested();
             if (rules.HasWon(board, player))
             {
                 value = 1f;

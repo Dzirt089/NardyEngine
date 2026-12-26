@@ -55,19 +55,22 @@ public static class MoveMentor
     /// <param name="player">Кто ходит.</param>
     /// <param name="dice">Неиспользованные кубики.</param>
     /// <param name="evaluator">Оценщик итоговых позиций.</param>
+    /// <param name="cancellationToken">Токен отмены фонового перебора.</param>
     /// <returns>Варианты с оценками; пусто, если ходов нет.</returns>
     public static IReadOnlyList<TurnOption> EnumerateTurns(
         IRules rules,
         Board board,
         PlayerColor player,
         IReadOnlyList<int> dice,
-        IPositionEvaluator evaluator)
+        IPositionEvaluator evaluator,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(player);
         ArgumentNullException.ThrowIfNull(dice);
         ArgumentNullException.ThrowIfNull(evaluator);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var finals = new Dictionary<Board, IReadOnlyList<Move>>();
         var seen = new HashSet<(Board Board, string Dice)>();
@@ -75,6 +78,7 @@ public static class MoveMentor
         pending.Push(new SearchNode(board, dice.ToList().AsReadOnly(), Array.Empty<Move>()));
         while (pending.Count > 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var node = pending.Pop();
             if (!seen.Add((node.Board, DiceKey(node.Remaining))))
             {
@@ -92,11 +96,14 @@ public static class MoveMentor
 
             foreach (var move in steps)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var left = node.Remaining.ToList();
                 left.Remove(move.Die);
                 pending.Push(new SearchNode(node.Board.ApplyMove(move, player), left.AsReadOnly(), node.Moves.Append(move).ToList().AsReadOnly()));
             }
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         return finals
             .Where(pair => pair.Value.Count > 0)

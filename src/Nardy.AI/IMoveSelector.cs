@@ -19,4 +19,16 @@ public interface IMoveSelector
     /// <param name="player">Ходящий игрок.</param>
     /// <returns>Легальный шаг или <see cref="Move.Pass"/>, если ходить нечем.</returns>
     Move SelectMove(Board board, Dice dice, PlayerColor player) => SelectMove(board, dice.Values(), player);
+
+    /// <summary>Выбирает следующий шаг с возможностью досрочно отменить поиск.</summary>
+    /// <param name="board">Позиция.</param>
+    /// <param name="remainingDice">Оставшиеся значения кубиков (для дубля — до четырёх).</param>
+    /// <param name="player">Ходящий игрок.</param>
+    /// <param name="cancellationToken">Токен отмены фонового расчёта.</param>
+    /// <returns>Легальный шаг или <see cref="Move.Pass"/>, если ходить нечем.</returns>
+    Move SelectMove(Board board, IReadOnlyList<int> remainingDice, PlayerColor player, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return SelectMove(board, remainingDice, player);
+    }
 }
