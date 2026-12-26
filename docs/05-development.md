@@ -173,7 +173,7 @@ Android: нейроуровни теперь доступны и на телеф
 
 ## Продакшен-инженерия (этап 22, D-029)
 
-**Версия.** Единый источник — корневой `Directory.Build.props` (`VersionPrefix 0.2.8`, без суффикса, этапы 29, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44); `src/Directory.Build.props` и `tests/Directory.Build.props` импортируют его. `AppVersion.Display` = «Версия 0.2.8», строка показывается внизу шторки «Подробности»; Android defaults `ApplicationDisplayVersion 0.2.8` / `ApplicationVersion 2` (в CI переопределяются версией из запуска).
+**Версия.** Единый источник — корневой `Directory.Build.props` (`VersionPrefix 0.2.10`, без суффикса, этапы 29, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45); `src/Directory.Build.props` и `tests/Directory.Build.props` импортируют его. `AppVersion.Display` = «Версия 0.2.10», строка показывается внизу шторки «Подробности»; Android defaults `ApplicationDisplayVersion 0.2.10` / `ApplicationVersion 2` (в CI переопределяются версией из запуска).
 
 **Журнал сбоев.** `CrashLog` пишет `crash-ГГГГММДД.log` в первый доступный каталог (Desktop: `%APPDATA%\NardyEngine`, `%LOCALAPPDATA%\NardyEngine`, временный; Android: `FilesDir`, кэш), хранит 14 последних файлов, ошибки записи не бросает. `CrashLogLogger` дублирует в него всё, что писалось в журнал с уровнем Error и выше; дневной `logs\nardy-ГГГГММДД.log` остаётся.
 
