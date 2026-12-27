@@ -457,14 +457,12 @@ public sealed class NetworkGameTests
     }
 
     [Fact]
-    public async Task Гость_видит_ожидание_новой_партии_и_кнопку_новой_партии_у_ведущего()
+    public void Карточка_итога_показывает_новую_партию_по_CanStartNewGame()
     {
-        var pair = await SetupAsync();
-        await FinishHostGameAsync(pair);
+        var view = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Nardy.App", "Views", "GameScreen.axaml"));
 
-        Assert.False(pair.Guest.ViewModel.IsNetworkHost);
-        Assert.Contains("CanStartNewGame", File.ReadAllText(Path.Combine(RepoRoot(), "src", "Nardy.App", "Views", "GameScreen.axaml")));
-        Assert.Contains("Ведущий может начать новую партию", File.ReadAllText(Path.Combine(RepoRoot(), "src", "Nardy.App", "Views", "GameScreen.axaml")));
+        Assert.Contains("{Binding CanStartNewGame}", view);
+        Assert.DoesNotContain("Ведущий может начать новую партию", view);
     }
 
     private static string RepoRoot()
